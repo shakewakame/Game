@@ -137,6 +137,17 @@ button:focus-visible{outline:3px solid var(--yolk);outline-offset:3px}
 .rl .h b{font-size:1.05rem}
 .rl .h span{font-size:.75rem;color:var(--muted)}
 .rl ul{margin:.35rem 0 0;padding-left:1.1rem;font-size:.82rem;line-height:1.6}
+.btn.ad{background:linear-gradient(180deg,#8fe09a,#55b862);color:#0f2e17;box-shadow:0 4px 0 #2f7a3c,0 10px 24px rgba(0,0,0,.3)}
+.btn.ad:active{box-shadow:0 1px 0 #2f7a3c}
+.btn.ad small{display:block;font-size:.7rem;font-weight:700;opacity:.8}
+.card.charm{background:rgba(127,211,138,.14);border:2px solid rgba(127,211,138,.4)}
+.card.charm.on{border-color:#7fd38a;background:rgba(127,211,138,.26)}
+#revive{justify-content:center;background:rgba(22,16,12,.86)}
+#revive .res{text-align:center}
+#revive p{margin:0;font-size:.9rem;line-height:1.6;color:var(--muted)}
+#ad{justify-content:center;align-items:center;background:rgba(10,8,6,.95);text-align:center}
+#ad .box{width:min(320px,100%);aspect-ratio:9/12;border:2px dashed var(--muted);border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6rem;color:var(--muted);padding:1rem}
+#ad .cnt{font-size:2.4rem;font-weight:900;color:var(--ink);font-variant-numeric:tabular-nums}
 .res .rankup{text-align:center;color:var(--yolk);font-weight:900}
 .share{display:flex;flex-direction:column;gap:.4rem}
 .share pre{margin:0;font-family:var(--font);font-size:.85rem;background:rgba(0,0,0,.3);border-radius:10px;padding:.6rem;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
@@ -230,6 +241,20 @@ button:focus-visible{outline:3px solid var(--yolk);outline-offset:3px}
     <button class="btn" id="helpClose">続ける</button>
   </section>
 
+  <section class="screen" id="revive" hidden>
+    <div class="res">
+      <h2 id="vTitle">薄皮が破れた…</h2>
+      <p id="vText"></p>
+      <button class="btn ad" id="vGo"></button>
+      <button class="btn sub" id="vNo">あきらめる</button>
+    </div>
+  </section>
+
+  <!-- stand-in for a video ad on the web version -->
+  <section class="screen" id="ad" hidden>
+    <div class="box"><div>広告</div><div class="cnt" id="adCnt">5</div><div style="font-size:.8rem">試作版のダミーです。<br>アプリ版ではここに動画広告が流れます。</div></div>
+  </section>
+
   <section class="screen" id="result" hidden>
     <div class="res">
       <h2 id="rTitle">はだかになった！</h2>
@@ -238,6 +263,7 @@ button:focus-visible{outline:3px solid var(--yolk);outline-offset:3px}
       <div class="stats" id="rStats"></div>
       <div class="surprise" id="rSurprise"></div>
       <div class="rankup" id="rRank" hidden></div>
+      <button class="btn ad" id="rAdXp" hidden></button>
       <div class="share" id="rShare" hidden><pre id="rShareText"></pre><button class="btn sub sm" id="rCopy">結果をコピー</button></div>
       <div class="btns"><button class="btn" id="rNext">次の卵へ →</button><button class="btn sub" id="rAgain">もう1個</button><button class="btn sub" id="rMenu">メニュー</button></div>
     </div>
@@ -363,7 +389,7 @@ const RULES=[
 
 /* ---------- save ---------- */
 const KEY='hadaka-tamago-v1';
-const fresh=()=>({xp:0,zukan:{},daily:{},arts:{},sound:true,tips:false,cleared:{},streak:{n:0,last:''}});
+const fresh=()=>({xp:0,zukan:{},daily:{},arts:{},sound:true,tips:false,cleared:{},streak:{n:0,last:''},dailyRetry:{},ads:0});
 let S=fresh(); try{const r=localStorage.getItem(KEY); if(r) S=Object.assign(fresh(),JSON.parse(r));}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const rankIdx=()=>{let r=0; RANKS.forEach((k,i)=>{if(S.xp>=k.xp) r=i}); return r;};
@@ -468,6 +494,8 @@ function shellColor(E,v,seed,out){
   return out.setRGB(clamp(r*m,0,1),clamp(gg*m,0,1),clamp(b*m,0,1)).convertSRGBToLinear();
 }
 
+// boost: the lucky charm multiplies every non-common content's chance
+function pickInside(E,rng,boost){const W=E.contents.map(([k,w])=>[k,tierOf(E,k)>0?w*boost:w]); let tot=0; for(const [,w] of W) tot+=w; let r=rng()*tot; for(const [k,w] of W){if((r-=w)<0) return k;} return W[0][0];}
 function buildEgg(E,seed,opts={}){
   const rng=rngOf(seed);
   const N=Math.round((opts.pieces||E.pieces)*(opts.many?1.6:1));
@@ -513,7 +541,7 @@ function buildEgg(E,seed,opts={}){
   const PAIRS=[];
   for(const pr of pairs.values()){pr.a=remap[pr.a]; pr.b=remap[pr.b]; pr.mid.normalize(); const th=lerp(E.thick[0],E.thick[1],noise3(pr.mid.x*1.8+5,pr.mid.y*1.8,pr.mid.z*1.8,tseed)); pr.hp=Math.max(1,Math.round(th)); pr.maxhp=pr.hp; pr.cracked=false; PAIRS.push(pr); pieces[pr.a].nbr.push(pr); pieces[pr.b].nbr.push(pr);}
   // what is inside (decided now; candling shows it before you start)
-  let tot=0; for(const [,w] of E.contents) tot+=w; let r=rng()*tot, inside=E.contents[0][0]; for(const [k,w] of E.contents){if((r-=w)<0){inside=k;break;}}
+  const inside=pickInside(E,rng,1);
   return {E,pieces,pairs:PAIRS,total:F,inside,rng};
 }
 
@@ -637,7 +665,8 @@ function startEgg(E,seed,kind='free',extra={}){
   clearTimeout(G.resTimer); clearEgg();
   G.kind=kind; G.art=extra.art||null; G.daily=extra.daily||null; G.rule=extra.rule||null;
   const egg=buildEgg(E,seed,{pieces:kind==='art'?70:undefined,art:G.art&&G.art.id,many:R_('many')});
-  G.egg=egg;
+  G.egg=egg; G.revived=false; G.xpGain=0; G.charmOn=false;
+  if(kind==='free'&&G.charmNext){egg.inside=pickInside(E,egg.rng,3); G.charmNext=false; G.charmOn=true;}
   G.dmg=R_('half')?50:0; G.t=0; G.running=true; G.done=false; G.failed=false; G.lastPeel=-9; G.combo=0; G.removedArea=0; G.slow=false; G.bonus=0; G.jiggle=0; G.zoom=1; G.zapT=E.zap||0; G.showcase=0; G.candleT=0; G.candle=0; G.reveal=0; G.revealed=false; G.timeout=false; G.scatterT=-9;
   membraneMat.opacity=.84; whiteMat.opacity=.75; $('reveal').className=''; $('reveal').style.opacity=0;
   // per-egg shell look: metal for gold, gloss for ice, matte for stone
@@ -659,7 +688,7 @@ function startEgg(E,seed,kind='free',extra={}){
   $('hGoal').textContent=kind==='art'?`お題「${G.art.name}」：金色の部分を残して、ほかを剥く`:kind==='daily'?`今日の卵：${G.rule.name}`:`特徴：${E.feat}`;
   $('hInside').innerHTML='';
   updateHud(); $('hTime').textContent=timeLimit()?`残り ${fmtT(timeLimit())}`:'0:00';
-  if(kind!=='art') toast(E.name,E.feat,2.2);
+  if(kind!=='art') toast(E.name,G.charmOn?'お守りの効果中：レアが出やすい！':E.feat,2.2);
   if(!S.tips){S.tips=true; save(); G.running=false; $('help').hidden=false;}
 }
 // candling (検卵): light from inside makes the shell glow and shows what is in the egg
@@ -785,12 +814,56 @@ function revealTick(dt){
   if(r<3.5) root.rotateOnWorldAxis(new THREE.Vector3(0,1,0),dt*.5*clamp(r-.85,0,1));
 }
 
+/* ---------- ads: everything is optional, and always gives the player something ---------- */
+const NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+// AdMob rewarded unit. Google's public TEST unit until a real one is set at build time.
+const AD_REWARDED_ID=window.EGG_AD_REWARDED_ID||'ca-app-pub-3940256099942544/5224354917';
+async function initAds(){ if(!NATIVE) return; const A=window.Capacitor.Plugins.AdMob; if(!A) return;
+  try{await A.initialize({}); const info=await A.requestConsentInfo(); if(info&&info.status==='REQUIRED'&&info.isConsentFormAvailable) await A.showConsentForm();}catch(e){console.warn('admob init',e)}}
+function nativeRewarded(){
+  return new Promise(async res=>{ const A=window.Capacitor.Plugins.AdMob; let earned=false; const hs=[]; const done=v=>{hs.forEach(h=>h&&h.remove&&h.remove()); res(v);};
+    try{hs.push(await A.addListener('onRewardedVideoAdReward',()=>{earned=true;})); hs.push(await A.addListener('onRewardedVideoAdDismissed',()=>done(earned)));
+      hs.push(await A.addListener('onRewardedVideoAdFailedToShow',()=>done(false))); await A.prepareRewardVideoAd({adId:AD_REWARDED_ID}); await A.showRewardVideoAd();}catch(e){done(earned);}});
+}
+let adBusy=false;
+function playAd(done){
+  if(adBusy) return; adBusy=true; audio();
+  const ok=()=>{adBusy=false; S.ads=(S.ads||0)+1; save(); done();};
+  if(NATIVE){ if(AC) AC.suspend(); nativeRewarded().then(v=>{ if(AC&&S.sound) AC.resume(); if(v) ok(); else {adBusy=false; toast('広告を読み込めませんでした','時間をおいてもう一度お試しください',1.8);} }); return; }
+  const back=[...document.querySelectorAll('.screen')].find(x=>!x.hidden); if(back) back.hidden=true; $('ad').hidden=false; let n=5; $('adCnt').textContent=n;
+  const iv=setInterval(()=>{n--; $('adCnt').textContent=n; if(n<=0){clearInterval(iv); $('ad').hidden=true; if(back) back.hidden=false; ok();}},1000);
+}
+// 1) membrane tore (or time ran out) with real progress made: patch it up once per egg
+function showRevive(){
+  G.resTimer=null; const to=G.timeout;
+  $('vTitle').textContent=to?'時間切れ…':'薄皮が破れた…';
+  $('vText').innerHTML=`ここまで ${Math.round(G.removedArea/G.egg.total*100)}% 剥けています。<br>${to?'広告を見ると、<b>60秒延長</b>して続きから剥けます。':'広告を見ると、薄皮を<b>修復（傷 40%）</b>して続きから剥けます。'}<br><small>1個につき1回まで</small>`;
+  $('vGo').innerHTML=to?'▶ 広告を見て60秒延長':'▶ 広告を見て薄皮を修復';
+  showScreen('revive');
+}
+function revive(){
+  G.revived=true; G.done=false; G.failed=false; G.running=true; G.slow=false;
+  const to=G.timeout; if(to){G.timeout=false; G.t=Math.max(0,timeLimit()-60);} else G.dmg=40;
+  G.membrane.material=membraneMat; showScreen(null); $('hud').hidden=false; updateHud(); SFX.lucky(); toast(to?'60秒延長！':'薄皮を修復した！','続きから剥こう',1.5);
+}
+$('vGo').onclick=()=>playAd(revive);
+$('vNo').onclick=()=>showResult();
+// 2) double the XP from a clear
+$('rAdXp').onclick=()=>{ if(!G.xpGain) return; const g=G.xpGain; playAd(()=>{ const before=rankIdx(); S.xp+=g; save(); G.xpGain=0; $('rAdXp').hidden=true;
+  const after=rankIdx(); if(after>before){$('rRank').hidden=false; $('rRank').innerHTML+=`<br>職人ランクが「${RANKS[after].name}」に！<br><small>${RANKS[after].gain.join('<br>')}</small>`;}
+  SFX.lucky(); toast(`経験値 +${g}`,'2倍になった！',1.4); }); };
+// 3) lucky charm: the next egg is more likely to hold something rare
+function charmCard(){return `<div class="card wide charm${G.charmNext?' on':''}"><div class="nm">🍀 幸運のお守り${G.charmNext?'（効果中）':''}</div>
+  <div class="ds">${G.charmNext?'次に剥く1個は、ふつう以外の中身が<b>3倍</b>出やすい。卵を選んでください。':'広告を見ると、次に剥く1個で<b>レアな中身が3倍</b>出やすくなる。図鑑うめに。'}</div>
+  ${G.charmNext?'':'<button class="btn ad sm" id="pCharm">▶ 広告を見てお守りをもらう</button>'}</div>`;}
+
 /* ---------- finish & result ---------- */
 function finish(ok,why){
   if(G.done) return; G.done=true; G.running=false; G.failed=!ok; G.slow=false;
   if(ok){SFX.wobble(); G.jiggle=1; buzz([30,40,60]); if(G.kind==='art'){G.showcase=1; setTimeout(()=>SFX.done(),450);} else {G.reveal=.001; toast('','',.1);}}
   else {SFX.tear(); buzz([60,40,60]); G.membrane.material=membraneMat.clone(); G.membrane.material.color.set('#e9c98a'); toast(why||'薄皮が破れた…',why?'':'白身がとろ〜り。次は優しく',2);}
-  G.resTimer=setTimeout(showResult,ok?(G.kind==='art'?2800:4200):1700);
+  const canRevive=!ok&&!G.revived&&G.kind!=='daily'&&G.removedArea>=G.egg.total*.15;
+  G.resTimer=setTimeout(canRevive?showRevive:showResult,ok?(G.kind==='art'?2800:4200):1500);
 }
 // what each star asks for, so the result can show it
 function starRules(pct,dmg,t){const art=G.kind==='art', ok=!G.failed&&(art||pct>=100);
@@ -808,11 +881,12 @@ const fmtT=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
 function showResult(){
   const r=scoreOf(), E=G.egg.E, C=CONTENTS[G.egg.inside];
   const before=rankIdx(); let newOne=false;
-  if(!G.failed){ S.xp+=Math.round(r.score/10*(E.xp||1));
+  if(!G.failed){ G.xpGain=Math.round(r.score/10*(E.xp||1)); S.xp+=G.xpGain;
     if(G.kind!=='art'){S.cleared[E.id]=(S.cleared[E.id]||0)+1; const k=E.id+':'+G.egg.inside; if(!S.zukan[k]) newOne=true; S.zukan[k]=(S.zukan[k]||0)+1;}}
   const unlockedNow=G.kind!=='art'&&!G.failed&&S.cleared[E.id]===1?EGGS[EGGS.indexOf(E)+1]:null;
-  if(G.kind==='daily'){S.daily[G.daily]={score:r.score,pct:r.pct,dmg:r.dmg,t:r.t,stars:r.stars,egg:E.id,rule:G.rule.id,ok:!G.failed};
-    const y=new Date(); y.setDate(y.getDate()-1); const yk=keyOf(y); S.streak={n:S.streak.last===yk?S.streak.n+1:1,last:G.daily};}
+  if(G.kind==='daily'){const old=S.daily[G.daily], now={score:r.score,pct:r.pct,dmg:r.dmg,t:r.t,stars:r.stars,egg:E.id,rule:G.rule.id,ok:!G.failed,retry:!!old};
+    if(!old||now.score>old.score) S.daily[G.daily]=now; else old.retry=true;   // a second try keeps the better one
+    const y=new Date(); y.setDate(y.getDate()-1); const yk=keyOf(y); if(S.streak.last!==G.daily) S.streak={n:S.streak.last===yk?S.streak.n+1:1,last:G.daily};}
   if(G.kind==='art'&&!G.failed){const b=S.arts[G.art.id]; if(!b||r.stars>b) S.arts[G.art.id]=r.stars;}
   save();
   $('reveal').className=''; $('reveal').style.opacity=0;
@@ -826,6 +900,7 @@ function showResult(){
   if(after>before) notes.push(`職人ランクが「${RANKS[after].name}」に！<br><small>${RANKS[after].gain.join('<br>')}</small>`); else if(!G.failed){const nx=RANKS[after+1]; if(nx) notes.push(`<small>経験値 +${Math.round(r.score/10*(E.xp||1))} ・ 次の「${nx.name}」まで ${nx.xp-S.xp}</small>`);}
   if(unlockedNow) notes.push(`新しい卵「${unlockedNow.name}」が届いた！`);
   rr.hidden=!notes.length; rr.innerHTML=notes.join('<br>');
+  $('rAdXp').hidden=!G.xpGain; $('rAdXp').innerHTML=`▶ 広告を見て経験値2倍<small>+${G.xpGain} → +${G.xpGain*2}</small>`;
   const sh=$('rShare'); sh.hidden=G.kind!=='daily';
   if(G.kind==='daily') $('rShareText').textContent=shareText();
   const nx=EGGS[EGGS.indexOf(E)+1]; G.nextEgg=G.kind==='free'&&!G.failed&&nx&&unlocked(EGGS.indexOf(nx))?nx:null;
@@ -835,7 +910,7 @@ function showResult(){
   showScreen('result'); $('hud').hidden=true;
 }
 function shareText(){const d=S.daily[G.daily||todayKey()]; if(!d) return ''; const E=EGGS.find(e=>e.id===d.egg), R=RULES.find(x=>x.id===d.rule);
-  return `はだかのたまご 今日の卵 ${G.daily||todayKey()}\n${E.name}（${R.name}）\n${d.ok?`剥けた ${d.pct}%　薄皮の傷 ${d.dmg}%　${fmtT(d.t)}`:'失敗…'}\n${'★'.repeat(d.stars)}${'☆'.repeat(3-d.stars)}　${d.score}点　連続${S.streak.n}日`;}
+  return `はだかのたまご 今日の卵 ${G.daily||todayKey()}\n${E.name}（${R.name}）\n${d.retry?'（再挑戦あり）':''}\n${d.ok?`剥けた ${d.pct}%　薄皮の傷 ${d.dmg}%　${fmtT(d.t)}`:'失敗…'}\n${'★'.repeat(d.stars)}${'☆'.repeat(3-d.stars)}　${d.score}点　連続${S.streak.n}日`;}
 
 /* ---------- HUD ---------- */
 function updateHud(){
@@ -924,7 +999,7 @@ function frame(now){
 }
 
 /* ---------- menus ---------- */
-function showScreen(id){['title','pick','zukan','result','help','ranks'].forEach(s=>$(s).hidden=s!==id); G.mode=id?'menu':'play'; if(id){$('hud').hidden=true; applyCandle(0);}}
+function showScreen(id){['title','pick','zukan','result','help','ranks','revive'].forEach(s=>$(s).hidden=s!==id); G.mode=id?'menu':'play'; if(id){$('hud').hidden=true; applyCandle(0);}}
 function keyOf(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
 function todayKey(){return keyOf(new Date());}
 function renderTitle(){
@@ -954,9 +1029,10 @@ function swatch(E){const c=`rgb(${E.shell.join(',')})`;
   return `<div class="eggdot" style="background:${c};${extra}${E.metal?';box-shadow:inset -5px -6px 0 rgba(0,0,0,.15),inset 4px 4px 0 rgba(255,255,255,.5)':''}"></div>`;}
 function openPick(){
   $('pTitle').textContent='卵を選ぶ'; $('pNote').textContent='卵をクリアすると、次の卵が届きます。後半は魔物の卵。';
-  $('pCards').innerHTML=EGGS.map((E,i)=>{const lock=!unlocked(i), n=S.cleared[E.id]||0;
+  $('pCards').innerHTML=charmCard()+EGGS.map((E,i)=>{const lock=!unlocked(i), n=S.cleared[E.id]||0;
     return `<button class="card${lock?' lock':''}${E.monster?' mon':''}" data-egg="${i}">${swatch(E)}<div class="nm">${lock&&E.monster?'？？？の卵':E.name}</div><div class="ft">${lock&&E.monster?'正体不明の卵。':E.feat}</div>${lock?`<div class="lk">「${EGGS[i-1].name}」をクリアで解放</div>`:`<div class="lk">${n?`クリア ${n}回`:'未クリア'}</div>`}</button>`;}).join('');
   document.querySelectorAll('[data-egg]').forEach(b=>b.onclick=()=>{audio(); startEgg(EGGS[+b.dataset.egg],(Math.random()*1e9)|0,'free');});
+  if($('pCharm')) $('pCharm').onclick=()=>playAd(()=>{G.charmNext=true; SFX.lucky(); toast('🍀 お守りをもらった','次の1個はレアが出やすい',1.5); openPick();});
   showScreen('pick');
 }
 function openArt(){
@@ -971,10 +1047,11 @@ function openDaily(){
   const {k,h,E,R}=todaysPlan(), d=S.daily[k];
   $('pTitle').textContent='今日の卵'; $('pNote').textContent='今日の卵は全員共通。ひび割れ方も中身も同じです。挑戦は1日1回だけ。ふだんは届かない魔物の卵が出る日も。';
   $('pCards').innerHTML=`<div class="card wide${E.monster?' mon':''}">${swatch(E)}<div class="nm">${k}　${E.name}</div><div class="rule">今日のルール：${R.name}</div><div class="ds">${R.desc}</div>
-    ${d?`<div class="share"><pre>${shareText()}</pre></div><button class="btn sub sm" id="dCopy">結果をコピー</button><div class="ds">また明日！</div>`:`<button class="btn" id="dGo">挑戦する（1日1回）</button>`}</div>
+    ${d?`<div class="share"><pre>${shareText()}</pre></div><button class="btn sub sm" id="dCopy">結果をコピー</button>${S.dailyRetry[k]?'<div class="ds">また明日！</div>':'<button class="btn ad sm" id="dRetry">▶ 広告を見てもう1回挑戦<small>良いほうの記録が残ります（1日1回）</small></button>'}`:`<button class="btn" id="dGo">挑戦する（1日1回）</button>`}</div>
     <div class="card wide"><div class="streak">連続挑戦 ${S.streak.n}日</div></div>`;
   if($('dGo')) $('dGo').onclick=()=>{audio(); startEgg(E,h,'daily',{daily:k,rule:R});};
   if($('dCopy')) $('dCopy').onclick=()=>copyText(shareText());
+  if($('dRetry')) $('dRetry').onclick=()=>playAd(()=>{S.dailyRetry={[k]:true}; save(); startEgg(E,h,'daily',{daily:k,rule:R});});
   showScreen('pick');
 }
 function openZukan(){
@@ -1007,7 +1084,7 @@ $('rNext').onclick=()=>{ if(G.nextEgg) startEgg(G.nextEgg,(Math.random()*1e9)|0,
 $('rAgain').onclick=()=>{ if(G.kind==='art') openArt(); else startEgg(G.egg.E,(Math.random()*1e9)|0,'free'); };
 $('rCopy').onclick=()=>copyText($('rShareText').textContent);
 
-renderTitle();
+renderTitle(); initAds();
 requestAnimationFrame(t=>{last=t; frame(t);});
 })();
 </script>
