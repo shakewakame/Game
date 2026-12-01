@@ -54,3 +54,38 @@
 - 広告: あり
 - アプリ内購入: なし（v1.0）
 - コンテンツのレーティング: 暴力・性的表現・ギャンブル要素なし
+
+
+---
+
+# English store listing (add as a translation in Play Console: "English (United States) – en-US")
+
+## App name (max 30)
+Needle Eye Challenge
+
+## Short description (max 80)
+Tap to shoot the thread through the needle's eye. 100 stages of slow-mo suspense!
+
+## Full description
+One stitch, one life. A one-tap trick-shot game: thread the needle in a single shot.
+
+■ Easy to play
+The thread keeps sliding left and right. Tap the instant it's right below the eye!
+As the thread nears the needle, everything slows down and the camera zooms in.
+Make it and you get confetti and applause. Miss, and the game tells you exactly how far off you were ("Needed 0.12mm more to the right"), so you can try again right away.
+
+■ 100 stages, 10 settings
+A low table, a park swing, in front of a fan, a packed train, a snowy morning, a boat, late-night sewing, a room with a cat, a space station, and far, far away.
+Wind blows the thread, the train jolts, the cat swats at it. Every setting has its own twist.
+Plus stage challenges like "Double Thread", where you thread two needles at once.
+
+■ Real needles and threads
+Sharps, embroidery, tapestry and beading needles. Hand-sewing thread, machine thread, silk, nylon line, yarn and kite string.
+Collect real-world needles and threads to make tough stages easier.
+A needle and thread of the same color are a perfect pair: you earn double coins.
+Old-fashioned tools like the threader and thread snips are here too.
+
+■ Earn crowns with bare hands
+Clear a stage with the starter gear and no tools to earn a crown. Can you crown every stage?
+
+* This app shows ads. Watch an ad to earn coins.

@@ -207,6 +207,7 @@ button:focus-visible{outline:3px solid var(--yolk);outline-offset:3px}
       <button class="btn sub" id="mZukan">中身の図鑑</button>
     </div>
     <button class="back" id="mSound">音：オン</button>
+    <button class="back" id="mLang"></button>
   </section>
 
   <section class="screen" id="pick" hidden>
@@ -273,6 +274,385 @@ button:focus-visible{outline:3px solid var(--yolk);outline-offset:3px}
 <script>
 (()=>{
 "use strict";
+/* ---------- language: Japanese on Japanese devices, English everywhere else ---------- */
+const LANG=(()=>{try{const v=localStorage.getItem('app-lang'); if(v==='ja'||v==='en') return v;}catch(e){} return /^ja\b/i.test(navigator.language||'ja')?'ja':'en';})();
+const I18N={en:{
+"はだかのたまご": "Naked Egg",
+"卵の殻を剥く3D画面": "3D view of the egg being peeled",
+"← やめる": "← Quit",
+"鶏の卵": "Chicken Egg",
+"？ 遊び方": "? How to",
+"薄皮": "Membrane",
+"剥けた 0%": "Peeled 0%",
+"ドラッグで回転 ・ ピンチで拡大": "Drag to turn · Pinch to zoom",
+"スプーン": "Spoon",
+"ステンレス": "Steel",
+"針": "Needle",
+"縫い針": "Sewing",
+"ピンセット": "Tweezers",
+"ふつう": "Common",
+"生卵の殻むき": "Peel a raw egg",
+"はだかの<br><em>たまご</em>": "Naked<br><em>Egg</em>",
+"卵を剥く": "Peel an Egg",
+"今日の卵": "Today's Egg",
+"エッグアート": "Egg Art",
+"中身の図鑑": "Collection",
+"音：オン": "Sound: On",
+"← もどる": "← Back",
+"卵を選ぶ": "Choose an Egg",
+"職人ランク": "Peeler Rank",
+"卵を剥くと、<em>スコアの10分の1</em>が経験値になります（黄金の卵は2倍、失敗すると0）。ランクが上がると道具が良くなって、剥くのが楽になります。": "Every egg you peel gives <em>a tenth of its score</em> as XP (double for the Golden Egg, none if you fail). Higher ranks get better tools, so peeling gets easier.",
+"遊び方": "How to Play",
+"コツンと叩くと、<em>広い範囲</em>にひびが入る。殻を一気に割りたいときに。そのぶん薄皮に負担がかかるので、使いすぎ注意。": "Tap to crack <em>a wide area</em> at once. Great for breaking lots of shell, but it strains the membrane, so don't overdo it.",
+"チクッと刺すと、刺したまわりにひびが入る。<em>薄皮をほとんど傷めない</em>ので、基本はこれ。厚いところは何度か刺す。": "Poke to crack the shell around that spot. It <em>barely harms the membrane</em>, so it's your main tool. Thick spots need a few pokes.",
+"まわりがひび割れて、<em>少し浮いて明るくなった破片</em>をタップすると剥がれる。つながっている破片を引っぱると薄皮が傷む。": "Tap a piece that's <em>lifted and glowing</em> (cracked all around) to peel it off. Pulling a piece that's still attached hurts the membrane.",
+"薄皮ゲージ": "Membrane gauge",
+"満タンになると薄皮が破れて失敗。スプーンを控えめに、針でこまめにひびを入れよう。": "If it fills up, the membrane tears and you fail. Go easy on the spoon and crack bit by bit with the needle.",
+"コツ": "Tips",
+"卵ごとに<em>剥き心地がちがう</em>。殻の厚さ、薄皮の強さ、針の効き…。卵を選ぶ画面の説明をチェック。大きな破片は「大物」、テンポよく剥くと「連続」でボーナス。": "<em>Every egg peels differently</em>: shell thickness, membrane strength, how well the needle works… Check each egg's note on the Choose screen. Big pieces and quick combos earn bonuses.",
+"中身": "Contents",
+"殻を全部剥くと、中身がお披露目。<em>ふつう・ちょっとレア・レア・激レア・幻</em>の5段階。卵が進むほど、新しい中身に出会えます。": "Peel off all the shell and the contents are revealed. There are 5 tiers: <em>Common, Uncommon, Rare, Epic, Legendary</em>. Later eggs hold new things to find.",
+"星": "Stars",
+"★1：薄皮を破らずに全部剥く<br>★2：さらに薄皮の傷が<em>60%未満</em><br>★3：さらに傷<em>30%未満</em>で<em>3分20秒以内</em><br>（エッグアートは ★2 傷65%未満／★3 傷35%未満で4分以内）": "★1: Peel it all without tearing the membrane<br>★2: Also keep damage <em>under 60%</em><br>★3: Also damage <em>under 30%</em> within <em>3:20</em><br>(Egg Art: ★2 under 65% / ★3 under 35% within 4:00)",
+"剥くたびに経験値がたまり、ランクが上がると<em>道具が良くなる</em>。タイトル画面のランク欄をタップすると一覧が見られます。": "Every peel earns XP, and ranking up <em>upgrades your tools</em>. Tap the rank box on the title screen to see the list.",
+"続ける": "Continue",
+"薄皮が破れた…": "The membrane tore…",
+"あきらめる": "Give up",
+"広告": "Ad",
+"試作版のダミーです。<br>アプリ版ではここに動画広告が流れます。": "Placeholder in this prototype.<br>The app shows a video ad here.",
+"はだかになった！": "Naked!",
+"結果をコピー": "Copy result",
+"次の卵へ →": "Next egg →",
+"もう1個": "Again",
+"メニュー": "Menu",
+"ふつうの黄身": "Ordinary Yolk",
+"いつもの黄身。色は鶏が食べたエサで決まります。": "Your everyday yolk. Its color depends on what the hen ate.",
+"濃いオレンジの黄身": "Deep Orange Yolk",
+"パプリカやトウモロコシを多く食べた鶏の卵は、黄身が濃い色になります。": "Hens fed lots of paprika or corn lay eggs with deeply colored yolks.",
+"レモン色の黄身": "Lemon Yolk",
+"お米を多く食べて育った鶏の卵は、黄身が白っぽいレモン色になります。": "Hens fed mostly rice lay eggs with pale, lemon-colored yolks.",
+"小さな黄身": "Small Yolk",
+"若い鳥の卵は黄身が小さめ。白身がたっぷり。": "Young birds lay eggs with smaller yolks and lots of white.",
+"特大の黄身": "Giant Yolk",
+"大きな鳥の卵は黄身も特大。ダチョウなら鶏の卵20個分以上です。": "Big birds, big yolks. An ostrich egg holds more than 20 chicken eggs' worth.",
+"双子の黄身": "Twin Yolks",
+"若い鶏がたまに産む、黄身が2つ入った卵。": "Young hens sometimes lay eggs with two yolks.",
+"三つ子の黄身": "Triple Yolks",
+"黄身が3つ。宝くじ並みの珍しさです。": "Three yolks. About as likely as winning the lottery.",
+"卵の中に卵": "Egg in an Egg",
+"ごくまれに、卵の中に殻つきの卵がもう1個入っていることがあります。本当にある現象です。": "Very rarely, an egg has a whole second egg, shell and all, inside it. It really happens.",
+"黄身のない卵": "Yolkless Egg",
+"「風卵」とも呼ばれる、黄身の入っていない卵。産みはじめの若い鶏にまれに見られます。": "Called a \"wind egg\": an egg with no yolk. Occasionally laid by young hens just starting out.",
+"ハート形の黄身": "Heart-shaped Yolk",
+"奇跡の一個。見つけた日は、いいことがあるかも。": "A miracle egg. Something good might happen today.",
+"桜色の黄身": "Blossom Yolk",
+"春だけ見つかる、ほんのり桜色の黄身。": "A faintly pink yolk found only in spring.",
+"桜の花": "Cherry Blossom",
+"殻の中で、桜が一輪咲いていた。": "A single cherry blossom was blooming inside the shell.",
+"真珠": "Pearl",
+"海の卵から、まんまるの真珠。": "A perfectly round pearl from the sea egg.",
+"イクラ": "Salmon Roe",
+"中から小さな卵がたくさん。卵の中に卵の中に…？": "Lots of tiny eggs inside. Eggs in an egg in an…?",
+"氷の黄身": "Ice Yolk",
+"触るとひんやり。溶けるまで食べられません（たぶん）。": "Cold to the touch. Not edible until it melts (probably).",
+"雪だるま": "Snowman",
+"小さな雪だるまが、ちょこんと入っていた。": "A tiny snowman was sitting inside.",
+"アンモナイト": "Ammonite",
+"化石の卵の中から、なぜかアンモナイト。太古のロマン。": "Somehow an ammonite came out of the fossil egg. Ancient romance.",
+"恐竜の骨": "Dinosaur Bone",
+"卵の主は、どうやら恐竜だったらしい。": "Looks like this egg belonged to a dinosaur.",
+"雷の玉": "Thunder Orb",
+"パチパチと静電気。殻が勝手に割れていたのは、こいつのせい。": "Crackling with static. So this is why the shell kept cracking by itself.",
+"星の黄身": "Star Yolk",
+"夜空のかけらが固まった黄身。ほんのり光る。": "A yolk made from a piece of the night sky. It glows softly.",
+"月の黄身": "Moon Yolk",
+"クレーターまで再現された、小さな月。": "A tiny moon, craters and all.",
+"月のうさぎ": "Moon Rabbit",
+"月の卵には、やっぱりうさぎが住んでいた。": "Of course a rabbit lives in the moon egg.",
+"溶岩の黄身": "Lava Yolk",
+"まだ熱い。素手で触らないでください。": "Still hot. Please don't touch it bare-handed.",
+"ルビー": "Ruby",
+"溶岩の熱でできた、真っ赤な宝石。": "A deep red gem forged by the lava's heat.",
+"サファイア": "Sapphire",
+"キラキラした青い結晶。どうやって入ったのかは誰にも分からない。": "A sparkling blue crystal. Nobody knows how it got in there.",
+"影の黄身": "Shadow Yolk",
+"光を吸いこむ、真っ黒な黄身。": "A pitch-black yolk that swallows light.",
+"目玉": "Eyeball",
+"こっちを見ている…。魔物の卵では、よくあること。": "It's looking at you… Happens a lot with monster eggs.",
+"おばけ": "Ghost",
+"ふわふわ浮いている。悪いおばけではなさそう。": "Floating gently. Doesn't seem like a bad ghost.",
+"小さな地球": "Tiny Earth",
+"よく見ると、雲まで動いている。": "Look closely: even the clouds are moving.",
+"砂時計": "Hourglass",
+"時の卵の心臓部。砂が落ちきる前に剥けてよかった。": "The heart of the time egg. Good thing you finished before the sand ran out.",
+"金貨": "Gold Coin",
+"ずっしり重い金貨。どこの国のものだろう。": "A heavy gold coin. Which country could it be from?",
+"ドラゴンの赤ちゃん": "Baby Dragon",
+"まだ眠っている小さなドラゴン。": "A little dragon, still asleep.",
+"火竜の赤ちゃん": "Baby Fire Dragon",
+"寝息があたたかい。くしゃみに注意。": "Its breath is warm. Watch out if it sneezes.",
+"氷竜の赤ちゃん": "Baby Ice Dragon",
+"寝息がひんやり。夏にほしい。": "Its breath is cool. Perfect for summer.",
+"金の黄身": "Golden Yolk",
+"金色に輝く黄身。とても縁起がいい。": "A yolk shining gold. Very lucky.",
+"王冠": "Crown",
+"卵の王さまのしるし。": "The mark of the egg king.",
+"ミニ卵がいっぱい": "Lots of Mini Eggs",
+"巨人の卵の中には、ふつうサイズの卵がぎっしり。": "The giant's egg is packed with normal-sized eggs.",
+"小さな魔王": "Tiny Demon Lord",
+"生まれたての魔王。まだ何もできない。かわいい。": "A newborn demon lord. Can't do anything yet. Adorable.",
+"虹色の黄身": "Rainbow Yolk",
+"どの卵にも、ごくまれに入っている幻の黄身。": "A legendary yolk that can turn up, very rarely, in any egg.",
+"ちょっとレア": "Uncommon",
+"レア": "Rare",
+"激レア": "Epic",
+"幻": "Legendary",
+"うずらの卵": "Quail Egg",
+"小さくて、すぐ剥ける": "Small and quick to peel",
+"すべての基本": "Where it all starts",
+"烏骨鶏の卵": "Silkie Egg",
+"薄皮がとても破れやすい": "Very fragile membrane",
+"キジの卵": "Pheasant Egg",
+"ひびがよく広がる": "Cracks spread easily",
+"アヒルの卵": "Duck Egg",
+"殻は硬いが、薄皮が丈夫": "Hard shell, but a tough membrane",
+"ホロホロ鳥の卵": "Guinea Fowl Egg",
+"殻がとても厚い。針は何度も": "Very thick shell. Lots of needle work",
+"七面鳥の卵": "Turkey Egg",
+"破片が細かくて多い": "Many small pieces",
+"ガチョウの卵": "Goose Egg",
+"破片が大きい。大物を狙え": "Big pieces. Go for big peels",
+"エミューの卵": "Emu Egg",
+"つるつるで、針が滑る": "So smooth the needle slips",
+"ダチョウの卵": "Ostrich Egg",
+"巨大で分厚い。スプーンの出番": "Huge and thick. Time for the spoon",
+"桜の卵": "Blossom Egg",
+"やわらかく、ひびがよく広がる": "Soft, and cracks spread easily",
+"海の卵": "Sea Egg",
+"ぬるぬるで針が滑る。破片も細かい": "Slippery: the needle slides. Small pieces",
+"氷の卵": "Ice Egg",
+"溶けていく。時間とともに薄皮が弱る": "It's melting. The membrane weakens over time",
+"化石の卵": "Fossil Egg",
+"石のよう。スプーンが効きにくい": "Like stone. The spoon barely works",
+"雷の卵": "Thunder Egg",
+"ときどき勝手にバチッと割れる": "Sometimes cracks by itself with a zap",
+"月の卵": "Moon Egg",
+"叩くと、どこか別の場所にもひびが入る": "Each hit also cracks somewhere else",
+"溶岩の卵": "Lava Egg",
+"熱い！ 時間とともに薄皮が弱る": "Hot! The membrane weakens over time",
+"闇の卵": "Dark Egg",
+"ひびが見えない。光る破片だけが頼り": "Cracks are invisible. Trust the glowing pieces",
+"星くずの卵": "Stardust Egg",
+"細かい破片と、どこかでピキッ": "Tiny pieces, and cracks pop up elsewhere",
+"時の卵": "Time Egg",
+"制限時間120秒": "120-second time limit",
+"ドラゴンの卵": "Dragon Egg",
+"うろこがスプーンをはじく。針で勝負": "Scales deflect the spoon. Needle only",
+"黄金の卵": "Golden Egg",
+"とても硬い。経験値2倍": "Very hard. Double XP",
+"巨人の卵": "Giant's Egg",
+"とにかく巨大。破片110枚": "Simply enormous. 110 pieces",
+"魔王の卵": "Demon Lord's Egg",
+"ひびが見えず、溶けて、勝手に割れる。最終試練": "Invisible cracks, melting, self-cracking. The final trial",
+"見習い": "Apprentice",
+"スプーン（ステンレス）・針（縫い針）・ピンセット（ふつう）でスタート": "Start with a steel spoon, sewing needle and common tweezers",
+"一人前": "Journeyman",
+"針が細くなる": "Finer needle",
+"針 → 細い針：薄皮への負担が40%へる": "Needle → Fine needle: 40% less strain on the membrane",
+"ひびの入る範囲も少し広がる": "Cracks a slightly wider area, too",
+"熟練": "Skilled",
+"ピンセットが精密に": "Precision tweezers",
+"ピンセット → 精密：まわりが半分割れていれば剥がせる": "Tweezers → Precision: peel pieces that are half cracked around",
+"無理に剥がしたときの傷が半分に": "Half the damage when forcing a piece off",
+"名人": "Master",
+"スプーンが木のさじに": "Wooden spoon",
+"スプーン → 木のさじ：薄皮への負担が30%へる": "Spoon → Wooden spoon: 30% less strain on the membrane",
+"達人": "Grandmaster",
+"すべての道具が金色に": "All tools turn gold",
+"金のさじ：負担40%へ・金の針：負担50%へ、範囲さらに広く": "Gold spoon: 40% less strain · Gold needle: 50% less, wider reach",
+"金の精密ピンセット：まわりが4割割れていれば剥がせる": "Gold precision tweezers: peel pieces that are 40% cracked around",
+"細い針": "Fine",
+"精密": "Precision",
+"木のさじ": "Wooden",
+"金のさじ": "Gold",
+"金の針": "Gold",
+"金の精密": "Gold precision",
+"まる": "Circle",
+"まずはここから。正面に丸を残す。": "Start here. Leave a circle on the front.",
+"ハート": "Heart",
+"正面にハートを残して、ほかを全部剥く。": "Leave a heart on the front and peel everything else.",
+"5つの角を残す。": "Leave all five points.",
+"にこにこ": "Smiley",
+"目と口を残す、細かい仕事。": "Leave the eyes and mouth. Fine work.",
+"スプーン禁止": "No Spoon",
+"針とピンセットだけで剥く": "Needle and tweezers only",
+"針禁止": "No Needle",
+"スプーンとピンセットだけで剥く": "Spoon and tweezers only",
+"90秒勝負": "90-Second Rush",
+"90秒以内に剥き切れ": "Peel it all within 90 seconds",
+"薄皮が半分": "Half Membrane",
+"薄皮ゲージが半分たまった状態から始まる": "The membrane gauge starts half full",
+"光らない破片": "No Glow",
+"剥がせる破片が光らない。目で見極めろ": "Ready pieces don't glow. Judge by eye",
+"割れやすい殻": "Brittle Shell",
+"ひびがいつもの1.6倍広がる": "Cracks spread 1.6× farther",
+"細かい殻": "Fine Shell",
+"破片がいつもの1.6倍": "1.6× more pieces",
+"会心デー": "Lucky Day",
+"会心の一撃とズルッとが出やすい": "Lucky hits and slide-offs happen more",
+"卵": "🥚",
+"空": "∅",
+"氷": "❄",
+"雷": "⚡",
+"＠": "@",
+"竜": "🐉",
+"金": "Au",
+"雪": "☃",
+"骨": "🦴",
+"兎": "🐇",
+"炎": "🔥",
+"霊": "👻",
+"地": "🌍",
+"魔": "😈",
+"虹": "🌈",
+"？": "?",
+"お題「{0}」：金色の部分を残して、ほかを剥く": "Theme \"{0}\": keep the gold part, peel the rest",
+"今日の卵：{0}": "Today's egg: {0}",
+"特徴：{0}": "Trait: {0}",
+"残り {0}": "{0} left",
+"お守りの効果中：レアが出やすい！": "Lucky charm active: rare contents more likely!",
+"検卵：あれ、空っぽ…？": "Candling: huh, empty…?",
+"検卵：{0}！": "Candling: {0}!",
+"めずらしい中身。慎重に剥こう": "Rare contents. Peel carefully",
+"光にかざすと、中身が透けて見える": "Hold it to the light to see inside",
+"カキン！": "Clang!",
+"スプーンがはじかれた。針を使おう": "The spoon bounced off. Use the needle",
+"会心の一撃！": "Lucky hit!",
+"殻が一気に割れた！": "The shell shattered all at once!",
+"かたい！": "Tough!",
+"石のような殻。スプーンが効きにくい": "Stone-like shell. The spoon barely works",
+"殻が厚いところ。何度か叩こう": "Thick spot. Hit it a few times",
+"どこかでピキッ": "Crack… somewhere",
+"裏側にもひびが入った": "A crack appeared on another side",
+"ここは残す部分": "Keep this part",
+"金色の殻はそのまま": "Leave the gold shell alone",
+"ズルッと一気に！": "Slid right off!",
+"{0}枚まとめて剥けた": "{0} pieces at once",
+"まだつながってる": "Still attached",
+"まわりにひびを入れてから": "Crack around it first",
+"{0} 連続！": "{0} combo!",
+"大物！": "Big one!",
+"大きな一枚がきれいに剥けた": "A big piece came off cleanly",
+"最後の一枚": "Last piece",
+"落ち着いて…": "Steady now…",
+"タップで結果へ": "Tap for results",
+"からっぽ！？": "Empty!?",
+"{0}！": "{0}!",
+"幻の中身…！": "A legendary find…!",
+"めったに出ない中身！": "Hardly ever seen!",
+"めずらしい！": "How rare!",
+"広告を読み込めませんでした": "Couldn't load the ad",
+"時間をおいてもう一度お試しください": "Please try again in a moment",
+"時間切れ…": "Time's up…",
+"広告を見ると、<b>60秒延長</b>して続きから剥けます。": "Watch an ad to get <b>60 more seconds</b> and keep peeling.",
+"広告を見ると、薄皮を<b>修復（傷 40%）</b>して続きから剥けます。": "Watch an ad to <b>patch the membrane (40% damage)</b> and keep peeling.",
+"ここまで {0}% 剥けています。<br>{1}<br><small>1個につき1回まで</small>": "You've peeled {0}% so far.<br>{1}<br><small>Once per egg</small>",
+"▶ 広告を見て60秒延長": "▶ Watch ad: +60 seconds",
+"▶ 広告を見て薄皮を修復": "▶ Watch ad: patch membrane",
+"60秒延長！": "+60 seconds!",
+"薄皮を修復した！": "Membrane patched!",
+"続きから剥こう": "Keep peeling",
+"<br>職人ランクが「{0}」に！<br><small>{1}</small>": "<br>Rank up: {0}!<br><small>{1}</small>",
+"経験値 +{0}": "+{0} XP",
+"2倍になった！": "Doubled!",
+"（効果中）": " (active)",
+"次に剥く1個は、ふつう以外の中身が<b>3倍</b>出やすい。卵を選んでください。": "Your next egg is <b>3× as likely</b> to hold something non-common. Pick an egg.",
+"広告を見ると、次に剥く1個で<b>レアな中身が3倍</b>出やすくなる。図鑑うめに。": "Watch an ad to make <b>rare contents 3× as likely</b> in your next egg. Great for your collection.",
+"<button class=\"btn ad sm\" id=\"pCharm\">▶ 広告を見てお守りをもらう</button>": "<button class=\"btn ad sm\" id=\"pCharm\">▶ Watch ad for a lucky charm</button>",
+"<div class=\"card wide charm{0}\"><div class=\"nm\">🍀 幸運のお守り{1}</div>\n  <div class=\"ds\">{2}</div>\n  {3}</div>": "<div class=\"card wide charm{0}\"><div class=\"nm\">🍀 Lucky Charm{1}</div>\n  <div class=\"ds\">{2}</div>\n  {3}</div>",
+"白身がとろ〜り。次は優しく": "Egg white everywhere. Gentler next time",
+"お題を完成させる": "Complete the theme",
+"薄皮の傷 65%未満": "Damage under 65%",
+"傷 35%未満 ＆ 4:00以内": "Damage under 35% & within 4:00",
+"薄皮を破らずに全部剥く": "Peel it all without tearing",
+"薄皮の傷 60%未満": "Damage under 60%",
+"傷 30%未満 ＆ 3:20以内": "Damage under 30% & within 3:20",
+"見事なエッグアート！": "Masterful Egg Art!",
+"エッグアート完成！": "Egg Art done!",
+"神剥き！": "Perfect peel!",
+"達成": "Done",
+"<div><b>{0}%</b><span>剥けた割合</span></div><div><b>{1}%</b><span>薄皮の傷</span></div><div><b>{2}</b><span>タイム</span></div>": "<div><b>{0}%</b><span>Peeled</span></div><div><b>{1}%</b><span>Damage</span></div><div><b>{2}</b><span>Time</span></div>",
+"<span class=\"new\">図鑑に新しく登録！</span>": "<span class=\"new\">New in your collection!</span>",
+"{0}<div>{1}<b>中身は「{2}」</b><span class=\"tl\" style=\"color:{3}\">{4}</span><p>{5}</p></div>": "{0}<div>{1}<b>Inside: {2}</b><span class=\"tl\" style=\"color:{3}\">{4}</span><p>{5}</p></div>",
+"職人ランクが「{0}」に！<br><small>{1}</small>": "Rank up: {0}!<br><small>{1}</small>",
+"<small>経験値 +{0} ・ 次の「{1}」まで {2}</small>": "<small>+{0} XP · {2} to {1}</small>",
+"新しい卵「{0}」が届いた！": "New egg unlocked: {0}!",
+"▶ 広告を見て経験値2倍<small>+{0} → +{1}</small>": "▶ Watch ad: double XP<small>+{0} → +{1}</small>",
+"次の卵へ：{0} →": "Next: {0} →",
+"別のお題": "Another theme",
+"（再挑戦あり）": " (retried)",
+"剥けた {0}%　薄皮の傷 {1}%　{2}": "Peeled {0}%  Damage {1}%  {2}",
+"失敗…": "Failed…",
+"はだかのたまご 今日の卵 {0}\n{1}（{2}）\n{3}\n{4}\n{5}{6}　{7}点　連続{8}日": "Naked Egg · Today's Egg {0}\n{1} ({2})\n{3}\n{4}\n{5}{6}  {7} pts  {8}-day streak",
+"剥がせる破片を見極めよう": "Spot the pieces that are ready",
+"光っている破片 {0}枚 → ピンセットで剥がせる": "{0} glowing pieces → peel with tweezers",
+"残り {0}枚": "{0} pieces left",
+"剥けた {0}%": "Peeled {0}%",
+"広く割れる。薄皮への負担は大きい": "Cracks wide. Hard on the membrane",
+"狭く割れる。薄皮にやさしい": "Cracks narrow. Gentle on the membrane",
+"浮いて明るい破片をタップ": "Tap lifted, glowing pieces",
+"バチッ！": "Zap!",
+"殻が勝手に割れた": "The shell cracked by itself",
+"次の「{0}」まで {1} 点：{2}": "{1} pts to {0}: {2}",
+"最高ランク。すべての道具が金色に": "Top rank. All tools are gold",
+"<div class=\"row\"><span>職人ランク</span><b>{0}</b></div><div class=\"meter\"><i style=\"width:{1}%\"></i></div><div class=\"next\">{2}</div><div class=\"next\">タップでランク一覧 ›</div>": "<div class=\"row\"><span>Peeler Rank</span><b>{0}</b></div><div class=\"meter\"><i style=\"width:{1}%\"></i></div><div class=\"next\">{2}</div><div class=\"next\">Tap to see all ranks ›</div>",
+"音：": "Sound: ",
+"オン": "On",
+"オフ": "Off",
+"今日の卵（挑戦済み・{0}点）": "Today's Egg (done · {0} pts)",
+"卵をクリアすると、次の卵が届きます。後半は魔物の卵。": "Clear an egg to unlock the next. Monster eggs come later.",
+"？？？の卵": "??? Egg",
+"正体不明の卵。": "A mysterious egg.",
+"<div class=\"lk\">「{0}」をクリアで解放</div>": "<div class=\"lk\">Clear the {0} to unlock</div>",
+"クリア {0}回": "Cleared {0}×",
+"未クリア": "Not cleared",
+"🍀 お守りをもらった": "🍀 Got a lucky charm",
+"次の1個はレアが出やすい": "Rare contents more likely next egg",
+"殻の割れ目が、お題の形の輪郭に沿っています。金色の部分は残し、ほかの殻を全部剥くと完成。金色の殻は触っても剥がれません。": "The cracks follow the outline of the theme. Keep the gold part and peel off all other shell to finish. Gold shell won't come off even if you tap it.",
+"未挑戦": "Not tried",
+"今日の卵は全員共通。ひび割れ方も中身も同じです。挑戦は1日1回だけ。ふだんは届かない魔物の卵が出る日も。": "Today's egg is the same for everyone: same cracks, same contents. One try a day. Some days it's a monster egg you haven't unlocked yet.",
+"<div class=\"ds\">また明日！</div>": "<div class=\"ds\">See you tomorrow!</div>",
+"<button class=\"btn ad sm\" id=\"dRetry\">▶ 広告を見てもう1回挑戦<small>良いほうの記録が残ります（1日1回）</small></button>": "<button class=\"btn ad sm\" id=\"dRetry\">▶ Watch ad: try again<small>Your better result is kept (once a day)</small></button>",
+"<div class=\"share\"><pre>{0}</pre></div><button class=\"btn sub sm\" id=\"dCopy\">結果をコピー</button>{1}": "<div class=\"share\"><pre>{0}</pre></div><button class=\"btn sub sm\" id=\"dCopy\">Copy result</button>{1}",
+"<button class=\"btn\" id=\"dGo\">挑戦する（1日1回）</button>": "<button class=\"btn\" id=\"dGo\">Try it (once a day)</button>",
+"<div class=\"card wide{0}\">{1}<div class=\"nm\">{2}　{3}</div><div class=\"rule\">今日のルール：{4}</div><div class=\"ds\">{5}</div>\n    {6}</div>\n    <div class=\"card wide\"><div class=\"streak\">連続挑戦 {7}日</div></div>": "<div class=\"card wide{0}\">{1}<div class=\"nm\">{2}  {3}</div><div class=\"rule\">Today's rule: {4}</div><div class=\"ds\">{5}</div>\n    {6}</div>\n    <div class=\"card wide\"><div class=\"streak\">{7}-day streak</div></div>",
+"<span class=\"yk\">？</span>": "<span class=\"yk\">?</span>",
+"？？？": "???",
+"{0} 点": "{0} pts",
+"（あと {0}）": " ({0} to go)",
+" 達成": " ✓",
+" いまここ": " ← you",
+"<div class=\"rl{0}{1}\"><div class=\"h\"><b>{2}{3}</b><span>{4} 点〜{5}</span></div>\n      <ul>{6}<li style=\"color:var(--muted)\">道具：{7}／{8}／{9}</li></ul></div>": "<div class=\"rl{0}{1}\"><div class=\"h\"><b>{2}{3}</b><span>{4}+ pts{5}</span></div>\n      <ul>{6}<li style=\"color:var(--muted)\">Tools: {7} / {8} / {9}</li></ul></div>",
+"コピーしました": "Copied",
+"<div class=\"{0}\"><span>{1}　{2}</span><span>{3}</span></div>": "<div class=\"{0}\"><span>{1}  {2}</span><span>{3}</span></div>"
+}};
+function tr(s,...a){const d=I18N[LANG]; let r=d&&d[s]!=null?d[s]:s; return a.length?r.replace(/\{(\d+)\}/g,(m,i)=>a[+i]):r;}
+function setLang(l){try{localStorage.setItem('app-lang',l)}catch(e){} location.reload();}
+const JPR=/[぀-ヿ一-鿿！-～]/, INL=new Set(['EM','B','BR','SMALL','STRONG','I','SPAN']);
+function inlineOnly(el){for(const c of el.childNodes) if(c.nodeType===1&&(!INL.has(c.tagName)||c.id||!inlineOnly(c))) return false; return true;}
+// static page text: whole rich paragraphs as one phrase, everything else text node by text node
+function trDom(root,collect){
+  const put=(k,f)=>collect?collect.push(k):f(tr(k));
+  const visit=el=>{ if(el.tagName==='SCRIPT'||el.tagName==='STYLE') return;
+    for(const at of ['placeholder','aria-label','title']){const v=el.getAttribute&&el.getAttribute(at); if(v&&JPR.test(v)) put(v,x=>el.setAttribute(at,x));}
+    const kids=[...el.childNodes];
+    if(kids.some(c=>c.nodeType===1)&&inlineOnly(el)&&kids.some(c=>c.nodeType===3&&JPR.test(c.nodeValue))){put(el.innerHTML.trim(),x=>el.innerHTML=x); return;}
+    for(const c of kids){ if(c.nodeType===3){const t=c.nodeValue.trim(); if(t&&JPR.test(t)) put(t,x=>c.nodeValue=c.nodeValue.replace(t,x));} else if(c.nodeType===1) visit(c);} };
+  visit(root);
+}
+document.documentElement.lang=LANG;
+if(window.__I18N_COLLECT){const a=[document.title]; trDom(document.body,a); window.__I18N_KEYS=a;}
+if(LANG!=='ja'){trDom(document.body); document.title=tr(document.title);}
 const $=id=>document.getElementById(id);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t;
 
@@ -281,110 +661,110 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t;
 // an egg inside an egg and a yolkless "wind egg" really happen); the rest belongs to the monster eggs.
 const CONTENTS={
   // real things that happen inside bird eggs
-  normal:{name:'ふつうの黄身',kind:'yolk',color:'#f4b63a',n:1,fact:'いつもの黄身。色は鶏が食べたエサで決まります。'},
-  orange:{name:'濃いオレンジの黄身',kind:'yolk',color:'#ec7a22',n:1,fact:'パプリカやトウモロコシを多く食べた鶏の卵は、黄身が濃い色になります。'},
-  pale:{name:'レモン色の黄身',kind:'yolk',color:'#f3e19b',n:1,fact:'お米を多く食べて育った鶏の卵は、黄身が白っぽいレモン色になります。'},
-  small:{name:'小さな黄身',kind:'yolk',color:'#f4b63a',n:1,size:.3,fact:'若い鳥の卵は黄身が小さめ。白身がたっぷり。'},
-  big:{name:'特大の黄身',kind:'yolk',color:'#f0a93a',n:1,size:.52,fact:'大きな鳥の卵は黄身も特大。ダチョウなら鶏の卵20個分以上です。'},
-  twin:{name:'双子の黄身',kind:'yolk',color:'#f4b63a',n:2,fact:'若い鶏がたまに産む、黄身が2つ入った卵。'},
-  triplet:{name:'三つ子の黄身',kind:'yolk',color:'#f4b63a',n:3,fact:'黄身が3つ。宝くじ並みの珍しさです。'},
-  eggInEgg:{name:'卵の中に卵',kind:'egg',fact:'ごくまれに、卵の中に殻つきの卵がもう1個入っていることがあります。本当にある現象です。'},
-  noYolk:{name:'黄身のない卵',kind:'none',fact:'「風卵」とも呼ばれる、黄身の入っていない卵。産みはじめの若い鶏にまれに見られます。'},
-  heart:{name:'ハート形の黄身',kind:'heart',fact:'奇跡の一個。見つけた日は、いいことがあるかも。'},
+  normal:{name:tr('ふつうの黄身'),kind:'yolk',color:'#f4b63a',n:1,fact:tr('いつもの黄身。色は鶏が食べたエサで決まります。')},
+  orange:{name:tr('濃いオレンジの黄身'),kind:'yolk',color:'#ec7a22',n:1,fact:tr('パプリカやトウモロコシを多く食べた鶏の卵は、黄身が濃い色になります。')},
+  pale:{name:tr('レモン色の黄身'),kind:'yolk',color:'#f3e19b',n:1,fact:tr('お米を多く食べて育った鶏の卵は、黄身が白っぽいレモン色になります。')},
+  small:{name:tr('小さな黄身'),kind:'yolk',color:'#f4b63a',n:1,size:.3,fact:tr('若い鳥の卵は黄身が小さめ。白身がたっぷり。')},
+  big:{name:tr('特大の黄身'),kind:'yolk',color:'#f0a93a',n:1,size:.52,fact:tr('大きな鳥の卵は黄身も特大。ダチョウなら鶏の卵20個分以上です。')},
+  twin:{name:tr('双子の黄身'),kind:'yolk',color:'#f4b63a',n:2,fact:tr('若い鶏がたまに産む、黄身が2つ入った卵。')},
+  triplet:{name:tr('三つ子の黄身'),kind:'yolk',color:'#f4b63a',n:3,fact:tr('黄身が3つ。宝くじ並みの珍しさです。')},
+  eggInEgg:{name:tr('卵の中に卵'),kind:'egg',fact:tr('ごくまれに、卵の中に殻つきの卵がもう1個入っていることがあります。本当にある現象です。')},
+  noYolk:{name:tr('黄身のない卵'),kind:'none',fact:tr('「風卵」とも呼ばれる、黄身の入っていない卵。産みはじめの若い鶏にまれに見られます。')},
+  heart:{name:tr('ハート形の黄身'),kind:'heart',fact:tr('奇跡の一個。見つけた日は、いいことがあるかも。')},
   // monster eggs
-  sakuraYolk:{name:'桜色の黄身',kind:'yolk',color:'#f4a7bd',n:1,fact:'春だけ見つかる、ほんのり桜色の黄身。'},
-  petals:{name:'桜の花',kind:'petals',fact:'殻の中で、桜が一輪咲いていた。'},
-  pearl:{name:'真珠',kind:'pearl',fact:'海の卵から、まんまるの真珠。'},
-  ikura:{name:'イクラ',kind:'ikura',fact:'中から小さな卵がたくさん。卵の中に卵の中に…？'},
-  iceCore:{name:'氷の黄身',kind:'ice',fact:'触るとひんやり。溶けるまで食べられません（たぶん）。'},
-  snowman:{name:'雪だるま',kind:'snowman',fact:'小さな雪だるまが、ちょこんと入っていた。'},
-  ammonite:{name:'アンモナイト',kind:'ammonite',fact:'化石の卵の中から、なぜかアンモナイト。太古のロマン。'},
-  bone:{name:'恐竜の骨',kind:'bone',fact:'卵の主は、どうやら恐竜だったらしい。'},
-  thunder:{name:'雷の玉',kind:'thunder',fact:'パチパチと静電気。殻が勝手に割れていたのは、こいつのせい。'},
-  star:{name:'星の黄身',kind:'star',fact:'夜空のかけらが固まった黄身。ほんのり光る。'},
-  moon:{name:'月の黄身',kind:'moon',fact:'クレーターまで再現された、小さな月。'},
-  rabbit:{name:'月のうさぎ',kind:'rabbit',fact:'月の卵には、やっぱりうさぎが住んでいた。'},
-  lava:{name:'溶岩の黄身',kind:'lava',fact:'まだ熱い。素手で触らないでください。'},
-  ruby:{name:'ルビー',kind:'gem',color:'#e0213c',fact:'溶岩の熱でできた、真っ赤な宝石。'},
-  gem:{name:'サファイア',kind:'gem',color:'#3f7cff',fact:'キラキラした青い結晶。どうやって入ったのかは誰にも分からない。'},
-  shadow:{name:'影の黄身',kind:'shadow',fact:'光を吸いこむ、真っ黒な黄身。'},
-  eye:{name:'目玉',kind:'eye',fact:'こっちを見ている…。魔物の卵では、よくあること。'},
-  ghost:{name:'おばけ',kind:'ghost',fact:'ふわふわ浮いている。悪いおばけではなさそう。'},
-  earth:{name:'小さな地球',kind:'earth',fact:'よく見ると、雲まで動いている。'},
-  hourglass:{name:'砂時計',kind:'hourglass',fact:'時の卵の心臓部。砂が落ちきる前に剥けてよかった。'},
-  coin:{name:'金貨',kind:'coin',fact:'ずっしり重い金貨。どこの国のものだろう。'},
-  dragon:{name:'ドラゴンの赤ちゃん',kind:'dragon',skin:'#3fa58a',wing:'#2d7d69',fact:'まだ眠っている小さなドラゴン。'},
-  fireDragon:{name:'火竜の赤ちゃん',kind:'dragon',skin:'#d9573a',wing:'#a8381f',fact:'寝息があたたかい。くしゃみに注意。'},
-  iceDragon:{name:'氷竜の赤ちゃん',kind:'dragon',skin:'#7fc8f0',wing:'#4f9fd0',fact:'寝息がひんやり。夏にほしい。'},
-  goldYolk:{name:'金の黄身',kind:'gold',fact:'金色に輝く黄身。とても縁起がいい。'},
-  crown:{name:'王冠',kind:'crown',fact:'卵の王さまのしるし。'},
-  minis:{name:'ミニ卵がいっぱい',kind:'minis',fact:'巨人の卵の中には、ふつうサイズの卵がぎっしり。'},
-  maou:{name:'小さな魔王',kind:'maou',fact:'生まれたての魔王。まだ何もできない。かわいい。'},
-  rainbow:{name:'虹色の黄身',kind:'rainbow',fact:'どの卵にも、ごくまれに入っている幻の黄身。'},
+  sakuraYolk:{name:tr('桜色の黄身'),kind:'yolk',color:'#f4a7bd',n:1,fact:tr('春だけ見つかる、ほんのり桜色の黄身。')},
+  petals:{name:tr('桜の花'),kind:'petals',fact:tr('殻の中で、桜が一輪咲いていた。')},
+  pearl:{name:tr('真珠'),kind:'pearl',fact:tr('海の卵から、まんまるの真珠。')},
+  ikura:{name:tr('イクラ'),kind:'ikura',fact:tr('中から小さな卵がたくさん。卵の中に卵の中に…？')},
+  iceCore:{name:tr('氷の黄身'),kind:'ice',fact:tr('触るとひんやり。溶けるまで食べられません（たぶん）。')},
+  snowman:{name:tr('雪だるま'),kind:'snowman',fact:tr('小さな雪だるまが、ちょこんと入っていた。')},
+  ammonite:{name:tr('アンモナイト'),kind:'ammonite',fact:tr('化石の卵の中から、なぜかアンモナイト。太古のロマン。')},
+  bone:{name:tr('恐竜の骨'),kind:'bone',fact:tr('卵の主は、どうやら恐竜だったらしい。')},
+  thunder:{name:tr('雷の玉'),kind:'thunder',fact:tr('パチパチと静電気。殻が勝手に割れていたのは、こいつのせい。')},
+  star:{name:tr('星の黄身'),kind:'star',fact:tr('夜空のかけらが固まった黄身。ほんのり光る。')},
+  moon:{name:tr('月の黄身'),kind:'moon',fact:tr('クレーターまで再現された、小さな月。')},
+  rabbit:{name:tr('月のうさぎ'),kind:'rabbit',fact:tr('月の卵には、やっぱりうさぎが住んでいた。')},
+  lava:{name:tr('溶岩の黄身'),kind:'lava',fact:tr('まだ熱い。素手で触らないでください。')},
+  ruby:{name:tr('ルビー'),kind:'gem',color:'#e0213c',fact:tr('溶岩の熱でできた、真っ赤な宝石。')},
+  gem:{name:tr('サファイア'),kind:'gem',color:'#3f7cff',fact:tr('キラキラした青い結晶。どうやって入ったのかは誰にも分からない。')},
+  shadow:{name:tr('影の黄身'),kind:'shadow',fact:tr('光を吸いこむ、真っ黒な黄身。')},
+  eye:{name:tr('目玉'),kind:'eye',fact:tr('こっちを見ている…。魔物の卵では、よくあること。')},
+  ghost:{name:tr('おばけ'),kind:'ghost',fact:tr('ふわふわ浮いている。悪いおばけではなさそう。')},
+  earth:{name:tr('小さな地球'),kind:'earth',fact:tr('よく見ると、雲まで動いている。')},
+  hourglass:{name:tr('砂時計'),kind:'hourglass',fact:tr('時の卵の心臓部。砂が落ちきる前に剥けてよかった。')},
+  coin:{name:tr('金貨'),kind:'coin',fact:tr('ずっしり重い金貨。どこの国のものだろう。')},
+  dragon:{name:tr('ドラゴンの赤ちゃん'),kind:'dragon',skin:'#3fa58a',wing:'#2d7d69',fact:tr('まだ眠っている小さなドラゴン。')},
+  fireDragon:{name:tr('火竜の赤ちゃん'),kind:'dragon',skin:'#d9573a',wing:'#a8381f',fact:tr('寝息があたたかい。くしゃみに注意。')},
+  iceDragon:{name:tr('氷竜の赤ちゃん'),kind:'dragon',skin:'#7fc8f0',wing:'#4f9fd0',fact:tr('寝息がひんやり。夏にほしい。')},
+  goldYolk:{name:tr('金の黄身'),kind:'gold',fact:tr('金色に輝く黄身。とても縁起がいい。')},
+  crown:{name:tr('王冠'),kind:'crown',fact:tr('卵の王さまのしるし。')},
+  minis:{name:tr('ミニ卵がいっぱい'),kind:'minis',fact:tr('巨人の卵の中には、ふつうサイズの卵がぎっしり。')},
+  maou:{name:tr('小さな魔王'),kind:'maou',fact:tr('生まれたての魔王。まだ何もできない。かわいい。')},
+  rainbow:{name:tr('虹色の黄身'),kind:'rainbow',fact:tr('どの卵にも、ごくまれに入っている幻の黄身。')},
 };
 // rarity tier from the chance of finding it in that egg
-const TIERS=[{min:.3,name:'ふつう',color:'#c9b8a3'},{min:.1,name:'ちょっとレア',color:'#7fd38a'},{min:.03,name:'レア',color:'#6fb6ff'},{min:.01,name:'激レア',color:'#c48bff'},{min:0,name:'幻',color:'#ffcf3a'}];
+const TIERS=[{min:.3,name:tr('ふつう'),color:'#c9b8a3'},{min:.1,name:tr('ちょっとレア'),color:'#7fd38a'},{min:.03,name:tr('レア'),color:'#6fb6ff'},{min:.01,name:tr('激レア'),color:'#c48bff'},{min:0,name:tr('幻'),color:'#ffcf3a'}];
 function tierOf(E,c){let tot=0,w=0; for(const [k,x] of E.contents){tot+=x; if(k===c) w=x;} const p=w/tot; return TIERS.findIndex(t=>p>=t.min);}
 // each egg peels differently, not only looks different (feat = what you feel)
 // spread: cracks travel further  needle: needle reach  spoonPow: how hard the spoon cracks (0 = bounces)
 // melt: membrane weakens over time  zap: cracks on its own  scatter: a second crack somewhere else  dark: cracks can't be seen  time: limit
 const EGGS=[
-  {id:'uzura',name:'うずらの卵',scale:.62,pieces:30,shell:[233,222,200],pattern:'spots',thick:[1,1.2],mem:.85,feat:'小さくて、すぐ剥ける',contents:[['normal',70],['orange',18],['small',7],['twin',4],['triplet',.8],['heart',.2]]},
-  {id:'tori',name:'鶏の卵',scale:1,pieces:48,shell:[226,188,150],thick:[1,2.2],mem:1,feat:'すべての基本',contents:[['normal',55],['orange',18],['pale',14],['small',6],['twin',4],['noYolk',1.5],['triplet',.8],['eggInEgg',.5],['heart',.2]]},
-  {id:'ukokkei',name:'烏骨鶏の卵',scale:.84,pieces:42,shell:[240,226,200],thick:[1,1.8],mem:1.15,feat:'薄皮がとても破れやすい',contents:[['normal',55],['orange',25],['small',10],['twin',8],['triplet',1.5],['heart',.5]]},
-  {id:'kiji',name:'キジの卵',scale:.72,pieces:34,shell:[168,150,112],thick:[1,1.4],mem:1.1,spread:1.3,feat:'ひびがよく広がる',contents:[['normal',60],['orange',22],['small',10],['twin',6],['triplet',1.5],['heart',.5]]},
-  {id:'ahiru',name:'アヒルの卵',scale:1.15,pieces:56,shell:[220,232,224],thick:[1.6,2.8],mem:.65,feat:'殻は硬いが、薄皮が丈夫',contents:[['normal',50],['orange',25],['big',15],['twin',7],['eggInEgg',2],['triplet',1]]},
-  {id:'horohoro',name:'ホロホロ鳥の卵',scale:.7,pieces:34,shell:[214,186,150],pattern:'speckle',thick:[2.6,3.4],mem:.9,feat:'殻がとても厚い。針は何度も',contents:[['normal',60],['orange',25],['small',10],['twin',4],['heart',1]]},
-  {id:'shichimencho',name:'七面鳥の卵',scale:1.1,pieces:66,shell:[226,204,170],pattern:'speckle',thick:[1,2],mem:1,feat:'破片が細かくて多い',contents:[['normal',55],['orange',20],['big',15],['twin',8],['triplet',2]]},
-  {id:'gachou',name:'ガチョウの卵',scale:1.35,pieces:34,shell:[242,238,228],thick:[1.6,2.6],mem:.9,feat:'破片が大きい。大物を狙え',contents:[['big',50],['normal',25],['twin',15],['eggInEgg',7],['triplet',3]]},
-  {id:'emu',name:'エミューの卵',scale:1.6,pieces:64,shell:[44,74,62],pattern:'grain',thick:[2,3],mem:.85,needle:.72,feat:'つるつるで、針が滑る',contents:[['big',70],['twin',22],['eggInEgg',6],['triplet',2]]},
-  {id:'dachou',name:'ダチョウの卵',scale:1.9,pieces:76,shell:[240,232,212],pattern:'pores',thick:[2.2,3.8],mem:.8,feat:'巨大で分厚い。スプーンの出番',contents:[['big',75],['twin',20],['eggInEgg',4],['heart',1]]},
-  {id:'sakura',name:'桜の卵',monster:true,scale:1,pieces:46,shell:[250,214,224],pattern:'sakura',thick:[1,1.6],mem:.9,spread:1.3,feat:'やわらかく、ひびがよく広がる',contents:[['sakuraYolk',70],['petals',20],['heart',8],['rainbow',2]]},
-  {id:'sea',name:'海の卵',monster:true,scale:1.05,pieces:60,shell:[120,190,214],pattern:'wave',thick:[1.4,2.4],mem:1,needle:.7,feat:'ぬるぬるで針が滑る。破片も細かい',contents:[['pearl',60],['gem',25],['ikura',13],['rainbow',2]]},
-  {id:'ice',name:'氷の卵',monster:true,scale:1.1,pieces:52,shell:[200,228,242],pattern:'frost',thick:[1,1.6],mem:.95,spread:1.4,melt:.12,rough:.15,feat:'溶けていく。時間とともに薄皮が弱る',contents:[['iceCore',65],['snowman',25],['gem',8],['iceDragon',2]]},
-  {id:'fossil',name:'化石の卵',monster:true,scale:1.2,pieces:56,shell:[150,140,124],pattern:'stone',thick:[2.4,3.6],mem:.8,spoonPow:1,rough:.95,feat:'石のよう。スプーンが効きにくい',contents:[['ammonite',60],['bone',30],['gem',8],['dragon',2]]},
-  {id:'thunder',name:'雷の卵',monster:true,scale:1.05,pieces:50,shell:[244,214,92],pattern:'zigzag',thick:[1.2,2.2],mem:1.1,zap:5,feat:'ときどき勝手にバチッと割れる',contents:[['thunder',70],['star',22],['rainbow',6],['goldYolk',2]]},
-  {id:'moon',name:'月の卵',monster:true,scale:1,pieces:52,shell:[200,200,196],pattern:'moon',thick:[1.4,2.4],mem:1.15,scatter:true,feat:'叩くと、どこか別の場所にもひびが入る',contents:[['moon',60],['rabbit',30],['star',8],['earth',2]]},
-  {id:'lava',name:'溶岩の卵',monster:true,scale:1.15,pieces:54,shell:[60,30,26],pattern:'lava',thick:[1.6,2.6],mem:.95,spread:1.3,melt:.16,feat:'熱い！ 時間とともに薄皮が弱る',contents:[['lava',65],['ruby',25],['fireDragon',8],['crown',2]]},
-  {id:'dark',name:'闇の卵',monster:true,scale:1.05,pieces:52,shell:[30,26,40],pattern:'dark',thick:[1.4,2.6],mem:1.15,dark:true,feat:'ひびが見えない。光る破片だけが頼り',contents:[['shadow',60],['eye',30],['ghost',8],['crown',2]]},
-  {id:'stardust',name:'星くずの卵',monster:true,scale:1,pieces:70,shell:[36,42,86],pattern:'stars',thick:[1,2],mem:1,scatter:true,feat:'細かい破片と、どこかでピキッ',contents:[['star',55],['earth',25],['gem',15],['rainbow',5]]},
-  {id:'time',name:'時の卵',monster:true,scale:1.1,pieces:52,shell:[236,222,190],pattern:'clock',thick:[1.4,2.6],mem:1,time:120,feat:'制限時間120秒',contents:[['hourglass',70],['coin',20],['crown',8],['rainbow',2]]},
-  {id:'dragon',name:'ドラゴンの卵',monster:true,scale:1.4,pieces:60,shell:[150,42,46],pattern:'scales',thick:[2.2,3.2],mem:1.1,spoonPow:0,rough:.35,metal:.15,feat:'うろこがスプーンをはじく。針で勝負',contents:[['dragon',60],['fireDragon',20],['iceDragon',12],['goldYolk',6],['crown',2]]},
-  {id:'gold',name:'黄金の卵',monster:true,scale:.95,pieces:46,shell:[232,182,72],thick:[2.6,3.6],mem:1.2,rough:.25,metal:.85,xp:2,feat:'とても硬い。経験値2倍',contents:[['goldYolk',60],['coin',30],['crown',8],['rainbow',2]]},
-  {id:'giant',name:'巨人の卵',monster:true,scale:2.3,pieces:110,shell:[214,200,176],pattern:'pores',thick:[2,3.2],mem:1.2,feat:'とにかく巨大。破片110枚',contents:[['big',50],['minis',35],['eggInEgg',12],['rainbow',3]]},
-  {id:'maou',name:'魔王の卵',monster:true,scale:1.25,pieces:62,shell:[58,20,70],pattern:'maou',thick:[2,3.2],mem:1.25,dark:true,melt:.1,zap:7,feat:'ひびが見えず、溶けて、勝手に割れる。最終試練',contents:[['maou',70],['eye',20],['crown',8],['rainbow',2]]},
+  {id:'uzura',name:tr('うずらの卵'),scale:.62,pieces:30,shell:[233,222,200],pattern:'spots',thick:[1,1.2],mem:.85,feat:tr('小さくて、すぐ剥ける'),contents:[['normal',70],['orange',18],['small',7],['twin',4],['triplet',.8],['heart',.2]]},
+  {id:'tori',name:tr('鶏の卵'),scale:1,pieces:48,shell:[226,188,150],thick:[1,2.2],mem:1,feat:tr('すべての基本'),contents:[['normal',55],['orange',18],['pale',14],['small',6],['twin',4],['noYolk',1.5],['triplet',.8],['eggInEgg',.5],['heart',.2]]},
+  {id:'ukokkei',name:tr('烏骨鶏の卵'),scale:.84,pieces:42,shell:[240,226,200],thick:[1,1.8],mem:1.15,feat:tr('薄皮がとても破れやすい'),contents:[['normal',55],['orange',25],['small',10],['twin',8],['triplet',1.5],['heart',.5]]},
+  {id:'kiji',name:tr('キジの卵'),scale:.72,pieces:34,shell:[168,150,112],thick:[1,1.4],mem:1.1,spread:1.3,feat:tr('ひびがよく広がる'),contents:[['normal',60],['orange',22],['small',10],['twin',6],['triplet',1.5],['heart',.5]]},
+  {id:'ahiru',name:tr('アヒルの卵'),scale:1.15,pieces:56,shell:[220,232,224],thick:[1.6,2.8],mem:.65,feat:tr('殻は硬いが、薄皮が丈夫'),contents:[['normal',50],['orange',25],['big',15],['twin',7],['eggInEgg',2],['triplet',1]]},
+  {id:'horohoro',name:tr('ホロホロ鳥の卵'),scale:.7,pieces:34,shell:[214,186,150],pattern:'speckle',thick:[2.6,3.4],mem:.9,feat:tr('殻がとても厚い。針は何度も'),contents:[['normal',60],['orange',25],['small',10],['twin',4],['heart',1]]},
+  {id:'shichimencho',name:tr('七面鳥の卵'),scale:1.1,pieces:66,shell:[226,204,170],pattern:'speckle',thick:[1,2],mem:1,feat:tr('破片が細かくて多い'),contents:[['normal',55],['orange',20],['big',15],['twin',8],['triplet',2]]},
+  {id:'gachou',name:tr('ガチョウの卵'),scale:1.35,pieces:34,shell:[242,238,228],thick:[1.6,2.6],mem:.9,feat:tr('破片が大きい。大物を狙え'),contents:[['big',50],['normal',25],['twin',15],['eggInEgg',7],['triplet',3]]},
+  {id:'emu',name:tr('エミューの卵'),scale:1.6,pieces:64,shell:[44,74,62],pattern:'grain',thick:[2,3],mem:.85,needle:.72,feat:tr('つるつるで、針が滑る'),contents:[['big',70],['twin',22],['eggInEgg',6],['triplet',2]]},
+  {id:'dachou',name:tr('ダチョウの卵'),scale:1.9,pieces:76,shell:[240,232,212],pattern:'pores',thick:[2.2,3.8],mem:.8,feat:tr('巨大で分厚い。スプーンの出番'),contents:[['big',75],['twin',20],['eggInEgg',4],['heart',1]]},
+  {id:'sakura',name:tr('桜の卵'),monster:true,scale:1,pieces:46,shell:[250,214,224],pattern:'sakura',thick:[1,1.6],mem:.9,spread:1.3,feat:tr('やわらかく、ひびがよく広がる'),contents:[['sakuraYolk',70],['petals',20],['heart',8],['rainbow',2]]},
+  {id:'sea',name:tr('海の卵'),monster:true,scale:1.05,pieces:60,shell:[120,190,214],pattern:'wave',thick:[1.4,2.4],mem:1,needle:.7,feat:tr('ぬるぬるで針が滑る。破片も細かい'),contents:[['pearl',60],['gem',25],['ikura',13],['rainbow',2]]},
+  {id:'ice',name:tr('氷の卵'),monster:true,scale:1.1,pieces:52,shell:[200,228,242],pattern:'frost',thick:[1,1.6],mem:.95,spread:1.4,melt:.12,rough:.15,feat:tr('溶けていく。時間とともに薄皮が弱る'),contents:[['iceCore',65],['snowman',25],['gem',8],['iceDragon',2]]},
+  {id:'fossil',name:tr('化石の卵'),monster:true,scale:1.2,pieces:56,shell:[150,140,124],pattern:'stone',thick:[2.4,3.6],mem:.8,spoonPow:1,rough:.95,feat:tr('石のよう。スプーンが効きにくい'),contents:[['ammonite',60],['bone',30],['gem',8],['dragon',2]]},
+  {id:'thunder',name:tr('雷の卵'),monster:true,scale:1.05,pieces:50,shell:[244,214,92],pattern:'zigzag',thick:[1.2,2.2],mem:1.1,zap:5,feat:tr('ときどき勝手にバチッと割れる'),contents:[['thunder',70],['star',22],['rainbow',6],['goldYolk',2]]},
+  {id:'moon',name:tr('月の卵'),monster:true,scale:1,pieces:52,shell:[200,200,196],pattern:'moon',thick:[1.4,2.4],mem:1.15,scatter:true,feat:tr('叩くと、どこか別の場所にもひびが入る'),contents:[['moon',60],['rabbit',30],['star',8],['earth',2]]},
+  {id:'lava',name:tr('溶岩の卵'),monster:true,scale:1.15,pieces:54,shell:[60,30,26],pattern:'lava',thick:[1.6,2.6],mem:.95,spread:1.3,melt:.16,feat:tr('熱い！ 時間とともに薄皮が弱る'),contents:[['lava',65],['ruby',25],['fireDragon',8],['crown',2]]},
+  {id:'dark',name:tr('闇の卵'),monster:true,scale:1.05,pieces:52,shell:[30,26,40],pattern:'dark',thick:[1.4,2.6],mem:1.15,dark:true,feat:tr('ひびが見えない。光る破片だけが頼り'),contents:[['shadow',60],['eye',30],['ghost',8],['crown',2]]},
+  {id:'stardust',name:tr('星くずの卵'),monster:true,scale:1,pieces:70,shell:[36,42,86],pattern:'stars',thick:[1,2],mem:1,scatter:true,feat:tr('細かい破片と、どこかでピキッ'),contents:[['star',55],['earth',25],['gem',15],['rainbow',5]]},
+  {id:'time',name:tr('時の卵'),monster:true,scale:1.1,pieces:52,shell:[236,222,190],pattern:'clock',thick:[1.4,2.6],mem:1,time:120,feat:tr('制限時間120秒'),contents:[['hourglass',70],['coin',20],['crown',8],['rainbow',2]]},
+  {id:'dragon',name:tr('ドラゴンの卵'),monster:true,scale:1.4,pieces:60,shell:[150,42,46],pattern:'scales',thick:[2.2,3.2],mem:1.1,spoonPow:0,rough:.35,metal:.15,feat:tr('うろこがスプーンをはじく。針で勝負'),contents:[['dragon',60],['fireDragon',20],['iceDragon',12],['goldYolk',6],['crown',2]]},
+  {id:'gold',name:tr('黄金の卵'),monster:true,scale:.95,pieces:46,shell:[232,182,72],thick:[2.6,3.6],mem:1.2,rough:.25,metal:.85,xp:2,feat:tr('とても硬い。経験値2倍'),contents:[['goldYolk',60],['coin',30],['crown',8],['rainbow',2]]},
+  {id:'giant',name:tr('巨人の卵'),monster:true,scale:2.3,pieces:110,shell:[214,200,176],pattern:'pores',thick:[2,3.2],mem:1.2,feat:tr('とにかく巨大。破片110枚'),contents:[['big',50],['minis',35],['eggInEgg',12],['rainbow',3]]},
+  {id:'maou',name:tr('魔王の卵'),monster:true,scale:1.25,pieces:62,shell:[58,20,70],pattern:'maou',thick:[2,3.2],mem:1.25,dark:true,melt:.1,zap:7,feat:tr('ひびが見えず、溶けて、勝手に割れる。最終試練'),contents:[['maou',70],['eye',20],['crown',8],['rainbow',2]]},
 ];
 const RANKS=[
-  {name:'見習い',xp:0,short:'',gain:['スプーン（ステンレス）・針（縫い針）・ピンセット（ふつう）でスタート']},
-  {name:'一人前',xp:300,short:'針が細くなる',gain:['針 → 細い針：薄皮への負担が40%へる','ひびの入る範囲も少し広がる']},
-  {name:'熟練',xp:900,short:'ピンセットが精密に',gain:['ピンセット → 精密：まわりが半分割れていれば剥がせる','無理に剥がしたときの傷が半分に']},
-  {name:'名人',xp:2000,short:'スプーンが木のさじに',gain:['スプーン → 木のさじ：薄皮への負担が30%へる']},
-  {name:'達人',xp:4000,short:'すべての道具が金色に',gain:['金のさじ：負担40%へ・金の針：負担50%へ、範囲さらに広く','金の精密ピンセット：まわりが4割割れていれば剥がせる']},
+  {name:tr('見習い'),xp:0,short:'',gain:[tr('スプーン（ステンレス）・針（縫い針）・ピンセット（ふつう）でスタート')]},
+  {name:tr('一人前'),xp:300,short:tr('針が細くなる'),gain:[tr('針 → 細い針：薄皮への負担が40%へる'),tr('ひびの入る範囲も少し広がる')]},
+  {name:tr('熟練'),xp:900,short:tr('ピンセットが精密に'),gain:[tr('ピンセット → 精密：まわりが半分割れていれば剥がせる'),tr('無理に剥がしたときの傷が半分に')]},
+  {name:tr('名人'),xp:2000,short:tr('スプーンが木のさじに'),gain:[tr('スプーン → 木のさじ：薄皮への負担が30%へる')]},
+  {name:tr('達人'),xp:4000,short:tr('すべての道具が金色に'),gain:[tr('金のさじ：負担40%へ・金の針：負担50%へ、範囲さらに広く'),tr('金の精密ピンセット：まわりが4割割れていれば剥がせる')]},
 ];
 const SPOON_DMG=2.1, NEEDLE_DMG=.18, PEEL_FAIL=.75;   // membrane strain per action (the gauge is 100)
 const TOOLTIER=[   // what each craftsman rank does to the tools
-  {spoon:'ステンレス',needle:'縫い針',tweezers:'ふつう',   spoonDmg:1,  needleDmg:1,  needleR:.26,peelDmg:1,  partial:.75},
-  {spoon:'ステンレス',needle:'細い針',tweezers:'ふつう',   spoonDmg:1,  needleDmg:.6, needleR:.28,peelDmg:1,  partial:.75},
-  {spoon:'ステンレス',needle:'細い針',tweezers:'精密',     spoonDmg:1,  needleDmg:.6, needleR:.28,peelDmg:.5, partial:.5},
-  {spoon:'木のさじ', needle:'細い針',tweezers:'精密',     spoonDmg:.7, needleDmg:.6, needleR:.28,peelDmg:.5, partial:.5},
-  {spoon:'金のさじ', needle:'金の針',tweezers:'金の精密', spoonDmg:.6, needleDmg:.5, needleR:.31,peelDmg:.4, partial:.4},
+  {spoon:tr('ステンレス'),needle:tr('縫い針'),tweezers:tr('ふつう'),   spoonDmg:1,  needleDmg:1,  needleR:.26,peelDmg:1,  partial:.75},
+  {spoon:tr('ステンレス'),needle:tr('細い針'),tweezers:tr('ふつう'),   spoonDmg:1,  needleDmg:.6, needleR:.28,peelDmg:1,  partial:.75},
+  {spoon:tr('ステンレス'),needle:tr('細い針'),tweezers:tr('精密'),     spoonDmg:1,  needleDmg:.6, needleR:.28,peelDmg:.5, partial:.5},
+  {spoon:tr('木のさじ'), needle:tr('細い針'),tweezers:tr('精密'),     spoonDmg:.7, needleDmg:.6, needleR:.28,peelDmg:.5, partial:.5},
+  {spoon:tr('金のさじ'), needle:tr('金の針'),tweezers:tr('金の精密'), spoonDmg:.6, needleDmg:.5, needleR:.31,peelDmg:.4, partial:.4},
 ];
 const ARTS=[
-  {id:'circle',name:'まる',desc:'まずはここから。正面に丸を残す。'},
-  {id:'heart',name:'ハート',desc:'正面にハートを残して、ほかを全部剥く。'},
-  {id:'star',name:'星',desc:'5つの角を残す。'},
-  {id:'smile',name:'にこにこ',desc:'目と口を残す、細かい仕事。'},
+  {id:'circle',name:tr('まる'),desc:tr('まずはここから。正面に丸を残す。')},
+  {id:'heart',name:tr('ハート'),desc:tr('正面にハートを残して、ほかを全部剥く。')},
+  {id:'star',name:tr('星'),desc:tr('5つの角を残す。')},
+  {id:'smile',name:tr('にこにこ'),desc:tr('目と口を残す、細かい仕事。')},
 ];
 // today's egg comes with one of these twists
 const RULES=[
-  {id:'nospoon',name:'スプーン禁止',desc:'針とピンセットだけで剥く'},
-  {id:'noneedle',name:'針禁止',desc:'スプーンとピンセットだけで剥く'},
-  {id:'time90',name:'90秒勝負',desc:'90秒以内に剥き切れ'},
-  {id:'half',name:'薄皮が半分',desc:'薄皮ゲージが半分たまった状態から始まる'},
-  {id:'noglow',name:'光らない破片',desc:'剥がせる破片が光らない。目で見極めろ'},
-  {id:'spread',name:'割れやすい殻',desc:'ひびがいつもの1.6倍広がる'},
-  {id:'many',name:'細かい殻',desc:'破片がいつもの1.6倍'},
-  {id:'lucky',name:'会心デー',desc:'会心の一撃とズルッとが出やすい'},
+  {id:'nospoon',name:tr('スプーン禁止'),desc:tr('針とピンセットだけで剥く')},
+  {id:'noneedle',name:tr('針禁止'),desc:tr('スプーンとピンセットだけで剥く')},
+  {id:'time90',name:tr('90秒勝負'),desc:tr('90秒以内に剥き切れ')},
+  {id:'half',name:tr('薄皮が半分'),desc:tr('薄皮ゲージが半分たまった状態から始まる')},
+  {id:'noglow',name:tr('光らない破片'),desc:tr('剥がせる破片が光らない。目で見極めろ')},
+  {id:'spread',name:tr('割れやすい殻'),desc:tr('ひびがいつもの1.6倍広がる')},
+  {id:'many',name:tr('細かい殻'),desc:tr('破片がいつもの1.6倍')},
+  {id:'lucky',name:tr('会心デー'),desc:tr('会心の一撃とズルッとが出やすい')},
 ];
 
 /* ---------- save ---------- */
@@ -641,9 +1021,9 @@ function buildContents(id,E){
 }
 function contentIcon(id){const C=CONTENTS[id];
   if(C.kind==='yolk') return C.n>1?`<span class="yk" style="background:radial-gradient(circle at 35% 40%,${C.color} 0 28%,transparent 29%),radial-gradient(circle at 68% 62%,${C.color} 0 28%,transparent 29%),rgba(255,255,255,.08)"></span>`:`<span class="yk" style="background:${C.color}"></span>`;
-  const glyph={egg:['卵','#e9d6b8'],none:['空','#3a2c22'],ice:['氷','#bfe6ff'],gem:['◆',C.color],star:['★','#ffd84a'],thunder:['雷','#ffe14a'],ammonite:['＠','#b49a74'],dragon:['竜',C.skin],gold:['金','#f5c542'],eye:['◉','#fbf8f2'],
-    heart:['♥','#f3a23a'],petals:['✿','#ffc4d6'],pearl:['○','#f6f1ff'],ikura:['∴','#ff6a1a'],snowman:['雪','#ffffff'],bone:['骨','#efe6d2'],moon:['☾','#d8d6cc'],rabbit:['兎','#fbf8f2'],lava:['炎','#ff5a1a'],
-    shadow:['●','#2a1a3a'],ghost:['霊','#e6ecff'],earth:['地','#2f7fd8'],hourglass:['⌛','#e8c07a'],coin:['¥','#f5c542'],crown:['♛','#f5c542'],minis:['∞','#e2bc96'],maou:['魔','#7a3aa6'],rainbow:['虹','linear-gradient(135deg,#ff6a6a,#ffd84a,#6fdc7a,#6fb6ff,#c48bff)']}[C.kind]||['？','#888'];
+  const glyph={egg:[tr('卵'),'#e9d6b8'],none:[tr('空'),'#3a2c22'],ice:[tr('氷'),'#bfe6ff'],gem:['◆',C.color],star:['★','#ffd84a'],thunder:[tr('雷'),'#ffe14a'],ammonite:[tr('＠'),'#b49a74'],dragon:[tr('竜'),C.skin],gold:[tr('金'),'#f5c542'],eye:['◉','#fbf8f2'],
+    heart:['♥','#f3a23a'],petals:['✿','#ffc4d6'],pearl:['○','#f6f1ff'],ikura:['∴','#ff6a1a'],snowman:[tr('雪'),'#ffffff'],bone:[tr('骨'),'#efe6d2'],moon:['☾','#d8d6cc'],rabbit:[tr('兎'),'#fbf8f2'],lava:[tr('炎'),'#ff5a1a'],
+    shadow:['●','#2a1a3a'],ghost:[tr('霊'),'#e6ecff'],earth:[tr('地'),'#2f7fd8'],hourglass:['⌛','#e8c07a'],coin:['¥','#f5c542'],crown:['♛','#f5c542'],minis:['∞','#e2bc96'],maou:[tr('魔'),'#7a3aa6'],rainbow:[tr('虹'),'linear-gradient(135deg,#ff6a6a,#ffd84a,#6fdc7a,#6fb6ff,#c48bff)']}[C.kind]||[tr('？'),'#888'];
   const light=['shadow','earth','maou','none'].includes(C.kind);
   return `<span class="yk" style="background:${glyph[1]};color:${light?'#fff':'#2a1d14'};font-size:1.2rem">${glyph[0]}</span>`;}
 
@@ -685,14 +1065,14 @@ function startEgg(E,seed,kind='free',extra={}){
   document.querySelector('[data-tool="spoon"]').hidden=R_('nospoon'); document.querySelector('[data-tool="needle"]').hidden=R_('noneedle');
   setTool(kind==='art'||R_('nospoon')?'needle':'spoon');
   showScreen(null); $('hud').hidden=false; $('hName').textContent=E.name;
-  $('hGoal').textContent=kind==='art'?`お題「${G.art.name}」：金色の部分を残して、ほかを剥く`:kind==='daily'?`今日の卵：${G.rule.name}`:`特徴：${E.feat}`;
+  $('hGoal').textContent=kind==='art'?tr('お題「{0}」：金色の部分を残して、ほかを剥く',G.art.name):kind==='daily'?tr('今日の卵：{0}',G.rule.name):tr('特徴：{0}',E.feat);
   $('hInside').innerHTML='';
-  updateHud(); $('hTime').textContent=timeLimit()?`残り ${fmtT(timeLimit())}`:'0:00';
-  if(kind!=='art') toast(E.name,G.charmOn?'お守りの効果中：レアが出やすい！':E.feat,2.2);
+  updateHud(); $('hTime').textContent=timeLimit()?tr('残り {0}',fmtT(timeLimit())):'0:00';
+  if(kind!=='art') toast(E.name,G.charmOn?tr('お守りの効果中：レアが出やすい！'):E.feat,2.2);
   if(!S.tips){S.tips=true; save(); G.running=false; $('help').hidden=false;}
 }
 // candling (検卵): light from inside makes the shell glow and shows what is in the egg
-function candle(sec,intro){G.candleT=sec; SFX.candle(); if(intro){const C=CONTENTS[G.egg.inside]; toast(C.kind==='none'?'検卵：あれ、空っぽ…？':`検卵：${C.name}！`,tierOf(G.egg.E,G.egg.inside)>=2?'めずらしい中身。慎重に剥こう':'光にかざすと、中身が透けて見える',2);}}
+function candle(sec,intro){G.candleT=sec; SFX.candle(); if(intro){const C=CONTENTS[G.egg.inside]; toast(C.kind==='none'?tr('検卵：あれ、空っぽ…？'):tr('検卵：{0}！',C.name),tierOf(G.egg.E,G.egg.inside)>=2?tr('めずらしい中身。慎重に剥こう'):tr('光にかざすと、中身が透けて見える'),2);}}
 function applyCandle(a){
   for(const m of [G.shellMat,G.liftMat,keepMat]){ if(!m) continue; const tr=a>.01; if(m.transparent!==tr){m.transparent=tr; m.depthWrite=!tr; m.needsUpdate=true;} m.opacity=1-a*.72;}
   candleLight.intensity=a*2.6; key.intensity=1.15*(1-a*.6); hemi.intensity=.75*(1-a*.5);
@@ -725,10 +1105,10 @@ function crackAround(dir,R){let n=0; for(const pr of G.egg.pairs){ if(!pr.cracke
 function hitAt(p,dir){
   const T=tier(), E=G.egg.E, isSpoon=G.tool==='spoon';
   // dragon scales: the spoon just bounces off
-  if(isSpoon&&E.spoonPow===0){SFX.hard(); buzz(8); addDamage(.5*E.mem,dir,false); toast('カキン！','スプーンがはじかれた。針を使おう',1); updateHud(); return;}
+  if(isSpoon&&E.spoonPow===0){SFX.hard(); buzz(8); addDamage(.5*E.mem,dir,false); toast(tr('カキン！'),tr('スプーンがはじかれた。針を使おう'),1); updateHud(); return;}
   const R=(isSpoon?.46:T.needleR*(E.needle||1))*(E.spread||1)*(R_('spread')?1.6:1), power=isSpoon?(E.spoonPow??3):2;
   // hidden bonus: once in a while the spoon lands just right and a whole area shatters with no strain at all
-  if(isSpoon&&G.egg.rng()<(R_('lucky')?.25:.06)){ crackAround(dir,.95); G.bonus+=60; G.flash=1; SFX.lucky(); buzz([20,30,20,30,60]); toast('会心の一撃！','殻が一気に割れた！',1.6); refreshCracks(); updateHud(); return; }
+  if(isSpoon&&G.egg.rng()<(R_('lucky')?.25:.06)){ crackAround(dir,.95); G.bonus+=60; G.flash=1; SFX.lucky(); buzz([20,30,20,30,60]); toast(tr('会心の一撃！'),tr('殻が一気に割れた！'),1.6); refreshCracks(); updateHud(); return; }
   let cracks=0, hard=0, thinnest=9, near=0, already=0;
   for(const pr of G.egg.pairs){ if(pr.mid.dot(dir)<Math.cos(R)) continue; near++; if(pr.cracked){already++; continue;}
     if(G.egg.pieces[pr.a].removed&&G.egg.pieces[pr.b].removed) continue;
@@ -741,40 +1121,40 @@ function hitAt(p,dir){
   addDamage(d,dir,isSpoon);
   if(isSpoon) SFX.spoon(cracks); else SFX.needle(cracks);
   if(cracks) buzz(isSpoon?18:6);
-  if(!cracks&&hard){SFX.hard(); toast('かたい！',isSpoon&&E.spoonPow===1?'石のような殻。スプーンが効きにくい':'殻が厚いところ。何度か叩こう',1);}
+  if(!cracks&&hard){SFX.hard(); toast(tr('かたい！'),isSpoon&&E.spoonPow===1?tr('石のような殻。スプーンが効きにくい'):tr('殻が厚いところ。何度か叩こう'),1);}
   // moon and stardust eggs: a hit sends a crack somewhere else too
   if(E.scatter&&(cracks||hard)){const left=G.egg.pieces.filter(q=>!q.removed&&!q.keep&&q.dir.dot(dir)<.3); if(left.length){const q=left[Math.floor(G.egg.rng()*left.length)];
-    if(crackAround(q.dir,.24)&&G.t-G.scatterT>4){G.scatterT=G.t; toast('どこかでピキッ','裏側にもひびが入った',.9);}}}
+    if(crackAround(q.dir,.24)&&G.t-G.scatterT>4){G.scatterT=G.t; toast(tr('どこかでピキッ'),tr('裏側にもひびが入った'),.9);}}}
   refreshCracks(); updateHud();
 }
 const nbrs=p=>p.nbr.map(pr=>G.egg.pieces[pr.a===p.i?pr.b:pr.a]);
 function peelAttempt(p){
   const T=tier(), s=crackedShare(p), mem=G.egg.E.mem;
-  if(p.keep){toast('ここは残す部分','金色の殻はそのまま',1); SFX.hard(); return;}
+  if(p.keep){toast(tr('ここは残す部分'),tr('金色の殻はそのまま'),1); SFX.hard(); return;}
   if(isFree(p)||(p.ready&&crackedShare(p)>=.999)){removePiece(p);
     if(G.egg.rng()<(R_('lucky')?.25:.07)){const chain=nbrs(p).filter(q=>!q.removed&&!q.keep&&crackedShare(q)>=.5);
-      if(chain.length>=2){chain.forEach(q=>removePiece(q,true)); G.bonus+=40; SFX.lucky(); buzz([20,30,60]); toast('ズルッと一気に！',`${chain.length+1}枚まとめて剥けた`,1.5);}}
+      if(chain.length>=2){chain.forEach(q=>removePiece(q,true)); G.bonus+=40; SFX.lucky(); buzz([20,30,60]); toast(tr('ズルッと一気に！'),tr('{0}枚まとめて剥けた',chain.length+1),1.5);}}
     afterPeel(); return;}
   if(s>=T.partial||p.ready){removePiece(p); addDamage(.8*T.peelDmg*mem,p.dir,false); afterPeel(); return;}
   // tapped a piece that is still held? take a ready neighbour instead, if there is one
   const rd=nbrs(p).find(q=>!q.removed&&!q.keep&&ready(q));
   if(rd){peelAttempt(rd); return;}
   addDamage((1.5+2.5*(1-s))*PEEL_FAIL*T.peelDmg*mem,p.dir,false); SFX.bad(); buzz([10,30,10]);
-  toast('まだつながってる','まわりにひびを入れてから',1.2); updateHud();
+  toast(tr('まだつながってる'),tr('まわりにひびを入れてから'),1.2); updateHud();
 }
 function removePiece(p,quiet){
   const now=G.t; p.removed=true; G.removedArea+=p.area;
   const m=p.mesh; scene.attach(m); m.material=m.material.clone(); m.material.transparent=true;   // the piece flies off as a flake
   const n=p.dir.clone().applyQuaternion(root.quaternion);
   G.flakes.push({m,v:n.multiplyScalar(1.6).add(new THREE.Vector3((Math.random()-.5)*.6,1.2,0)),w:new THREE.Vector3(Math.random()*6-3,Math.random()*6-3,Math.random()*6-3),life:1.4});
-  if(now-G.lastPeel<1.6){G.combo++; if(G.combo>=3){SFX.combo(G.combo); G.bonus+=G.combo*4; toast(`${G.combo} 連続！`,'',.8);}} else G.combo=1;
+  if(now-G.lastPeel<1.6){G.combo++; if(G.combo>=3){SFX.combo(G.combo); G.bonus+=G.combo*4; toast(tr('{0} 連続！',G.combo),'',.8);}} else G.combo=1;
   G.lastPeel=now;
-  if(!quiet){ if(p.big){SFX.peel(true); G.bonus+=25; toast('大物！','大きな一枚がきれいに剥けた',1.1); buzz(25);} else SFX.peel(false);}
+  if(!quiet){ if(p.big){SFX.peel(true); G.bonus+=25; toast(tr('大物！'),tr('大きな一枚がきれいに剥けた'),1.1); buzz(25);} else SFX.peel(false);}
 }
 function afterPeel(){
   refreshCracks(); updateHud();
   const left=G.egg.pieces.filter(q=>!q.removed&&!q.keep).length;
-  if(left===1){G.slow=true; toast('最後の一枚','落ち着いて…',1.4);}
+  if(left===1){G.slow=true; toast(tr('最後の一枚'),tr('落ち着いて…'),1.4);}
   if(left===0) finish(true);
 }
 function addDamage(d,dir,mark){
@@ -799,11 +1179,11 @@ function artKeep(id,d){
 /* ---------- the reveal: the membrane clears and what is inside pops out ---------- */
 function revealNow(){
   const E=G.egg.E, id=G.egg.inside, C=CONTENTS[id], t=tierOf(E,id), T=TIERS[t], el=$('reveal');
-  $('hGoal').textContent=''; $('hHint').textContent='タップで結果へ';
+  $('hGoal').textContent=''; $('hHint').textContent=tr('タップで結果へ');
   G.revealed=true; G.flash=.6+t*.25; SFX.reveal(t); buzz(t>=3?[40,30,40,30,120]:t>=1?[30,30,80]:[40]);
   $('rvTier').textContent=T.name; $('rvTier').style.color=T.color; $('rvName').style.color=t?T.color:'#fff';
-  $('rvName').textContent=C.kind==='none'?'からっぽ！？':`${C.name}！`;
-  $('rvSub').textContent=t>=4?'幻の中身…！':t>=3?'めったに出ない中身！':t>=2?'めずらしい！':'';
+  $('rvName').textContent=C.kind==='none'?tr('からっぽ！？'):tr('{0}！',C.name);
+  $('rvSub').textContent=t>=4?tr('幻の中身…！'):t>=3?tr('めったに出ない中身！'):t>=2?tr('めずらしい！'):'';
   el.className=''; void el.offsetWidth; el.style.opacity=''; el.className='on t'+t;
 }
 function revealTick(dt){
@@ -829,46 +1209,44 @@ let adBusy=false;
 function playAd(done){
   if(adBusy) return; adBusy=true; audio();
   const ok=()=>{adBusy=false; S.ads=(S.ads||0)+1; save(); done();};
-  if(NATIVE){ if(AC) AC.suspend(); nativeRewarded().then(v=>{ if(AC&&S.sound) AC.resume(); if(v) ok(); else {adBusy=false; toast('広告を読み込めませんでした','時間をおいてもう一度お試しください',1.8);} }); return; }
+  if(NATIVE){ if(AC) AC.suspend(); nativeRewarded().then(v=>{ if(AC&&S.sound) AC.resume(); if(v) ok(); else {adBusy=false; toast(tr('広告を読み込めませんでした'),tr('時間をおいてもう一度お試しください'),1.8);} }); return; }
   const back=[...document.querySelectorAll('.screen')].find(x=>!x.hidden); if(back) back.hidden=true; $('ad').hidden=false; let n=5; $('adCnt').textContent=n;
   const iv=setInterval(()=>{n--; $('adCnt').textContent=n; if(n<=0){clearInterval(iv); $('ad').hidden=true; if(back) back.hidden=false; ok();}},1000);
 }
 // 1) membrane tore (or time ran out) with real progress made: patch it up once per egg
 function showRevive(){
   G.resTimer=null; const to=G.timeout;
-  $('vTitle').textContent=to?'時間切れ…':'薄皮が破れた…';
-  $('vText').innerHTML=`ここまで ${Math.round(G.removedArea/G.egg.total*100)}% 剥けています。<br>${to?'広告を見ると、<b>60秒延長</b>して続きから剥けます。':'広告を見ると、薄皮を<b>修復（傷 40%）</b>して続きから剥けます。'}<br><small>1個につき1回まで</small>`;
-  $('vGo').innerHTML=to?'▶ 広告を見て60秒延長':'▶ 広告を見て薄皮を修復';
+  $('vTitle').textContent=to?tr('時間切れ…'):tr('薄皮が破れた…');
+  $('vText').innerHTML=tr('ここまで {0}% 剥けています。<br>{1}<br><small>1個につき1回まで</small>',Math.round(G.removedArea/G.egg.total*100),to?tr('広告を見ると、<b>60秒延長</b>して続きから剥けます。'):tr('広告を見ると、薄皮を<b>修復（傷 40%）</b>して続きから剥けます。'));
+  $('vGo').innerHTML=to?tr('▶ 広告を見て60秒延長'):tr('▶ 広告を見て薄皮を修復');
   showScreen('revive');
 }
 function revive(){
   G.revived=true; G.done=false; G.failed=false; G.running=true; G.slow=false;
   const to=G.timeout; if(to){G.timeout=false; G.t=Math.max(0,timeLimit()-60);} else G.dmg=40;
-  G.membrane.material=membraneMat; showScreen(null); $('hud').hidden=false; updateHud(); SFX.lucky(); toast(to?'60秒延長！':'薄皮を修復した！','続きから剥こう',1.5);
+  G.membrane.material=membraneMat; showScreen(null); $('hud').hidden=false; updateHud(); SFX.lucky(); toast(to?tr('60秒延長！'):tr('薄皮を修復した！'),tr('続きから剥こう'),1.5);
 }
 $('vGo').onclick=()=>playAd(revive);
 $('vNo').onclick=()=>showResult();
 // 2) double the XP from a clear
 $('rAdXp').onclick=()=>{ if(!G.xpGain) return; const g=G.xpGain; playAd(()=>{ const before=rankIdx(); S.xp+=g; save(); G.xpGain=0; $('rAdXp').hidden=true;
-  const after=rankIdx(); if(after>before){$('rRank').hidden=false; $('rRank').innerHTML+=`<br>職人ランクが「${RANKS[after].name}」に！<br><small>${RANKS[after].gain.join('<br>')}</small>`;}
-  SFX.lucky(); toast(`経験値 +${g}`,'2倍になった！',1.4); }); };
+  const after=rankIdx(); if(after>before){$('rRank').hidden=false; $('rRank').innerHTML+=tr('<br>職人ランクが「{0}」に！<br><small>{1}</small>',RANKS[after].name,RANKS[after].gain.join('<br>'));}
+  SFX.lucky(); toast(tr('経験値 +{0}',g),tr('2倍になった！'),1.4); }); };
 // 3) lucky charm: the next egg is more likely to hold something rare
-function charmCard(){return `<div class="card wide charm${G.charmNext?' on':''}"><div class="nm">🍀 幸運のお守り${G.charmNext?'（効果中）':''}</div>
-  <div class="ds">${G.charmNext?'次に剥く1個は、ふつう以外の中身が<b>3倍</b>出やすい。卵を選んでください。':'広告を見ると、次に剥く1個で<b>レアな中身が3倍</b>出やすくなる。図鑑うめに。'}</div>
-  ${G.charmNext?'':'<button class="btn ad sm" id="pCharm">▶ 広告を見てお守りをもらう</button>'}</div>`;}
+function charmCard(){return tr('<div class="card wide charm{0}"><div class="nm">🍀 幸運のお守り{1}</div>\n  <div class="ds">{2}</div>\n  {3}</div>',G.charmNext?' on':'',G.charmNext?tr('（効果中）'):'',G.charmNext?tr('次に剥く1個は、ふつう以外の中身が<b>3倍</b>出やすい。卵を選んでください。'):tr('広告を見ると、次に剥く1個で<b>レアな中身が3倍</b>出やすくなる。図鑑うめに。'),G.charmNext?'':tr('<button class="btn ad sm" id="pCharm">▶ 広告を見てお守りをもらう</button>'));}
 
 /* ---------- finish & result ---------- */
 function finish(ok,why){
   if(G.done) return; G.done=true; G.running=false; G.failed=!ok; G.slow=false;
   if(ok){SFX.wobble(); G.jiggle=1; buzz([30,40,60]); if(G.kind==='art'){G.showcase=1; setTimeout(()=>SFX.done(),450);} else {G.reveal=.001; toast('','',.1);}}
-  else {SFX.tear(); buzz([60,40,60]); G.membrane.material=membraneMat.clone(); G.membrane.material.color.set('#e9c98a'); toast(why||'薄皮が破れた…',why?'':'白身がとろ〜り。次は優しく',2);}
+  else {SFX.tear(); buzz([60,40,60]); G.membrane.material=membraneMat.clone(); G.membrane.material.color.set('#e9c98a'); toast(why||tr('薄皮が破れた…'),why?'':tr('白身がとろ〜り。次は優しく'),2);}
   const canRevive=!ok&&!G.revived&&G.kind!=='daily'&&G.removedArea>=G.egg.total*.15;
   G.resTimer=setTimeout(canRevive?showRevive:showResult,ok?(G.kind==='art'?2800:4200):1500);
 }
 // what each star asks for, so the result can show it
 function starRules(pct,dmg,t){const art=G.kind==='art', ok=!G.failed&&(art||pct>=100);
-  return art?[{l:'お題を完成させる',ok},{l:'薄皮の傷 65%未満',ok:ok&&dmg<65},{l:'傷 35%未満 ＆ 4:00以内',ok:ok&&dmg<35&&t<=240}]
-            :[{l:'薄皮を破らずに全部剥く',ok},{l:'薄皮の傷 60%未満',ok:ok&&dmg<60},{l:'傷 30%未満 ＆ 3:20以内',ok:ok&&dmg<30&&t<=200}];}
+  return art?[{l:tr('お題を完成させる'),ok},{l:tr('薄皮の傷 65%未満'),ok:ok&&dmg<65},{l:tr('傷 35%未満 ＆ 4:00以内'),ok:ok&&dmg<35&&t<=240}]
+            :[{l:tr('薄皮を破らずに全部剥く'),ok},{l:tr('薄皮の傷 60%未満'),ok:ok&&dmg<60},{l:tr('傷 30%未満 ＆ 3:20以内'),ok:ok&&dmg<30&&t<=200}];}
 function scoreOf(){
   const pct=Math.round(G.removedArea/G.egg.total*100), dmg=Math.round(G.dmg), t=Math.round(G.t);
   const rules=starRules(pct,dmg,t); let stars=0; for(const r of rules){if(r.ok) stars++; else break;}
@@ -890,27 +1268,27 @@ function showResult(){
   if(G.kind==='art'&&!G.failed){const b=S.arts[G.art.id]; if(!b||r.stars>b) S.arts[G.art.id]=r.stars;}
   save();
   $('reveal').className=''; $('reveal').style.opacity=0;
-  $('rTitle').textContent=G.failed?(G.timeout?'時間切れ…':'薄皮が破れた…'):G.kind==='art'?(r.stars>=3?'見事なエッグアート！':'エッグアート完成！'):(r.dmg<10?'神剥き！':'はだかになった！');
+  $('rTitle').textContent=G.failed?(G.timeout?tr('時間切れ…'):tr('薄皮が破れた…')):G.kind==='art'?(r.stars>=3?tr('見事なエッグアート！'):tr('エッグアート完成！')):(r.dmg<10?tr('神剥き！'):tr('はだかになった！'));
   $('rStars').innerHTML=[0,1,2].map(i=>`<span class="${i<r.stars?'':'off'}">★</span>`).join('');
-  $('rStarNote').innerHTML=r.rules.map((x,i)=>`<div class="${x.ok?'ok':'ng'}"><span>${'★'.repeat(i+1)}　${x.l}</span><span>${x.ok?'達成':'—'}</span></div>`).join('');
-  $('rStats').innerHTML=`<div><b>${r.pct}%</b><span>剥けた割合</span></div><div><b>${r.dmg}%</b><span>薄皮の傷</span></div><div><b>${fmtT(r.t)}</b><span>タイム</span></div>`;
+  $('rStarNote').innerHTML=r.rules.map((x,i)=>tr('<div class="{0}"><span>{1}　{2}</span><span>{3}</span></div>',x.ok?'ok':'ng','★'.repeat(i+1),x.l,x.ok?tr('達成'):'—')).join('');
+  $('rStats').innerHTML=tr('<div><b>{0}%</b><span>剥けた割合</span></div><div><b>{1}%</b><span>薄皮の傷</span></div><div><b>{2}</b><span>タイム</span></div>',r.pct,r.dmg,fmtT(r.t));
   const sp=$('rSurprise');
-  if(G.kind!=='art'){sp.hidden=false; sp.innerHTML=`${contentIcon(G.egg.inside)}<div>${newOne?'<span class="new">図鑑に新しく登録！</span>':''}<b>中身は「${C.name}」</b><span class="tl" style="color:${TIERS[tierOf(E,G.egg.inside)].color}">${TIERS[tierOf(E,G.egg.inside)].name}</span><p>${C.fact}</p></div>`;} else sp.hidden=true;
+  if(G.kind!=='art'){sp.hidden=false; sp.innerHTML=tr('{0}<div>{1}<b>中身は「{2}」</b><span class="tl" style="color:{3}">{4}</span><p>{5}</p></div>',contentIcon(G.egg.inside),newOne?tr('<span class="new">図鑑に新しく登録！</span>'):'',C.name,TIERS[tierOf(E,G.egg.inside)].color,TIERS[tierOf(E,G.egg.inside)].name,C.fact);} else sp.hidden=true;
   const after=rankIdx(); const rr=$('rRank'); const notes=[];
-  if(after>before) notes.push(`職人ランクが「${RANKS[after].name}」に！<br><small>${RANKS[after].gain.join('<br>')}</small>`); else if(!G.failed){const nx=RANKS[after+1]; if(nx) notes.push(`<small>経験値 +${Math.round(r.score/10*(E.xp||1))} ・ 次の「${nx.name}」まで ${nx.xp-S.xp}</small>`);}
-  if(unlockedNow) notes.push(`新しい卵「${unlockedNow.name}」が届いた！`);
+  if(after>before) notes.push(tr('職人ランクが「{0}」に！<br><small>{1}</small>',RANKS[after].name,RANKS[after].gain.join('<br>'))); else if(!G.failed){const nx=RANKS[after+1]; if(nx) notes.push(tr('<small>経験値 +{0} ・ 次の「{1}」まで {2}</small>',Math.round(r.score/10*(E.xp||1)),nx.name,nx.xp-S.xp));}
+  if(unlockedNow) notes.push(tr('新しい卵「{0}」が届いた！',unlockedNow.name));
   rr.hidden=!notes.length; rr.innerHTML=notes.join('<br>');
-  $('rAdXp').hidden=!G.xpGain; $('rAdXp').innerHTML=`▶ 広告を見て経験値2倍<small>+${G.xpGain} → +${G.xpGain*2}</small>`;
+  $('rAdXp').hidden=!G.xpGain; $('rAdXp').innerHTML=tr('▶ 広告を見て経験値2倍<small>+{0} → +{1}</small>',G.xpGain,G.xpGain*2);
   const sh=$('rShare'); sh.hidden=G.kind!=='daily';
   if(G.kind==='daily') $('rShareText').textContent=shareText();
   const nx=EGGS[EGGS.indexOf(E)+1]; G.nextEgg=G.kind==='free'&&!G.failed&&nx&&unlocked(EGGS.indexOf(nx))?nx:null;
-  $('rNext').hidden=!G.nextEgg; if(G.nextEgg) $('rNext').textContent=`次の卵へ：${G.nextEgg.name} →`;
+  $('rNext').hidden=!G.nextEgg; if(G.nextEgg) $('rNext').textContent=tr('次の卵へ：{0} →',G.nextEgg.name);
   $('rAgain').hidden=G.kind==='daily';
-  $('rAgain').textContent=G.kind==='art'?'別のお題':'もう1個';
+  $('rAgain').textContent=G.kind==='art'?tr('別のお題'):tr('もう1個');
   showScreen('result'); $('hud').hidden=true;
 }
 function shareText(){const d=S.daily[G.daily||todayKey()]; if(!d) return ''; const E=EGGS.find(e=>e.id===d.egg), R=RULES.find(x=>x.id===d.rule);
-  return `はだかのたまご 今日の卵 ${G.daily||todayKey()}\n${E.name}（${R.name}）\n${d.retry?'（再挑戦あり）':''}\n${d.ok?`剥けた ${d.pct}%　薄皮の傷 ${d.dmg}%　${fmtT(d.t)}`:'失敗…'}\n${'★'.repeat(d.stars)}${'☆'.repeat(3-d.stars)}　${d.score}点　連続${S.streak.n}日`;}
+  return tr('はだかのたまご 今日の卵 {0}\n{1}（{2}）\n{3}\n{4}\n{5}{6}　{7}点　連続{8}日',G.daily||todayKey(),E.name,R.name,d.retry?tr('（再挑戦あり）'):'',d.ok?tr('剥けた {0}%　薄皮の傷 {1}%　{2}',d.pct,d.dmg,fmtT(d.t)):tr('失敗…'),'★'.repeat(d.stars),'☆'.repeat(3-d.stars),d.score,S.streak.n);}
 
 /* ---------- HUD ---------- */
 function updateHud(){
@@ -918,12 +1296,12 @@ function updateHud(){
   const pct=Math.round(G.removedArea/G.egg.total*100);
   $('hDmg').style.width=G.dmg+'%'; $('hGauge').classList.toggle('hot',G.dmg>75);
   const rd=G.egg.pieces.filter(p=>!p.removed&&!p.keep&&ready(p)).length;
-  $('hHint').textContent=R_('noglow')?'剥がせる破片を見極めよう':rd?`光っている破片 ${rd}枚 → ピンセットで剥がせる`:'ドラッグで回転 ・ ピンチで拡大';
-  if(G.kind==='art'){const left=G.egg.pieces.filter(q=>!q.removed&&!q.keep).length; $('hPct').textContent=`残り ${left}枚`;} else $('hPct').textContent=`剥けた ${pct}%`;
+  $('hHint').textContent=R_('noglow')?tr('剥がせる破片を見極めよう'):rd?tr('光っている破片 {0}枚 → ピンセットで剥がせる',rd):tr('ドラッグで回転 ・ ピンチで拡大');
+  if(G.kind==='art'){const left=G.egg.pieces.filter(q=>!q.removed&&!q.keep).length; $('hPct').textContent=tr('残り {0}枚',left);} else $('hPct').textContent=tr('剥けた {0}%',pct);
   const T=tier(); $('tnSpoon').textContent=T.spoon; $('tnNeedle').textContent=T.needle; $('tnTweezers').textContent=T.tweezers;
 }
 function setTool(t){G.tool=t; document.querySelectorAll('.tool').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t?'true':'false'));}
-const TOOLTIP={spoon:['スプーン','広く割れる。薄皮への負担は大きい'],needle:['針','狭く割れる。薄皮にやさしい'],tweezers:['ピンセット','浮いて明るい破片をタップ']};
+const TOOLTIP={spoon:[tr('スプーン'),tr('広く割れる。薄皮への負担は大きい')],needle:[tr('針'),tr('狭く割れる。薄皮にやさしい')],tweezers:[tr('ピンセット'),tr('浮いて明るい破片をタップ')]};
 document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>{audio(); setTool(b.dataset.tool); SFX.needle(0); const t=TOOLTIP[b.dataset.tool]; toast(t[0],t[1],1.1);});
 $('hHelp').onclick=()=>{G.running=false; $('help').hidden=false;};
 $('helpClose').onclick=()=>{$('help').hidden=true; if(G.egg&&!G.done) G.running=true;};
@@ -967,10 +1345,10 @@ canvas.addEventListener('wheel',e=>{if(G.mode!=='play') return; e.preventDefault
 function timeLimit(){const l=[G.egg.E.time,R_('time90')?90:0].filter(Boolean); return l.length?Math.min(...l):0;}
 function tickPlay(dt){
   const E=G.egg.E, lim=timeLimit(); G.t+=dt;
-  $('hTime').textContent=lim?`残り ${fmtT(Math.max(0,lim-G.t))}`:fmtT(G.t);
-  if(lim&&G.t>=lim){G.timeout=true; finish(false,'時間切れ…'); return;}
+  $('hTime').textContent=lim?tr('残り {0}',fmtT(Math.max(0,lim-G.t))):fmtT(G.t);
+  if(lim&&G.t>=lim){G.timeout=true; finish(false,tr('時間切れ…')); return;}
   if(E.melt){addDamage(E.melt*dt,null,false); $('hDmg').style.width=G.dmg+'%'; $('hGauge').classList.toggle('hot',G.dmg>75);}
-  if(E.zap){G.zapT-=dt; if(G.zapT<=0){G.zapT=E.zap; const left=G.egg.pieces.filter(p=>!p.removed); if(left.length){const p=left[Math.floor(Math.random()*left.length)]; if(crackAround(p.dir,.35)){G.flash=.6; SFX.zap(); toast('バチッ！','殻が勝手に割れた',.9); refreshCracks(); updateHud();}}}}
+  if(E.zap){G.zapT-=dt; if(G.zapT<=0){G.zapT=E.zap; const left=G.egg.pieces.filter(p=>!p.removed); if(left.length){const p=left[Math.floor(Math.random()*left.length)]; if(crackAround(p.dir,.35)){G.flash=.6; SFX.zap(); toast(tr('バチッ！'),tr('殻が勝手に割れた'),.9); refreshCracks(); updateHud();}}}}
 }
 
 /* ---------- loop ---------- */
@@ -1004,9 +1382,9 @@ function keyOf(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2
 function todayKey(){return keyOf(new Date());}
 function renderTitle(){
   const r=rankIdx(), cur=RANKS[r], nx=RANKS[r+1];
-  $('rankBox').innerHTML=`<div class="row"><span>職人ランク</span><b>${cur.name}</b></div><div class="meter"><i style="width:${nx?clamp((S.xp-cur.xp)/(nx.xp-cur.xp)*100,0,100):100}%"></i></div><div class="next">${nx?`次の「${nx.name}」まで ${nx.xp-S.xp} 点：${nx.short}`:'最高ランク。すべての道具が金色に'}</div><div class="next">タップでランク一覧 ›</div>`;
-  $('mSound').textContent='音：'+(S.sound?'オン':'オフ');
-  const d=S.daily[todayKey()]; $('mDaily').textContent=d?`今日の卵（挑戦済み・${d.score}点）`:'今日の卵';
+  $('rankBox').innerHTML=tr('<div class="row"><span>職人ランク</span><b>{0}</b></div><div class="meter"><i style="width:{1}%"></i></div><div class="next">{2}</div><div class="next">タップでランク一覧 ›</div>',cur.name,nx?clamp((S.xp-cur.xp)/(nx.xp-cur.xp)*100,0,100):100,nx?tr('次の「{0}」まで {1} 点：{2}',nx.name,nx.xp-S.xp,nx.short):tr('最高ランク。すべての道具が金色に'));
+  $('mSound').textContent=tr('音：')+(S.sound?tr('オン'):tr('オフ'));
+  const d=S.daily[todayKey()]; $('mDaily').textContent=d?tr('今日の卵（挑戦済み・{0}点）',d.score):tr('今日の卵');
   showScreen('title'); menuEgg();
 }
 function menuEgg(){ // a slowly turning egg behind the title
@@ -1028,16 +1406,16 @@ function swatch(E){const c=`rgb(${E.shell.join(',')})`;
     maou:'background-image:linear-gradient(130deg,transparent 45%,#e01e3a 46% 49%,transparent 50%),radial-gradient(circle at 50% 40%,rgba(160,40,200,.4),transparent 60%)'}[E.pattern]||'';
   return `<div class="eggdot" style="background:${c};${extra}${E.metal?';box-shadow:inset -5px -6px 0 rgba(0,0,0,.15),inset 4px 4px 0 rgba(255,255,255,.5)':''}"></div>`;}
 function openPick(){
-  $('pTitle').textContent='卵を選ぶ'; $('pNote').textContent='卵をクリアすると、次の卵が届きます。後半は魔物の卵。';
+  $('pTitle').textContent=tr('卵を選ぶ'); $('pNote').textContent=tr('卵をクリアすると、次の卵が届きます。後半は魔物の卵。');
   $('pCards').innerHTML=charmCard()+EGGS.map((E,i)=>{const lock=!unlocked(i), n=S.cleared[E.id]||0;
-    return `<button class="card${lock?' lock':''}${E.monster?' mon':''}" data-egg="${i}">${swatch(E)}<div class="nm">${lock&&E.monster?'？？？の卵':E.name}</div><div class="ft">${lock&&E.monster?'正体不明の卵。':E.feat}</div>${lock?`<div class="lk">「${EGGS[i-1].name}」をクリアで解放</div>`:`<div class="lk">${n?`クリア ${n}回`:'未クリア'}</div>`}</button>`;}).join('');
+    return `<button class="card${lock?' lock':''}${E.monster?' mon':''}" data-egg="${i}">${swatch(E)}<div class="nm">${lock&&E.monster?tr('？？？の卵'):E.name}</div><div class="ft">${lock&&E.monster?tr('正体不明の卵。'):E.feat}</div>${lock?tr('<div class="lk">「{0}」をクリアで解放</div>',EGGS[i-1].name):`<div class="lk">${n?tr('クリア {0}回',n):tr('未クリア')}</div>`}</button>`;}).join('');
   document.querySelectorAll('[data-egg]').forEach(b=>b.onclick=()=>{audio(); startEgg(EGGS[+b.dataset.egg],(Math.random()*1e9)|0,'free');});
-  if($('pCharm')) $('pCharm').onclick=()=>playAd(()=>{G.charmNext=true; SFX.lucky(); toast('🍀 お守りをもらった','次の1個はレアが出やすい',1.5); openPick();});
+  if($('pCharm')) $('pCharm').onclick=()=>playAd(()=>{G.charmNext=true; SFX.lucky(); toast(tr('🍀 お守りをもらった'),tr('次の1個はレアが出やすい'),1.5); openPick();});
   showScreen('pick');
 }
 function openArt(){
-  $('pTitle').textContent='エッグアート'; $('pNote').textContent='殻の割れ目が、お題の形の輪郭に沿っています。金色の部分は残し、ほかの殻を全部剥くと完成。金色の殻は触っても剥がれません。';
-  $('pCards').innerHTML=ARTS.map((A,i)=>`<button class="card" data-art="${i}"><div class="nm">${A.name}</div><div class="ds">${A.desc}</div><div class="lk">${S.arts[A.id]?'★'.repeat(S.arts[A.id]):'未挑戦'}</div></button>`).join('');
+  $('pTitle').textContent=tr('エッグアート'); $('pNote').textContent=tr('殻の割れ目が、お題の形の輪郭に沿っています。金色の部分は残し、ほかの殻を全部剥くと完成。金色の殻は触っても剥がれません。');
+  $('pCards').innerHTML=ARTS.map((A,i)=>`<button class="card" data-art="${i}"><div class="nm">${A.name}</div><div class="ds">${A.desc}</div><div class="lk">${S.arts[A.id]?'★'.repeat(S.arts[A.id]):tr('未挑戦')}</div></button>`).join('');
   document.querySelectorAll('[data-art]').forEach(b=>b.onclick=()=>{audio(); startEgg(EGGS[1],(Math.random()*1e9)|0,'art',{art:ARTS[+b.dataset.art]});});
   showScreen('pick');
 }
@@ -1045,10 +1423,8 @@ function openArt(){
 function todaysPlan(){const k=todayKey(), h=hashStr('daily'+k); return {k,h,E:EGGS[h%EGGS.length],R:RULES[(h>>>8)%RULES.length]};}
 function openDaily(){
   const {k,h,E,R}=todaysPlan(), d=S.daily[k];
-  $('pTitle').textContent='今日の卵'; $('pNote').textContent='今日の卵は全員共通。ひび割れ方も中身も同じです。挑戦は1日1回だけ。ふだんは届かない魔物の卵が出る日も。';
-  $('pCards').innerHTML=`<div class="card wide${E.monster?' mon':''}">${swatch(E)}<div class="nm">${k}　${E.name}</div><div class="rule">今日のルール：${R.name}</div><div class="ds">${R.desc}</div>
-    ${d?`<div class="share"><pre>${shareText()}</pre></div><button class="btn sub sm" id="dCopy">結果をコピー</button>${S.dailyRetry[k]?'<div class="ds">また明日！</div>':'<button class="btn ad sm" id="dRetry">▶ 広告を見てもう1回挑戦<small>良いほうの記録が残ります（1日1回）</small></button>'}`:`<button class="btn" id="dGo">挑戦する（1日1回）</button>`}</div>
-    <div class="card wide"><div class="streak">連続挑戦 ${S.streak.n}日</div></div>`;
+  $('pTitle').textContent=tr('今日の卵'); $('pNote').textContent=tr('今日の卵は全員共通。ひび割れ方も中身も同じです。挑戦は1日1回だけ。ふだんは届かない魔物の卵が出る日も。');
+  $('pCards').innerHTML=tr('<div class="card wide{0}">{1}<div class="nm">{2}　{3}</div><div class="rule">今日のルール：{4}</div><div class="ds">{5}</div>\n    {6}</div>\n    <div class="card wide"><div class="streak">連続挑戦 {7}日</div></div>',E.monster?' mon':'',swatch(E),k,E.name,R.name,R.desc,d?tr('<div class="share"><pre>{0}</pre></div><button class="btn sub sm" id="dCopy">結果をコピー</button>{1}',shareText(),S.dailyRetry[k]?tr('<div class="ds">また明日！</div>'):tr('<button class="btn ad sm" id="dRetry">▶ 広告を見てもう1回挑戦<small>良いほうの記録が残ります（1日1回）</small></button>')):tr('<button class="btn" id="dGo">挑戦する（1日1回）</button>'),S.streak.n);
   if($('dGo')) $('dGo').onclick=()=>{audio(); startEgg(E,h,'daily',{daily:k,rule:R});};
   if($('dCopy')) $('dCopy').onclick=()=>copyText(shareText());
   if($('dRetry')) $('dRetry').onclick=()=>playAd(()=>{S.dailyRetry={[k]:true}; save(); startEgg(E,h,'daily',{daily:k,rule:R});});
@@ -1056,26 +1432,26 @@ function openDaily(){
 }
 function openZukan(){
   let found=0,all=0;
-  $('zList').innerHTML=EGGS.map((E,i)=>`<div><h3>${unlocked(i)||S.cleared[E.id]?E.name:'？？？の卵'}</h3><div class="zrow">${E.contents.map(([id])=>{all++; const k=E.id+':'+id, has=S.zukan[k]; if(has) found++; const C=CONTENTS[id];
+  $('zList').innerHTML=EGGS.map((E,i)=>`<div><h3>${unlocked(i)||S.cleared[E.id]?E.name:tr('？？？の卵')}</h3><div class="zrow">${E.contents.map(([id])=>{all++; const k=E.id+':'+id, has=S.zukan[k]; if(has) found++; const C=CONTENTS[id];
     const T=TIERS[tierOf(E,id)];
-    return `<div class="zi">${has?contentIcon(id):'<span class="yk">？</span>'}${has?C.name:'？？？'}<span class="tl" style="color:${T.color}">${T.name}</span>${has?`×${has}`:''}</div>`;}).join('')}</div></div>`).join('');
+    return `<div class="zi">${has?contentIcon(id):tr('<span class="yk">？</span>')}${has?C.name:tr('？？？')}<span class="tl" style="color:${T.color}">${T.name}</span>${has?`×${has}`:''}</div>`;}).join('')}</div></div>`).join('');
   $('zCount').textContent=`${found} / ${all}`;
   showScreen('zukan');
 }
 function openRanks(){
-  const r=rankIdx(); $('kXp').textContent=`${S.xp} 点`;
+  const r=rankIdx(); $('kXp').textContent=tr('{0} 点',S.xp);
   $('kList').innerHTML=RANKS.map((k,i)=>{const T=TOOLTIER[i];
-    return `<div class="rl${i===r?' cur':''}${i>r?' lock':''}"><div class="h"><b>${i===r?'▶ ':''}${k.name}</b><span>${k.xp} 点〜${i>r?`（あと ${k.xp-S.xp}）`:i<r?' 達成':' いまここ'}</span></div>
-      <ul>${k.gain.map(g=>`<li>${g}</li>`).join('')}<li style="color:var(--muted)">道具：${T.spoon}／${T.needle}／${T.tweezers}</li></ul></div>`;}).join('');
+    return tr('<div class="rl{0}{1}"><div class="h"><b>{2}{3}</b><span>{4} 点〜{5}</span></div>\n      <ul>{6}<li style="color:var(--muted)">道具：{7}／{8}／{9}</li></ul></div>',i===r?' cur':'',i>r?' lock':'',i===r?'▶ ':'',k.name,k.xp,i>r?tr('（あと {0}）',k.xp-S.xp):i<r?tr(' 達成'):tr(' いまここ'),k.gain.map(g=>`<li>${g}</li>`).join(''),T.spoon,T.needle,T.tweezers);}).join('');
   showScreen('ranks');
 }
-function copyText(t){navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>toast('コピーしました','',1)).catch(()=>{});}
+function copyText(t){navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>toast(tr('コピーしました'),'',1)).catch(()=>{});}
 $('mPeel').onclick=()=>{audio(); openPick();};
 $('mArt').onclick=()=>{audio(); openArt();};
 $('mDaily').onclick=()=>{audio(); openDaily();};
 $('rankBox').onclick=()=>{audio(); openRanks();};
 $('kBack').onclick=()=>renderTitle();
 $('mZukan').onclick=()=>{audio(); openZukan();};
+$('mLang').textContent=LANG==='ja'?'Language: English':'言語：日本語'; $('mLang').onclick=()=>setLang(LANG==='ja'?'en':'ja');
 $('mSound').onclick=()=>{S.sound=!S.sound; save(); renderTitle();};
 $('pBack').onclick=$('zBack').onclick=()=>renderTitle();
 $('hBack').onclick=()=>{G.running=false; $('hud').hidden=true; renderTitle();};
