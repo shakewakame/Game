@@ -61,7 +61,7 @@
 # English store listing (add as a translation in Play Console: "English (United States) – en-US")
 
 ## App name (max 30)
-Needle Eye Challenge
+Thread the Needle Challenge
 
 ## Short description (max 80)
 Tap to shoot the thread through the needle's eye. 100 stages of slow-mo suspense!

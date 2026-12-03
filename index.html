@@ -60,6 +60,7 @@ button:focus-visible{outline:3px solid var(--kin);outline-offset:3px}
 .logo h1 em{font-style:normal;color:var(--beni);text-shadow:0 3px 0 #5e1714}
 .title-btns{display:flex;flex-direction:column;gap:.9rem;width:min(280px,100%)}
 .title-foot{display:flex;gap:1rem;align-items:center;color:var(--muted);font-size:.85rem}
+.privacy{font-size:.75rem;color:var(--muted);text-decoration:underline;text-underline-offset:3px;margin-top:.6rem;display:inline-block}
 .proto{font-size:.75rem;color:var(--muted);text-align:center;max-width:22rem;line-height:1.6}
 
 /* top bar shared by menus */
@@ -219,6 +220,7 @@ button:focus-visible{outline:3px solid var(--kin);outline-offset:3px}
       <button class="back" id="langBtn"></button>
       <button class="back" id="titleDbg" hidden>DEBUG</button>
     </div>
+    <a class="privacy" href="https://claude.ai/artifact/3JSmcnL9kePgDBTtw3LdFB" target="_blank" rel="noopener">プライバシーポリシー</a>
     <p class="proto">試作版です。広告はダミーで、コインの購入はまだできません。</p>
   </section>
 
@@ -310,7 +312,8 @@ button:focus-visible{outline:3px solid var(--kin);outline-offset:3px}
 /* ---------- language: Japanese on Japanese devices, English everywhere else ---------- */
 const LANG=(()=>{try{const v=localStorage.getItem('app-lang'); if(v==='ja'||v==='en') return v;}catch(e){} return /^ja\b/i.test(navigator.language||'ja')?'ja':'en';})();
 const I18N={en:{
-"針の穴チャレンジ": "Needle Eye Challenge",
+"針の穴チャレンジ": "Thread the Needle Challenge",
+"プライバシーポリシー": "Privacy Policy",
 "針と糸のゲーム画面": "Needle and thread game screen",
 "ステージ選択にもどる": "Back to stage select",
 "← もどる": "← Back",
@@ -322,7 +325,7 @@ const I18N={en:{
 "糸切りばさみ": "Thread Snips",
 "広告を見て +60": "Watch ad +60",
 "ひと針いのち": "One stitch, one life",
-"針の<em>穴</em><br>チャレンジ": "Needle <em>Eye</em><br>Challenge",
+"針の<em>穴</em><br>チャレンジ": "Thread the <em>Needle</em><br>Challenge",
 "あそぶ": "Play",
 "お裁縫箱（ショップ）": "Sewing Box (Shop)",
 "音：オン": "Sound: On",

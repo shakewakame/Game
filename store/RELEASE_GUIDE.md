@@ -36,6 +36,6 @@ Secrets（秘密の値）
 
 ## 英語版（海外向け）
 - ゲームは端末の言語が日本語なら日本語、それ以外なら英語で表示。タイトル画面の「Language / 言語」ボタンで切り替え可。
-- アプリ名：英語端末では「Needle Eye Challenge」、日本語端末では「針の穴チャレンジ」。
+- アプリ名：英語端末では「Thread the Needle Challenge」、日本語端末では「針の穴チャレンジ」。
 - Play Console の「ストアの設定 ＞ 翻訳を管理」で「英語（米国）」を追加し、store/listing.md 下部の英語版を貼る。
 - プライバシーポリシーは日英併記（docs/privacy.html）。
