@@ -23,7 +23,7 @@
 html,body{height:100%;margin:0}
 body{background:var(--ai);color:var(--ink);font-family:var(--font-body);overflow:hidden;
   -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
-#app{position:relative;height:100%;overflow:hidden}
+#app{position:relative;height:calc(100% - var(--banner,0px));overflow:hidden}
 #c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 button{font-family:var(--font-body);color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 button:focus-visible{outline:3px solid var(--kin);outline-offset:3px}
@@ -585,6 +585,12 @@ const RELEASE=!!window.HARI_RELEASE;
 const NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
 // AdMob rewarded unit. This is Google's public TEST unit; replace it with your own before publishing.
 const AD_REWARDED_ID=window.HARI_AD_REWARDED_ID||'ca-app-pub-3940256099942544/5224354917';
+// interstitial (every 10 stage clears) and banner (menu screens only). Google TEST units are used only
+// in builds without real ad IDs; a store build that has a real rewarded ID but no real unit here skips that ad.
+const AD_TESTING=!window.HARI_AD_REWARDED_ID;
+const AD_INTER_ID=window.HARI_AD_INTERSTITIAL_ID||(AD_TESTING?'ca-app-pub-3940256099942544/1033173712':'');
+const AD_BANNER_ID=window.HARI_AD_BANNER_ID||(AD_TESTING?'ca-app-pub-3940256099942544/9214589741':'');
+const INTER_EVERY=10;
 
 /* ---------- data: real needles & threads ---------- */
 // E = eye length, h = shaft thickness, T = thread thickness (game units, 1u ≈ 0.08mm)
@@ -821,7 +827,7 @@ function tolerance(){const t=tolOf(curNeedle().E,curThread().T,G.use); return t<
 function visUse(){return (G.st==='aim'||G.st==='retract')?G.armed:G.use}   // tools shown on screen: armed while aiming, in use while flying
 
 /* ---------- flow ---------- */
-function show(id){['title','stages','shop','result','ad'].forEach(s=>$(s).hidden=(s!==id)); $('hud').hidden=(G.mode!=='play'||id!==null&&id!=='result'&&id!=='ad');}
+function show(id){['title','stages','shop','result','ad'].forEach(s=>$(s).hidden=(s!==id)); $('hud').hidden=(G.mode!=='play'||id!==null&&id!=='result'&&id!=='ad'); banner(['title','stages','shop','result'].includes(id));}
 function refreshCoins(){['hudCoins','titleCoins','stCoins','shCoins'].forEach(i=>$(i).textContent=S.coins.toLocaleString());}
 
 function startStage(n){
@@ -882,6 +888,7 @@ function award(){
   const lines=[]; let tot=0;
   const fresh=!S.cleared[c.n], chBefore=chaptersCleared();
   if(r.ok){
+    S.clears=(S.clears||0)+1; if(S.clears%INTER_EVERY===0) G.interDue=true;
     if(fresh){lines.push([c.bonus>1?tr('クリア報酬（{0}×{1}）',c.v.name,c.bonus):tr('クリア報酬'),Math.round(clearCoins(c.n)*c.bonus)]); S.cleared[c.n]=1;}
     const bare=nd.E<=DEFAULT_NEEDLE.E&&th.T>=DEFAULT_THREAD.T&&!G.use.itotoshi&&!G.use.hasami;
     r.crown=bare; r.newCrown=bare&&!S.crowns[c.n]; if(bare) S.crowns[c.n]=1;
@@ -1660,7 +1667,39 @@ async function initAds(){
     const info=await A.requestConsentInfo();
     if(info&&info.status==='REQUIRED'&&info.isConsentFormAvailable) await A.showConsentForm();
     adReady=true;
+    A.addListener('bannerAdSizeChanged',sz=>setBannerH(sz&&sz.height||0));
+    A.addListener('bannerAdFailedToLoad',()=>setBannerH(0));
+    banner(['title','stages','shop','result'].some(id=>!$(id).hidden));
   }catch(e){console.warn('admob init',e)}
+}
+// banner: shown on menu screens only (never while aiming, so a tap meant for the game can't hit it)
+let bannerState='off', bannerWant=false;
+async function banner(on){
+  bannerWant=on; if(!NATIVE||!adReady||!AD_BANNER_ID) return;
+  const A=window.Capacitor.Plugins.AdMob;
+  try{
+    if(on&&bannerState==='off'){bannerState='on';
+      await A.showBanner({adId:AD_BANNER_ID,adSize:'ADAPTIVE_BANNER',position:'BOTTOM_CENTER',margin:0});}
+    else if(on&&bannerState==='hidden'){bannerState='on'; await A.resumeBanner(); setBannerH(bannerH);}
+    else if(!on&&bannerState==='on'){bannerState='hidden'; setBannerH(0,true); await A.hideBanner();}
+  }catch(e){console.warn('banner',e)}
+}
+let bannerH=0;
+function setBannerH(h,keep){ if(!keep) bannerH=h; document.documentElement.style.setProperty('--banner',(bannerState==='on'?h:0)+'px'); resize(); }
+// interstitial: one after every INTER_EVERY clears, shown when the player leaves the result screen
+function afterInter(go){
+  if(!G.interDue){go(); return;}
+  G.interDue=false; save();
+  if(!NATIVE||!adReady||!AD_INTER_ID){go(); return;}
+  const A=window.Capacitor.Plugins.AdMob; const hs=[]; let fin=false;
+  const done=()=>{if(fin) return; fin=true; hs.forEach(h=>h&&h.remove&&h.remove()); if(AC&&S.sound) AC.resume(); go();};
+  (async()=>{try{
+    audio(); if(AC) AC.suspend();
+    hs.push(await A.addListener('interstitialAdDismissed',done));
+    hs.push(await A.addListener('interstitialAdFailedToShow',done));
+    await A.prepareInterstitial({adId:AD_INTER_ID});
+    await A.showInterstitial();
+  }catch(e){done();}})();
 }
 function nativeRewarded(){
   // resolves true only when the viewer earned the reward
@@ -1862,9 +1901,9 @@ function drawArt(g,[type,it],aw){
 }
 
 /* result buttons */
-$('resNext').onclick=()=>{SFX.tap(); startStage(Math.min(STAGES,G.n+1));};
-$('resAgain').onclick=()=>{SFX.tap(); startStage(G.n);};
-$('resList').onclick=()=>{SFX.tap(); G.mode='menu'; G.demo=true; G.st='aim'; G.confetti=[]; openStages();};
+$('resNext').onclick=()=>{SFX.tap(); afterInter(()=>startStage(Math.min(STAGES,G.n+1)));};
+$('resAgain').onclick=()=>{SFX.tap(); afterInter(()=>startStage(G.n));};
+$('resList').onclick=()=>{SFX.tap(); afterInter(()=>{G.mode='menu'; G.demo=true; G.st='aim'; G.confetti=[]; openStages();});};
 
 /* stage select gets a shop shortcut via the coin chip */
 $('stShop').onclick=()=>{SFX.tap(); openShop('stages');};
