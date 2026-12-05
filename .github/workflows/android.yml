@@ -54,9 +54,9 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
           # real AdMob rewarded unit, used only in the store bundle
           HARI_AD_REWARDED_ID: ca-app-pub-9361218965649203/8785551924
-          # real interstitial / banner units: until these are set, the store bundle simply shows no interstitial or banner
-          # HARI_AD_INTERSTITIAL_ID: ca-app-pub-9361218965649203/XXXXXXXXXX
-          # HARI_AD_BANNER_ID: ca-app-pub-9361218965649203/XXXXXXXXXX
+          # real interstitial (every 10 clears) and banner (menu screens) units
+          HARI_AD_INTERSTITIAL_ID: ca-app-pub-9361218965649203/1456847932
+          HARI_AD_BANNER_ID: ca-app-pub-9361218965649203/3051954459
         run: |
           (cd .. && npm run build && npx cap copy android)
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
