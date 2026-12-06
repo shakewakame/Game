@@ -3,7 +3,7 @@ name: Android build
 on:
   push:
     branches: ['**']
-    paths-ignore: ['README.md', 'store/**', 'docs/**', 'egg/**', '.claude/**']
+    paths-ignore: ['README.md', 'store/**', 'docs/**', 'egg/**', '.claude/**', 'promise/**']
   workflow_dispatch:
 
 jobs:
