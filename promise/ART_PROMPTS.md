@@ -71,3 +71,16 @@ Pixel art game sprite sheet of a chibi boy in a long blue security coat with a k
 ```
 Pixel art game sprite sheet of a tiny round white robot with a dark visor face, two glowing light blue eyes, a short antenna with an orange light and tiny legs. 3/4 top-down view. 4 directions, 4-frame hopping walk animation each, each frame 32x32 pixels, neat grid. Limited palette, crisp pixels, no anti-aliasing, plain flat bright green background.
 ```
+
+## 4. オープニング動画（宣戦布告）
+
+短い動画を6カットつないで、30〜40秒にする。各カットは「まず一枚絵を作る → その絵を動かす」の順で作る（キャラがぶれにくい）。セリフと音は動画に入れず、ゲーム側で会話ウィンドウと効果音を重ねる。
+
+| カット | 内容 | 動きの指示文（絵を添付して使う） |
+|---|---|---|
+| 1 | 平和な白い街。レオとリコがパトロール | `Slow cinematic camera pan across a peaceful white futuristic city at dusk. The boy in the blue coat and the small round white robot walk side by side along the street. Gentle breeze, soft light, calm mood. No text.` |
+| 2 | ビルの巨大スクリーンが一斉にノアの映像へ | `The giant holographic screens on the white buildings flicker and all switch at once to the image of the pale young man in the white lab coat. People on the street stop and look up. Slow camera tilt up. No text.` |
+| 3 | スクリーンのノアの顔。一瞬ノイズが走る（伏線） | `Close-up of the young man's calm, sad face on a giant holographic screen as he speaks quietly. Halfway through, a brief digital glitch distorts the image for a split second, then it returns to normal. No text.` |
+| 4 | 警備ロボットの目が、青から赤へ | `Close-up of a white security robot's face. Its calm light blue eye slowly turns crimson red. Then the camera pulls back to show a row of robots on the street, their eyes turning red one after another. Ominous. No text.` |
+| 5 | 見上げるレオ。不安そうにレオを見るリコ | `The boy in the blue coat looks up at the screen in shock, his eyes trembling. The small round white robot beside him turns to look up at him with worried light blue eyes. Subtle movement, emotional. No text.` |
+| 6 | ロボットが市民へ向かい、レオが刀を抜く | `Red-eyed white security robots start moving toward fleeing people. The boy in the blue coat steps forward and draws his glowing cyan katana, the small white robot right behind him. Dramatic, camera slowly pushes in. No text.` |
