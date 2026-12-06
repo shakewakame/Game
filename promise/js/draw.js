@@ -230,25 +230,39 @@ function drawLeo(p) {
   if (p.inv > 0 && !p.finisher && Math.floor(G.t * 20) % 2 && p.dash <= 0) cx.globalAlpha = 0.5;
   const x = p.x, y = p.y, bob = Math.abs(Math.sin(p.walk)) * 2;
   const fx = Math.cos(p.face), fy = Math.sin(p.face);
-  // 光刃警棒（ふだんは腰に下げた短い警棒）
-  if (p.slash <= 0 && !p.finisher) { cx.fillStyle = '#e9eef5'; cx.fillRect(x + 9, y - 18, 3, 10); cx.fillStyle = '#6fd8ff'; cx.fillRect(x + 9, y - 9, 3, 2); }
-  // 足
-  cx.fillStyle = '#1b2233';
-  cx.fillRect(x - 6, y - 8 + Math.sin(p.walk) * 2, 5, 8); cx.fillRect(x + 1, y - 8 - Math.sin(p.walk) * 2, 5, 8);
-  // 外套
-  cx.fillStyle = '#2f6fd6';
-  cx.beginPath(); cx.moveTo(x - 9, y - 26 - bob); cx.lineTo(x + 9, y - 26 - bob); cx.lineTo(x + 13, y - 5); cx.lineTo(x - 13, y - 5); cx.closePath(); cx.fill();
-  cx.fillStyle = '#20509e'; cx.fillRect(x - 1, y - 25 - bob, 2, 20);
-  cx.fillStyle = '#ffd36b'; cx.fillRect(x - 9, y - 18 - bob, 18, 2);
-  // 頭
-  const hy = y - 38 - bob;
-  cx.fillStyle = '#ffe3cf'; cx.beginPath(); cx.arc(x, hy, 12, 0, 7); cx.fill();
-  cx.fillStyle = '#2b2530';
-  cx.beginPath(); cx.arc(x, hy - 3, 12.5, Math.PI * 1.02, Math.PI * 1.98); cx.fill();
-  if (fy < -0.6) { cx.beginPath(); cx.arc(x, hy, 12.5, 0, 7); cx.fill(); }
-  else { cx.beginPath(); cx.moveTo(x - 12, hy - 3); cx.lineTo(x - 6 + fx * 4, hy + 1); cx.lineTo(x + fx * 4, hy - 4); cx.lineTo(x + 7 + fx * 4, hy + 1); cx.lineTo(x + 12, hy - 3); cx.fill(); }
-  eyesOf(p.face, x, hy + 3, '#1d3b6e', 2.6);
-  if (fy >= -0.6) { cx.fillStyle = '#fff'; cx.fillRect(x - 5 + fx * 4, hy + 0.5, 1.5, 1.5); cx.fillRect(x + 3 + fx * 4, hy + 0.5, 1.5, 1.5); }
+  // 足（黒いブーツ）
+  cx.fillStyle = '#16161c';
+  cx.fillRect(x - 7, y - 8 + Math.sin(p.walk) * 2, 6, 8); cx.fillRect(x + 1, y - 8 - Math.sin(p.walk) * 2, 6, 8);
+  // 青い外套（前が開いて、中は黒。金の縁取り）
+  const ct = y - 28 - bob;
+  cx.fillStyle = '#4f78b4';
+  cx.beginPath(); cx.moveTo(x - 9, ct); cx.lineTo(x + 9, ct); cx.lineTo(x + 14, y - 5); cx.lineTo(x - 14, y - 5); cx.closePath(); cx.fill();
+  if (fy > -0.6) {
+    cx.fillStyle = '#17171d'; cx.beginPath(); cx.moveTo(x - 3, ct); cx.lineTo(x + 3, ct); cx.lineTo(x + 4, y - 5); cx.lineTo(x - 4, y - 5); cx.closePath(); cx.fill();
+    cx.strokeStyle = '#e2c069'; cx.lineWidth = 1;
+    cx.beginPath(); cx.moveTo(x - 3.5, ct); cx.lineTo(x - 4.5, y - 5); cx.moveTo(x + 3.5, ct); cx.lineTo(x + 4.5, y - 5); cx.stroke();
+  } else { cx.strokeStyle = '#e2c069'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(x, ct + 2); cx.lineTo(x, y - 5); cx.stroke(); }
+  cx.fillStyle = '#e2c069'; cx.fillRect(x - 14, y - 7, 28, 1.5);
+  // 光刃警棒（ふだんは腰に下げた白い警棒）
+  if (p.slash <= 0 && !p.finisher) { cx.fillStyle = '#f1f4f8'; cx.fillRect(x + 10, y - 20, 3.5, 11); cx.fillStyle = '#3e6fb0'; cx.fillRect(x + 10, y - 16, 3.5, 2); }
+  // 頭（ふわっとした黒髪）
+  const hy = y - 41 - bob;
+  cx.fillStyle = '#ffe6d6'; cx.beginPath(); cx.arc(x, hy + 1, 12.5, 0, 7); cx.fill();
+  cx.fillStyle = '#1e1d24';
+  if (fy < -0.6) { cx.beginPath(); cx.arc(x, hy, 14, 0, 7); cx.fill(); }
+  else {
+    cx.beginPath(); cx.arc(x, hy - 2, 14, Math.PI * 0.95, Math.PI * 2.05); cx.fill();
+    // 前髪（少しはねる）
+    cx.beginPath(); cx.moveTo(x - 14, hy - 1);
+    for (let i = 0; i <= 6; i++) { const xx = x - 13 + i * 4.3 + fx * 3; cx.lineTo(xx, hy + (i % 2 ? 4 : -1)); }
+    cx.lineTo(x + 14, hy - 1); cx.closePath(); cx.fill();
+    cx.beginPath(); cx.moveTo(x - 3, hy - 15); cx.lineTo(x - 1, hy - 20); cx.lineTo(x + 2, hy - 15); cx.fill();
+  }
+  eyesOf(p.face, x, hy + 5, '#26324d', 2.8);
+  if (fy >= -0.6) {
+    cx.fillStyle = '#fff'; cx.fillRect(x - 5 + fx * 4, hy + 2.5, 1.5, 1.5); cx.fillRect(x + 3 + fx * 4, hy + 2.5, 1.5, 1.5);
+    cx.fillStyle = 'rgba(255,140,140,.35)'; cx.beginPath(); cx.arc(x - 8 + fx * 3, hy + 9, 2.2, 0, 7); cx.arc(x + 8 + fx * 3, hy + 9, 2.2, 0, 7); cx.fill();
+  }
   // 斬撃
   if (p.slash > 0 || (p.finisher && p.finisher.t > 0.12)) {
     const C = COMBO[p.step];
@@ -264,8 +278,12 @@ function drawLeo(p) {
     cx.lineWidth = p.finisher ? 10 : C.spin ? 9 : 6; cx.lineCap = 'round';
     const rad = p.finisher ? 64 : C.spin ? 62 : 50;
     cx.beginPath(); cx.arc(0, 0, rad, Math.min(a0, cur), Math.max(a0, cur)); cx.stroke();
-    cx.strokeStyle = '#ffffff'; cx.lineWidth = 2.5;
-    cx.beginPath(); cx.moveTo(Math.cos(cur) * 12, Math.sin(cur) * 12); cx.lineTo(Math.cos(cur) * (rad + 4), Math.sin(cur) * (rad + 4)); cx.stroke();
+    // 光刃：白い握りから、細い光の板が3枚重なって伸びる
+    cx.strokeStyle = '#f1f4f8'; cx.lineWidth = 4;
+    cx.beginPath(); cx.moveTo(Math.cos(cur) * 8, Math.sin(cur) * 8); cx.lineTo(Math.cos(cur) * 16, Math.sin(cur) * 16); cx.stroke();
+    cx.strokeStyle = '#bff4ff'; cx.lineWidth = 1.6; cx.shadowColor = '#6fd8ff'; cx.shadowBlur = 10;
+    for (const d of [-0.07, 0, 0.07]) { cx.beginPath(); cx.moveTo(Math.cos(cur) * 16, Math.sin(cur) * 16); cx.lineTo(Math.cos(cur + d) * (rad + 4 - Math.abs(d) * 60), Math.sin(cur + d) * (rad + 4 - Math.abs(d) * 60)); cx.stroke(); }
+    cx.shadowBlur = 0;
     cx.restore();
   }
   // はじくタイミングの目安：攻撃が近づくと輪がちぢみ、黄色になったら BLADE
@@ -287,24 +305,33 @@ function drawLeo(p) {
 }
 function drawRiko(r) {
   const x = r.x, y = r.y, hop = Math.abs(Math.sin(r.walk)) * 3 + r.hop * 6;
-  // 小さな足
-  cx.fillStyle = '#56607a';
-  cx.fillRect(x - 6, y - 5 + Math.sin(r.walk) * 1.5, 4, 5); cx.fillRect(x + 2, y - 5 - Math.sin(r.walk) * 1.5, 4, 5);
-  // まるい体
-  const by = y - 15 - hop;
-  cx.fillStyle = '#f3f6fb'; cx.beginPath(); cx.ellipse(x, by, 12, 11, 0, 0, 7); cx.fill();
-  cx.strokeStyle = '#b9c3d6'; cx.lineWidth = 1.2; cx.stroke();
-  // 顔のパネルとカメラアイ
   const fx = Math.cos(r.face), fy = Math.sin(r.face);
   const red = r.eye > 0;
-  {
-    cx.fillStyle = '#1b2233'; cx.beginPath(); cx.ellipse(x + fx * 3, by - 1, 8, 5, 0, 0, 7); cx.fill();
-    cx.fillStyle = red ? '#ff2240' : '#6fd8ff'; cx.shadowColor = cx.fillStyle; cx.shadowBlur = 8;
-    cx.beginPath(); cx.arc(x + fx * 4 - 3, by - 1, 1.8, 0, 7); cx.arc(x + fx * 4 + 3, by - 1, 1.8, 0, 7); cx.fill(); cx.shadowBlur = 0;
+  // ちょこんとした足
+  cx.fillStyle = '#e6ebf2'; cx.strokeStyle = '#2a2d36'; cx.lineWidth = 1;
+  cx.beginPath(); cx.ellipse(x - 5, y - 2 + Math.sin(r.walk) * 1.2, 3.5, 2.8, 0, 0, 7); cx.fill(); cx.stroke();
+  cx.beginPath(); cx.ellipse(x + 5, y - 2 - Math.sin(r.walk) * 1.2, 3.5, 2.8, 0, 0, 7); cx.fill(); cx.stroke();
+  // たまご形の白い体
+  const by = y - 17 - hop;
+  cx.fillStyle = '#f5f7fa'; cx.beginPath(); cx.ellipse(x, by, 11, 14, 0, 0, 7); cx.fill();
+  cx.strokeStyle = '#2a2d36'; cx.lineWidth = 1.1; cx.stroke();
+  // 大きな黒いバイザーと、光る目
+  if (fy > -0.85) {
+    const vx = x + fx * 2.5;
+    cx.fillStyle = '#20242c'; cx.beginPath(); cx.ellipse(vx, by - 4, 8.5, 6.5, 0, 0, 7); cx.fill();
+    cx.fillStyle = 'rgba(255,255,255,.18)'; cx.beginPath(); cx.ellipse(vx - 3, by - 7.5, 3.5, 1.4, -0.3, 0, 7); cx.fill();
+    cx.fillStyle = red ? '#ff3050' : '#8fdcff'; cx.shadowColor = red ? '#ff2240' : '#6fd8ff'; cx.shadowBlur = 9;
+    cx.beginPath(); cx.arc(vx + fx * 1.5 - 3.4, by - 3.5, 2, 0, 7); cx.arc(vx + fx * 1.5 + 3.4, by - 3.5, 2, 0, 7); cx.fill(); cx.shadowBlur = 0;
+    // 両手でかかえたティーポット
+    if (r.pour <= 0) {
+      cx.fillStyle = '#eef2f6'; cx.strokeStyle = '#2a2d36'; cx.lineWidth = 0.8;
+      cx.beginPath(); cx.ellipse(x + fx * 2, by + 6, 3.6, 2.8, 0, 0, 7); cx.fill(); cx.stroke();
+      cx.beginPath(); cx.arc(x + fx * 2 - 5, by + 6, 2, 0, 7); cx.arc(x + fx * 2 + 5, by + 6, 2, 0, 7); cx.fill();
+    }
   }
   // アンテナ
-  cx.strokeStyle = '#b9c3d6'; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(x, by - 11); cx.lineTo(x + 2, by - 18); cx.stroke();
-  cx.fillStyle = red ? '#ff2240' : '#ffb36b'; cx.beginPath(); cx.arc(x + 2, by - 19, 2.2, 0, 7); cx.fill();
+  cx.strokeStyle = '#8d939e'; cx.lineWidth = 1.2; cx.beginPath(); cx.moveTo(x, by - 14); cx.lineTo(x, by - 21); cx.stroke();
+  cx.fillStyle = red ? '#ff2240' : '#f0a040'; cx.beginPath(); cx.arc(x, by - 22, 1.9, 0, 7); cx.fill();
   // お茶を淹れているところ
   if (r.pour > 0) {
     cx.fillStyle = '#d8b48a'; cx.fillRect(x - 24, by + 2, 9, 8);
@@ -346,12 +373,15 @@ function drawDrone(e) {
   cx.save(); cx.translate(x, y);
   if (e.broken > 0) cx.rotate(Math.sin(G.t * 12) * 0.3);
   cx.fillStyle = e.hurt > 0 ? '#ffffff' : '#eef1f6';
-  cx.beginPath(); cx.ellipse(0, 0, 17, 11, 0, 0, 7); cx.fill();
-  cx.fillStyle = '#151a26'; cx.fillRect(-17, -2, 34, 5);
-  cx.fillStyle = '#d8dce6'; cx.beginPath(); cx.ellipse(-20, -4, 6, 2, 0, 0, 7); cx.ellipse(20, -4, 6, 2, 0, 0, 7); cx.fill();
+  cx.beginPath(); cx.ellipse(0, 0, 20, 9, 0, 0, 7); cx.fill();
+  cx.strokeStyle = '#1a1d25'; cx.lineWidth = 0.9; cx.stroke();
+  cx.fillStyle = '#23262e';
+  cx.beginPath(); cx.ellipse(-10, 0, 4, 8.4, 0, 0, 7); cx.ellipse(10, 0, 4, 8.4, 0, 0, 7); cx.fill();
+  cx.fillStyle = '#d6dae2'; cx.beginPath(); cx.arc(-15, 7, 2.2, 0, 7); cx.arc(15, 7, 2.2, 0, 7); cx.fill();
   const fx = Math.cos(e.face);
+  cx.fillStyle = '#1a1d25'; cx.beginPath(); cx.arc(fx * 3, 0, 4.6, 0, 7); cx.fill();
   cx.fillStyle = e.st === 'charge' ? '#ff8090' : '#ff2240'; cx.shadowColor = '#ff2240'; cx.shadowBlur = e.st === 'charge' ? 18 : 8;
-  cx.beginPath(); cx.arc(fx * 8, 1, e.st === 'charge' ? 4 : 3, 0, 7); cx.fill();
+  cx.beginPath(); cx.arc(fx * 3.5, 0, e.st === 'charge' ? 3.4 : 2.6, 0, 7); cx.fill();
   cx.restore();
   cx.globalAlpha = 1;
   enemyBars(e, y - 24);
@@ -364,34 +394,36 @@ function drawDroid(e) {
   const lean = e.st === 'windup' ? -fx * 3 : e.st === 'strike' || e.st === 'lunge' ? fx * 5 : 0;
   cx.save(); cx.translate(x + lean, y);
   if (e.broken > 0) cx.rotate(Math.sin(G.t * 9) * 0.08);
-  // 足
-  cx.fillStyle = '#1b1f2a';
-  cx.fillRect(-7, -12 + Math.sin(e.walk) * 2, 5, 12); cx.fillRect(2, -12 - Math.sin(e.walk) * 2, 5, 12);
-  // 胴（白いセラミック装甲）
-  cx.fillStyle = e.hurt > 0 ? '#ffffff' : '#e6eaf1';
-  cx.beginPath(); cx.moveTo(-12, -40); cx.lineTo(12, -40); cx.lineTo(9, -12); cx.lineTo(-9, -12); cx.closePath(); cx.fill();
-  cx.fillStyle = '#151a26'; cx.fillRect(-9, -30, 18, 4);
-  // 腕
-  const armA = e.st === 'windup' ? -2.2 : e.st === 'strike' ? 0.6 : e.st === 'lunge' ? 0 : 1.2;
+  // 細い脚
+  cx.fillStyle = '#e8ebf0'; cx.strokeStyle = '#1a1d25'; cx.lineWidth = 0.8;
+  cx.fillRect(-6, -18 + Math.sin(e.walk) * 2, 4, 18); cx.fillRect(2, -18 - Math.sin(e.walk) * 2, 4, 18);
+  // 胴：白い装甲と黒い腹
+  cx.fillStyle = e.hurt > 0 ? '#ffffff' : '#eef1f5';
+  cx.beginPath(); cx.moveTo(-10, -46); cx.lineTo(10, -46); cx.lineTo(7, -18); cx.lineTo(-7, -18); cx.closePath(); cx.fill(); cx.stroke();
+  cx.fillStyle = '#22252d'; cx.beginPath(); cx.moveTo(-4, -38); cx.lineTo(4, -38); cx.lineTo(3, -20); cx.lineTo(-3, -20); cx.closePath(); cx.fill();
+  cx.fillStyle = '#c8303e'; cx.fillRect(-9, -43, 4, 1.2); cx.fillRect(5, -43, 4, 1.2);
+  // 首
+  cx.fillStyle = '#22252d'; cx.fillRect(-2, -50, 4, 5);
+  // 刃の腕
+  const armA = e.st === 'windup' ? -2.2 : e.st === 'strike' ? 0.6 : e.st === 'lunge' ? 0 : 1.3;
   const side = fx >= 0 ? 1 : -1;
-  cx.strokeStyle = '#cfd4de'; cx.lineWidth = 5; cx.lineCap = 'round';
-  cx.beginPath(); cx.moveTo(side * 11, -36);
-  cx.lineTo(side * 11 + Math.cos(armA) * 16 * side, -36 + Math.sin(armA) * 16); cx.stroke();
-  if (e.st === 'windup' || e.st === 'strike' || e.st === 'lunge') {
-    cx.strokeStyle = e.atk === 'heavy' ? '#ff2240' : '#ffe08a'; cx.lineWidth = 2; cx.shadowColor = cx.strokeStyle; cx.shadowBlur = 8;
-    const ex = side * 11 + Math.cos(armA) * 16 * side, ey = -36 + Math.sin(armA) * 16;
-    cx.beginPath(); cx.moveTo(ex, ey); cx.lineTo(ex + Math.cos(armA) * 14 * side, ey + Math.sin(armA) * 14); cx.stroke(); cx.shadowBlur = 0;
-  }
-  // 頭と赤い目
-  cx.fillStyle = e.hurt > 0 ? '#fff' : '#f1f3f8'; cx.beginPath(); cx.ellipse(0, -48, 10, 9, 0, 0, 7); cx.fill();
+  const ax = side * 10, ay = -43, ex = ax + Math.cos(armA) * 14 * side, ey = ay + Math.sin(armA) * 14;
+  cx.strokeStyle = '#d8dce4'; cx.lineWidth = 3.5; cx.lineCap = 'round';
+  cx.beginPath(); cx.moveTo(ax, ay); cx.lineTo(ex, ey); cx.stroke();
+  const hot = e.st === 'windup' || e.st === 'strike' || e.st === 'lunge';
+  cx.strokeStyle = hot ? (e.atk === 'heavy' ? '#ff2240' : '#ffe08a') : '#2a2d36'; cx.lineWidth = 2;
+  if (hot) { cx.shadowColor = cx.strokeStyle; cx.shadowBlur = 8; }
+  cx.beginPath(); cx.moveTo(ex, ey); cx.lineTo(ex + Math.cos(armA) * 16 * side, ey + Math.sin(armA) * 16); cx.stroke(); cx.shadowBlur = 0;
+  // 頭：つるっとした白いヘルメットに、赤い細い目
+  cx.fillStyle = e.hurt > 0 ? '#fff' : '#f3f5f8'; cx.strokeStyle = '#1a1d25'; cx.lineWidth = 0.8;
+  cx.beginPath(); cx.ellipse(0, -57, 7, 8, 0, 0, 7); cx.fill(); cx.stroke();
   if (fy > -0.6) {
-    cx.fillStyle = '#151a26'; cx.fillRect(-8 + fx * 2, -51, 16, 5);
     cx.fillStyle = '#ff2240'; cx.shadowColor = '#ff2240'; cx.shadowBlur = 10;
-    cx.fillRect(-3 + fx * 4, -50, 6, 3); cx.shadowBlur = 0;
+    cx.fillRect(-5 + fx * 2, -58, 10, 2.2); cx.shadowBlur = 0;
   }
   cx.restore(); cx.globalAlpha = 1;
-  enemyBars(e, y - 70);
-  telegraph(e, y - 76);
+  enemyBars(e, y - 78);
+  telegraph(e, y - 84);
 }
 
 // ---------- 画面の表示（HP・会話） ----------
@@ -406,6 +438,8 @@ function behindTalk() {
 const hpFill = document.getElementById('hpFill'), talkBox = document.getElementById('talk'),
   talkName = document.getElementById('talkName'), talkText = document.getElementById('talkText'),
   okBtn = document.getElementById('bOk'), cine = document.getElementById('cine');
+const talkFace = document.getElementById('talkFace');
+const FACES = { leo: 'art/face/leo.png', riko: 'art/face/riko.png', noah: 'art/face/noah.png' };
 let lastTalk = null;
 function drawHud() {
   hpFill.style.width = Math.max(0, G.pl.hp / P.hp * 100) + '%';
@@ -417,6 +451,9 @@ function drawHud() {
       lastTalk = k;
       talkName.textContent = NAMES[k.who] ? tr(NAMES[k.who]) + (k.radio ? tr('（通信）') : '') : '';
       talkName.className = 'name ' + k.who;
+      const face = FACES[k.who];
+      talkFace.hidden = !face;
+      if (face) talkFace.src = k.who === 'riko' && (k.red || G.riko.eye > 0) ? 'art/face/riko_red.png' : face;
       talkBox.classList.toggle('radio', !!k.radio);
       talkBox.classList.toggle('block', !!k.block);
     }

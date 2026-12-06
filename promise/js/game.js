@@ -482,8 +482,8 @@ function updateRiko(dt) {
     const sp = Math.min(d * 4, d > 200 ? 600 : 230);
     r.x += (bx - r.x) / d * sp * dt; r.y += (by - r.y) / d * sp * dt;
     r.walk += dt * 14;
-    r.face = Math.atan2(by - r.y, bx - r.x);
-  }
+    if (d > 20) r.face = Math.atan2(by - r.y, bx - r.x);
+  } else r.face = p.face;   // 止まったら、レオと同じ方を見る
   r.y = clamp(r.y, WORLD.top, WORLD.bottom);
   r.hop = Math.max(0, r.hop - dt * 4);
   // 援護レーザー（弱い）

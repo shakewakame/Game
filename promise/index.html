@@ -23,6 +23,12 @@ body.menu #hud,body.menu .touch,body.menu .keyhelp{display:none}
 #talk:not(.block){padding:5px 12px 6px;background:rgba(10,14,24,.7)}
 #talk:not(.block) #talkText{font-size:14px;line-height:1.45}
 #talk.see{opacity:.22}
+#talk{display:flex;gap:10px;align-items:flex-start}
+.tbody{flex:1;min-width:0}
+#talkFace{width:54px;height:54px;border-radius:10px;object-fit:cover;background:#f4f5f7;flex:none;border:1px solid rgba(255,255,255,.35)}
+#talk:not(.block) #talkFace{width:38px;height:38px;border-radius:8px}
+#talk.radio #talkFace{filter:saturate(.6) brightness(1.05) contrast(1.05);box-shadow:0 0 0 2px rgba(111,216,255,.55)}
+#talkFace[hidden]{display:none}
 #talk.radio{border-color:rgba(111,216,255,.6);box-shadow:0 0 14px rgba(111,216,255,.25) inset}
 #talk.block::after{content:"▼";position:absolute;right:10px;bottom:4px;font-size:10px;color:var(--dim);animation:blink 1s infinite}
 #talk.glitch{animation:glitch .08s infinite;color:#ffb0bb}
@@ -71,7 +77,7 @@ body.pad .touch{display:none}
 <canvas id="cv"></canvas>
 <div id="hud">
   <div class="hp"><b id="hpName">LEO</b><div class="bar"><div id="hpFill"></div></div></div>
-  <div id="talk" hidden><div id="talkName" class="name"></div><div id="talkText"></div></div>
+  <div id="talk" hidden><img id="talkFace" alt=""><div class="tbody"><div id="talkName" class="name"></div><div id="talkText"></div></div></div>
 </div>
 <div id="stickZone" class="touch"></div>
 <div id="knobBase" hidden><div id="knob"></div></div>
