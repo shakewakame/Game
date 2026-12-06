@@ -547,7 +547,8 @@ function tutorialHook(ev) {
     heavySeen: [{ who: 'riko', text: '赤く光る「危」の攻撃は、はじけません！DASH でよけてください！' }],
     heavyHit: [],
   };
-  if (L[ev] && L[ev].length) { G.talk = G.talk.filter(t => !t.tut); say(L[ev].map(l => ({ ...l, tut: true }))); }
+  // 説明は戦闘を止めて読ませる（ほめ言葉だけは止めない）
+  if (L[ev] && L[ev].length) { G.talk = G.talk.filter(t => !t.tut); say(L[ev].map(l => ({ ...l, tut: true })), ev !== 'finish'); }
 }
 
 // ---------- 演出の部品 ----------

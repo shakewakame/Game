@@ -35,7 +35,7 @@ const STORY = {
           { who: 'riko', text: 'レオさん！警備ロボットが、市民を襲っています！' },
           { who: 'leo', text: '行くぞ、リコ。', then: () => { G.cine = null; } },
         ], true);
-        say([{ who: 'riko', text: ctl('move') + tr('右へ進みましょう！') }]);
+        say([{ who: 'riko', text: ctl('move') + tr('右へ進みましょう！') }], true);
       }
     };
   },
@@ -44,20 +44,20 @@ const STORY = {
       { who: 'riko', text: '浮遊ドローンです！レーザーは、いちばん近い敵を自動で撃ちます。' },
       { who: 'riko', text: tr('赤い弾が来たら、{0} で斬ってください！撃った敵に跳ね返ります！', ctl('blade')) },
       { who: 'riko', text: '白い輪が縮んで、黄色くなった瞬間が合図です！' },
-    ]);
+    ], true);
   },
   zoneAEnd() {
     say([
       { who: 'riko', text: 'やりましたね！' },
       { who: 'riko', text: tr('{0} は続けて押すと3段まで斬れます。3撃目は踏みこんで回転斬りです！', ctl('blade')) },
       { who: 'riko', text: tr('{0} は短い無敵ダッシュです。危ないと思ったら、すぐ使ってくださいね。', ctl('dash')) },
-    ]);
+    ], true);
   },
   zoneB() {
     say([
       { who: 'riko', text: '警備ドロイド！腕を振り上げたら、当たる瞬間に BLADE です！' },
       { who: 'riko', text: 'はじき続けると体勢が崩れます。そこを狙ってください！' },
-    ]);
+    ], true);
   },
   zoneBEnd() {
     say([
@@ -90,7 +90,7 @@ const STORY = {
     say([{ who: 'riko', text: 'はい、どうぞ！おかわりもありますよ。' }]);
   },
   zoneC() {
-    say([{ who: 'riko', text: '数が多いです！囲まれないように、DASH で動き回って！' }]);
+    say([{ who: 'riko', text: '数が多いです！囲まれないように、DASH で動き回って！' }], true);
   },
   zoneCEnd() {
     G.riko.eye = 0.35;   // 伏線：ほんの一瞬、リコの目が赤くなる

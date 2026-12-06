@@ -126,6 +126,8 @@ bindTouchButton($('bBlade'), 'blade');
 bindTouchButton($('bDash'), 'dash');
 bindTouchButton($('bOk'), 'ok');
 $('talk').addEventListener('pointerdown', e => { e.stopPropagation(); talkTap(); });
+// 戦闘が止まっている説明中は、画面のどこをタップしても次へ進む
+$('stickZone').addEventListener('pointerdown', () => { if (running && G.block) talkTap(); }, true);
 
 let running = false, startTime = 0;
 function setDeviceClass() { document.body.classList.toggle('key', IN.device === 'key'); document.body.classList.toggle('pad', IN.device === 'pad'); }
