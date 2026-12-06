@@ -230,8 +230,8 @@ function drawLeo(p) {
   if (p.inv > 0 && !p.finisher && Math.floor(G.t * 20) % 2 && p.dash <= 0) cx.globalAlpha = 0.5;
   const x = p.x, y = p.y, bob = Math.abs(Math.sin(p.walk)) * 2;
   const fx = Math.cos(p.face), fy = Math.sin(p.face);
-  // 刀（背中）
-  if (p.slash <= 0 && !p.finisher) { cx.strokeStyle = '#cfe9ff'; cx.lineWidth = 2.5; cx.beginPath(); cx.moveTo(x - 10, y - 30); cx.lineTo(x + 12, y - 4); cx.stroke(); }
+  // 光刃警棒（ふだんは腰に下げた短い警棒）
+  if (p.slash <= 0 && !p.finisher) { cx.fillStyle = '#e9eef5'; cx.fillRect(x + 9, y - 18, 3, 10); cx.fillStyle = '#6fd8ff'; cx.fillRect(x + 9, y - 9, 3, 2); }
   // 足
   cx.fillStyle = '#1b2233';
   cx.fillRect(x - 6, y - 8 + Math.sin(p.walk) * 2, 5, 8); cx.fillRect(x + 1, y - 8 - Math.sin(p.walk) * 2, 5, 8);

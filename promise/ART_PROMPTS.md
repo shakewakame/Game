@@ -20,7 +20,7 @@ delicate and cute chibi characters with soft thin linework and gentle watercolor
 
 ### レオ（主人公）
 ```
-Character design sheet of Leo, a young male security officer. Chibi proportions (about 3 heads tall), small rounded silhouette, big earnest dark blue eyes, short slightly messy black hair, a long blue security coat with thin gold trim, black boots, a slim futuristic katana with a faint cyan glowing edge carried on his back. Front view, side view and back view, full body, standing, plain white background. [STYLE]
+Character design sheet of Leo, a young male security officer. Chibi proportions (about 3 heads tall), small rounded silhouette, big earnest dark blue eyes, short slightly messy black hair, a long blue security coat with thin gold trim, black boots, a police-issue light baton at his hip (a short white and blue grip that projects a blade of cyan light made of thin layered light segments). Front view, side view and back view, full body, standing, plain white background. [STYLE]
 ```
 
 ### リコ（相棒ロボット）
@@ -65,7 +65,7 @@ Inside a dim, destroyed police station office lit by red emergency lights. A tin
 画像生成AIは、同じキャラの動きのコマをそろえるのが苦手です。まずは「この絵柄でいけそうか」を見る目的で作り、そろわない部分はあとで整えます。
 
 ```
-Pixel art game sprite sheet of a chibi boy in a long blue security coat with a katana on his back, short black hair, big blue eyes. 3/4 top-down view like a classic action RPG. 4 directions (down, left, right, up), 4-frame walking animation for each direction, each frame 48x48 pixels, arranged in a neat grid. Limited 24-color palette, crisp pixels, no anti-aliasing, plain flat bright green background. Cute and delicate.
+Pixel art game sprite sheet of a chibi boy in a long blue security coat with a police light baton at his hip, short black hair, big blue eyes. 3/4 top-down view like a classic action RPG. 4 directions (down, left, right, up), 4-frame walking animation for each direction, each frame 48x48 pixels, arranged in a neat grid. Limited 24-color palette, crisp pixels, no anti-aliasing, plain flat bright green background. Cute and delicate.
 ```
 
 ```
@@ -105,8 +105,8 @@ Extreme close-up of a white ceramic security robot's face. Its camera eye glows 
 The boy in the blue coat from the attached image looks up in shock, eyes trembling. The small round white robot beside him looks up at him with worried light blue eyes. Emotional close shot. Delicate and cute chibi style with soft thin linework and gentle watercolor-like shading, cold white futuristic city, soft pastel palette with crimson red and cyan light accents, melancholic sci-fi fairy tale mood. Single manga panel illustration, no speech bubbles, no text, no watermark.
 ```
 
-### カット6：ロボットが市民へ。レオが刀を抜く（16:9）
+### カット6：ロボットが市民へ。レオが光刃警棒を起動する（16:9）
 ```
-Red-eyed white security robots advance toward fleeing people on the white street. The boy in the blue coat steps forward and draws a glowing cyan katana, the small round white robot right behind him. Dramatic low angle. Delicate and cute chibi style with soft thin linework and gentle watercolor-like shading, cold white futuristic city, soft pastel palette with crimson red and cyan light accents, melancholic sci-fi fairy tale mood. Single manga panel illustration, no speech bubbles, no text, no watermark.
+Red-eyed white security robots advance toward fleeing people on the white street. The boy in the blue coat steps forward and ignites his police light baton, a blade of cyan light segments extending from the grip, the small round white robot right behind him. Dramatic low angle. Delicate and cute chibi style with soft thin linework and gentle watercolor-like shading, cold white futuristic city, soft pastel palette with crimson red and cyan light accents, melancholic sci-fi fairy tale mood. Single manga panel illustration, no speech bubbles, no text, no watermark.
 ```
 

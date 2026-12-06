@@ -425,7 +425,7 @@ function updateShots(dt) {
     s.x += s.vx * dt; s.y += s.vy * dt; s.t -= dt;
     if (s.y < WORLD.top - 20 || s.y > WORLD.bottom + 20) s.t = 0;
     if (s.from === 'en') {
-      // 振っている刀に当たった弾は、はね返る（タイミングが少しずれても返せる）
+      // 振っている光の刃に当たった弾は、はね返る（タイミングが少しずれても返せる）
       if (p.slash > 0 && !p.dead) {
         const C = COMBO[p.step], d = Math.hypot(s.x - p.x, s.y - p.y);
         if (d < C.range * 0.8 && Math.abs(angDiff(p.face, Math.atan2(s.y - p.y, s.x - p.x))) < C.arc + 0.3) { parryFx(Math.atan2(s.vy, s.vx)); reflectShot(s); continue; }
