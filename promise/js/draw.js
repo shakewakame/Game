@@ -3,7 +3,7 @@
 
 const cv = document.getElementById('cv'), cx = cv.getContext('2d');
 let W = 0, H = 0, DPR = 1, S = 1, camX = 0, camY = 0;
-const VIEW_TOP = 66, VIEW_BOT = 514, VIEW_MINW = 760;   // 見える範囲（ビルの1階から手すりまで）
+const VIEW_TOP = 46, VIEW_BOT = 514, VIEW_MINW = 760;   // 見える範囲（ビルの1階から手すりまで）
 
 function resize() {
   DPR = Math.min(2, devicePixelRatio || 1);
@@ -251,17 +251,37 @@ function drawLeo(p) {
   if (fy >= -0.6) { cx.fillStyle = '#fff'; cx.fillRect(x - 5 + fx * 4, hy + 0.5, 1.5, 1.5); cx.fillRect(x + 3 + fx * 4, hy + 0.5, 1.5, 1.5); }
   // 斬撃
   if (p.slash > 0 || (p.finisher && p.finisher.t > 0.12)) {
-    const k = p.finisher ? 1 : 1 - p.slash / P.slashTime;
+    const C = COMBO[p.step];
+    const k = p.finisher ? 1 : 1 - p.slash / p.slashMax;
     const parry = inParry();
     cx.save(); cx.translate(x, y - 18);
-    const a0 = p.face - P.slashArc, a1 = p.face + P.slashArc;
-    const cur = lerp(a0, a1, Math.min(1, k * 2.2));
-    cx.strokeStyle = parry ? 'rgba(255,245,190,.9)' : 'rgba(200,240,255,.85)';
-    cx.lineWidth = p.finisher ? 10 : 6; cx.lineCap = 'round';
-    cx.beginPath(); cx.arc(0, 0, p.finisher ? 64 : 50, a0, cur); cx.stroke();
+    // 1撃目は上から下、2撃目は逆向き、3撃目は一回転
+    const arc = p.finisher ? 1.15 : C.spin ? Math.PI : C.arc;
+    let a0 = p.face - arc * (C.dir || 1), a1 = p.face + arc * (C.dir || 1);
+    if (C.spin && !p.finisher) { a0 = p.face + Math.PI; a1 = p.face + Math.PI * 3; }
+    const cur = lerp(a0, a1, Math.min(1, k * (C.spin ? 1.6 : 2.2)));
+    cx.strokeStyle = parry ? 'rgba(255,245,190,.9)' : C.spin ? 'rgba(160,230,255,.9)' : 'rgba(200,240,255,.85)';
+    cx.lineWidth = p.finisher ? 10 : C.spin ? 9 : 6; cx.lineCap = 'round';
+    const rad = p.finisher ? 64 : C.spin ? 62 : 50;
+    cx.beginPath(); cx.arc(0, 0, rad, Math.min(a0, cur), Math.max(a0, cur)); cx.stroke();
     cx.strokeStyle = '#ffffff'; cx.lineWidth = 2.5;
-    cx.beginPath(); cx.moveTo(Math.cos(cur) * 12, Math.sin(cur) * 12); cx.lineTo(Math.cos(cur) * 54, Math.sin(cur) * 54); cx.stroke();
+    cx.beginPath(); cx.moveTo(Math.cos(cur) * 12, Math.sin(cur) * 12); cx.lineTo(Math.cos(cur) * (rad + 4), Math.sin(cur) * (rad + 4)); cx.stroke();
     cx.restore();
+  }
+  // はじくタイミングの目安：攻撃が近づくと輪がちぢみ、黄色になったら BLADE
+  const th = !p.dead && !p.finisher && threat();
+  if (th) {
+    const ok = th.t < P.parryWin - 0.02;
+    const r = 18 + Math.min(th.t, 0.6) * 90;
+    cx.strokeStyle = th.heavy ? 'rgba(255,40,70,.8)' : ok ? 'rgba(255,230,90,.95)' : 'rgba(255,255,255,.55)';
+    cx.lineWidth = ok ? 4 : 2;
+    cx.beginPath(); cx.ellipse(x, y - 16, r, r * 0.8, 0, 0, 7); cx.stroke();
+  }
+  if (G.tutPrompt > 0 && th && !th.heavy) {
+    cx.font = '900 18px "Hiragino Sans","Noto Sans JP",sans-serif'; cx.textAlign = 'center';
+    cx.lineWidth = 4; cx.strokeStyle = 'rgba(10,10,20,.85)';
+    const msg = tr('今だ！BLADE');
+    cx.strokeText(msg, x, y - 66); cx.fillStyle = '#ffe66b'; cx.fillText(msg, x, y - 66);
   }
   cx.globalAlpha = 1;
 }
@@ -375,6 +395,14 @@ function drawDroid(e) {
 }
 
 // ---------- 画面の表示（HP・会話） ----------
+// 会話ウィンドウの裏に敵や弾がいるか（いれば、ウィンドウを薄くする）
+function behindTalk() {
+  const b = talkBox.getBoundingClientRect();
+  const hit = (x, y) => { const X = (x - camX) * S, Y = (y - camY) * S; return X > b.left - 10 && X < b.right + 10 && Y > b.top - 10 && Y < b.bottom + 30; };
+  for (const e of G.enemies) if (hit(e.x, e.y - 40)) return true;
+  for (const s of G.shots) if (s.from === 'en' && hit(s.x, s.y - 18)) return true;
+  return hit(G.pl.x, G.pl.y - 50);
+}
 const hpFill = document.getElementById('hpFill'), talkBox = document.getElementById('talk'),
   talkName = document.getElementById('talkName'), talkText = document.getElementById('talkText'),
   okBtn = document.getElementById('bOk'), cine = document.getElementById('cine');
@@ -393,6 +421,7 @@ function drawHud() {
       talkBox.classList.toggle('block', !!k.block);
     }
     talkText.textContent = k.text.slice(0, Math.floor(k.shown));
+    talkBox.classList.toggle('see', !k.block && behindTalk());
     talkBox.classList.toggle('glitch', !!k.glitch && k.shown > k.text.length * 0.45 && k.shown < k.text.length * 0.62);
   }
   const p = G.pl;
@@ -407,4 +436,5 @@ Object.assign(EN, {
   'あなたの暮らしに安らぎを': 'Peace for your everyday',
   'とどめ': 'FINISH',
   '（通信）': ' (comm)',
+  '今だ！BLADE': 'NOW! BLADE',
 });

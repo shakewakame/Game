@@ -19,6 +19,10 @@ body.menu #hud,body.menu .touch,body.menu .keyhelp{display:none}
 #hpFill.low{background:linear-gradient(90deg,#ff2240,#ff7a8a)}
 #talk{position:absolute;left:50%;transform:translateX(-50%);top:max(8px,env(safe-area-inset-top));width:min(620px,calc(100vw - 2*max(16px,env(safe-area-inset-left)) - 2*min(190px,28vw) - 24px));min-width:300px;
   background:var(--panel);border:1px solid rgba(160,190,255,.25);border-radius:12px;padding:8px 14px 10px;pointer-events:auto}
+#talk{transition:opacity .15s}
+#talk:not(.block){padding:5px 12px 6px;background:rgba(10,14,24,.7)}
+#talk:not(.block) #talkText{font-size:14px;line-height:1.45}
+#talk.see{opacity:.22}
 #talk.radio{border-color:rgba(111,216,255,.6);box-shadow:0 0 14px rgba(111,216,255,.25) inset}
 #talk.block::after{content:"▼";position:absolute;right:10px;bottom:4px;font-size:10px;color:var(--dim);animation:blink 1s infinite}
 #talk.glitch{animation:glitch .08s infinite;color:#ffb0bb}

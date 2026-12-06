@@ -5,11 +5,16 @@
 const P = {
   speed: 190, hp: 100,
   laserEvery: 0.24, laserRange: 300, laserDmg: 1.5, laserPost: 1.5,
-  slashTime: 0.30, slashCool: 0.38, parryWin: 0.20, slashRange: 78, slashArc: 1.15,
-  slashDmg: 6, slashPost: 10,
+  parryWin: 0.20, comboKeep: 0.32, comboCool: 0.35,
   dashTime: 0.20, dashSpeed: 540, dashCool: 0.45, dashInv: 0.24, justWin: 0.16,
   hurtInv: 0.7, slowTime: 1.1, slowScale: 0.3,
 };
+// BLADE の3段コンボ：1撃目は横なぎ、2撃目は切り返し、3撃目は踏みこんで回転斬り
+const COMBO = [
+  { time: 0.26, dmg: 6, post: 10, arc: 1.15, range: 78, lunge: 0, dir: 1 },
+  { time: 0.26, dmg: 7, post: 12, arc: 1.15, range: 80, lunge: 0, dir: -1 },
+  { time: 0.42, dmg: 13, post: 22, arc: Math.PI, range: 92, lunge: 70, dir: 1, spin: true },
+];
 const ENEMY = {
   drone: { hp: 30, post: 50, r: 16, speed: 95, keep: 220, shotDmg: 14, shotSpeed: 320, cool: [1.6, 2.6], charge: 0.7 },
   droid: { hp: 70, post: 70, r: 18, speed: 85, reach: 74, dmg: 20, heavyDmg: 30, windup: 0.55, heavyWind: 0.8, cool: [0.5, 1.1] },
@@ -20,7 +25,7 @@ let G;   // 1回のプレイの状態
 function newGame() {
   G = {
     t: 0, slow: 0, shake: 0, hitstop: 0, flash: 0,
-    pl: { x: 120, y: 330, vx: 0, vy: 0, face: 0, hp: P.hp, slash: 0, slashCd: 0, parried: false, slashHit: false,
+    pl: { x: 120, y: 330, vx: 0, vy: 0, face: 0, hp: P.hp, slash: 0, slashMax: 0.26, slashCd: 0, step: 0, queued: false, chainT: 0, parried: false, slashHit: false,
           dash: 0, dashCd: 0, dashDx: 1, dashDy: 0, inv: 0, laserCd: 0, finisher: null, walk: 0, dead: 0 },
     riko: { x: 80, y: 350, face: 0, walk: 0, laserCd: 2, eye: 0, pour: 0, hop: 0 },
     enemies: [], shots: [], fx: [], pops: [],
@@ -89,7 +94,14 @@ function update(rdt) {
   if (G.scene) G.scene(rdt);
   // スロー：プレイヤーはふつうの速さ、それ以外がゆっくり
   if (G.slow > 0) G.slow -= rdt;
-  const wdt = rdt * (G.slow > 0 ? P.slowScale : 1);
+  if (G.slow <= 0) G.slowK = 0;
+  // 最初のうちは、攻撃が届く直前に時間をゆっくりにして「今！」を教える
+  G.tutPrompt = Math.max(0, (G.tutPrompt || 0) - rdt);
+  if (!G.block && !G.scene && (G.teach || 0) < 3 && !(tutSeen.parry && tutSeen.reflect)) {
+    const th = threat();
+    if (th && !th.heavy && th.t < 0.3 && th.t > 0.05 && G.slow <= 0) { G.slow = 1.2; G.slowK = 0.12; G.tutPrompt = 1.2; G.teach = (G.teach || 0) + 1; }
+  }
+  const wdt = rdt * (G.slow > 0 ? (G.slowK || P.slowScale) : 1);
   updatePlayer(G.block || G.scene ? 0 : rdt, wdt);
   updateRiko(rdt);
   if (!G.block && !G.scene) {
@@ -119,6 +131,7 @@ function updatePlayer(dt, wdt) {
   if (p.finisher) { updateFinisher(dt || 1 / 60); return; }
   p.inv = Math.max(0, p.inv - dt);
   p.slashCd = Math.max(0, p.slashCd - dt);
+  p.chainT = Math.max(0, p.chainT - dt);
   p.dashCd = Math.max(0, p.dashCd - dt);
   if (!dt) { p.vx = p.vy = 0; return; }
 
@@ -126,13 +139,9 @@ function updatePlayer(dt, wdt) {
   if (IN.blade) {
     const broken = nearestEnemy(p.x, p.y, 120, e => e.broken > 0);
     if (broken) startFinisher(broken);
-    else if (p.slashCd <= 0) {
-      p.slash = P.slashTime; p.slashCd = P.slashCool; p.parried = false; p.slashHit = false;
-      const t = nearestEnemy(p.x, p.y, 130);
-      if (t) p.face = angTo(p, t);
-      else if (IN.mx || IN.my) p.face = Math.atan2(IN.my, IN.mx);
-      SFX.slash();
-    }
+    else if (p.slash > 0) { if (p.step < 2 && p.slash < p.slashMax - 0.06) p.queued = true; }   // 振っている途中の入力は次の段へ
+    else if (p.chainT > 0 && p.step < 2) startSlash(p.step + 1);
+    else if (p.slashCd <= 0) startSlash(0);
   }
   if (IN.dash && p.dashCd <= 0 && p.slash <= 0) {
     let dx = IN.mx, dy = IN.my;
@@ -154,18 +163,27 @@ function updatePlayer(dt, wdt) {
     if ((IN.mx || IN.my) && p.slash <= 0) p.face = Math.atan2(IN.my, IN.mx);
   }
   if (p.slash > 0) {
+    const C = COMBO[p.step];
     p.slash -= dt;
+    // 3撃目は前へ踏みこむ
+    if (C.lunge && p.slash > p.slashMax - 0.14) { p.vx = Math.cos(p.face) * C.lunge / 0.14; p.vy = Math.sin(p.face) * C.lunge / 0.14; }
     // 振りの途中で当たり判定
-    if (!p.slashHit && p.slash < P.slashTime - 0.06) {
+    if (!p.slashHit && p.slash < p.slashMax - (C.spin ? 0.12 : 0.06)) {
       p.slashHit = true;
       for (const e of G.enemies) {
         if (e.spawnT > 0) continue;
         const d = dist(p, e) - e.r;
-        if (d < P.slashRange && Math.abs(angDiff(p.face, angTo(p, e))) < P.slashArc) {
-          damage(e, P.slashDmg, P.slashPost, angTo(p, e));
-          G.hitstop = 0.04; G.shake = Math.max(G.shake, 4);
+        if (d < C.range && Math.abs(angDiff(p.face, angTo(p, e))) < C.arc) {
+          damage(e, C.dmg, C.post, angTo(p, e));
+          if (C.spin) { G.hitstop = 0.08; G.shake = Math.max(G.shake, 9); move(e, Math.cos(p.face) * 24, Math.sin(p.face) * 24, e.r); }
+          else { G.hitstop = 0.04; G.shake = Math.max(G.shake, 4); }
         }
       }
+    }
+    if (p.slash <= 0) {
+      if (p.queued && p.step < 2) startSlash(p.step + 1);
+      else if (p.step >= 2) { p.slashCd = P.comboCool; p.chainT = 0; }
+      else p.chainT = P.comboKeep;
     }
   }
   if (Math.hypot(p.vx, p.vy) > 10) p.walk += dt * 12;
@@ -184,7 +202,39 @@ function updatePlayer(dt, wdt) {
     } else p.laserCd = 0.1;
   }
 }
-function inParry() { const p = G.pl; return p.slash > 0 && p.slash > P.slashTime - P.parryWin; }
+function startSlash(i) {
+  const p = G.pl, C = COMBO[i];
+  p.step = i; p.slash = p.slashMax = C.time; p.queued = false; p.parried = false; p.slashHit = false; p.chainT = 0;
+  const t = nearestEnemy(p.x, p.y, 140);
+  if (t) p.face = angTo(p, t);
+  else if (IN.mx || IN.my) p.face = Math.atan2(IN.my, IN.mx);
+  if (C.spin) SFX.spin(); else SFX.slash(i);
+}
+function inParry() { const p = G.pl; return p.slash > 0 && p.slash > p.slashMax - P.parryWin; }
+// いちばん早く届く攻撃までの秒数（はじくタイミングの目安を見せる）
+function threat() {
+  const p = G.pl; let best = null;
+  for (const s of G.shots) if (s.from === 'en') {
+    const dx = p.x - s.x, dy = p.y - s.y, sp = Math.hypot(s.vx, s.vy);
+    const along = (dx * s.vx + dy * s.vy) / sp, perp = Math.abs(dx * s.vy - dy * s.vx) / sp;
+    if (along > -4 && perp < 20) { const t = Math.max(0, along - 14) / sp; if (!best || t < best.t) best = { t, heavy: false }; }
+  }
+  for (const e of G.enemies) if (e.kind === 'droid' && e.st === 'windup' && dist(e, p) < ENEMY.droid.reach + 40) {
+    if (!best || e.t < best.t) best = { t: e.t, heavy: e.atk === 'heavy' };
+  }
+  return best;
+}
+function parryFx(fromAng) {
+  const p = G.pl;
+  p.parried = true; G.stats.parry++;
+  SFX.parry(); buzz(30);
+  G.hitstop = 0.09; G.shake = 8; G.flash = 0.6;
+  const ang = fromAng + Math.PI;
+  fxSpark(p.x + Math.cos(ang) * 16, p.y + Math.sin(ang) * 16, 18, '#fff6c8');
+  pop(p.x, p.y - 40, tr('パリィ！'), '#fff2a8', 1.2);
+  G.tutPrompt = 0; G.slow = 0;
+  tutorialHook('parry');
+}
 function inJust() { const p = G.pl; return p.dash > 0 && G.t - p.dashStart < P.justWin; }
 function playerInvuln() { const p = G.pl; return p.inv > 0 || p.dash > 0 && G.t - p.dashStart < P.dashInv || p.finisher || p.dead; }
 
@@ -192,13 +242,7 @@ function playerInvuln() { const p = G.pl; return p.inv > 0 || p.dash > 0 && G.t 
 function attackPlayer(dmg, fromAng, parryable, src) {
   const p = G.pl;
   if (parryable && inParry()) {
-    p.parried = true; G.stats.parry++;
-    SFX.parry(); buzz(30);
-    G.hitstop = 0.09; G.shake = 8; G.flash = 0.6;
-    const ang = fromAng + Math.PI;
-    fxSpark(p.x + Math.cos(ang) * 16, p.y + Math.sin(ang) * 16, 18, '#fff6c8');
-    pop(p.x, p.y - 40, tr('パリィ！'), '#fff2a8', 1.2);
-    tutorialHook('parry');
+    parryFx(fromAng);
     return 'parry';
   }
   if (inJust() && !p.justDone) {
@@ -381,17 +425,16 @@ function updateShots(dt) {
     s.x += s.vx * dt; s.y += s.vy * dt; s.t -= dt;
     if (s.y < WORLD.top - 20 || s.y > WORLD.bottom + 20) s.t = 0;
     if (s.from === 'en') {
+      // 振っている刀に当たった弾は、はね返る（タイミングが少しずれても返せる）
+      if (p.slash > 0 && !p.dead) {
+        const C = COMBO[p.step], d = Math.hypot(s.x - p.x, s.y - p.y);
+        if (d < C.range * 0.8 && Math.abs(angDiff(p.face, Math.atan2(s.y - p.y, s.x - p.x))) < C.arc + 0.3) { parryFx(Math.atan2(s.vy, s.vx)); reflectShot(s); continue; }
+      }
       if (Math.hypot(s.x - p.x, s.y - p.y) < s.r + 12 && !p.dead) {
         const fromAng = Math.atan2(s.vy, s.vx);
         const r = attackPlayer(s.dmg, fromAng, true, null);
-        if (r === 'parry') {
-          // 撃った敵へはね返す
-          const o = s.owner && s.owner.hp > 0 ? s.owner : nearestEnemy(p.x, p.y, 600);
-          const a = o ? angTo(s, o) : fromAng + Math.PI;
-          s.from = 'ref'; s.vx = Math.cos(a) * 650; s.vy = Math.sin(a) * 650; s.t = 1.5; s.col = '#fff2a8'; s.r = 9;
-          G.stats.reflect++;
-          tutorialHook('reflect');
-        } else if (r !== 'none' && r !== 'just') s.t = 0;
+        if (r === 'parry') reflectShot(s);
+        else if (r !== 'none' && r !== 'just') s.t = 0;
       }
     } else {
       for (const e of G.enemies) {
@@ -407,6 +450,15 @@ function updateShots(dt) {
   G.shots = G.shots.filter(s => s.t > 0);
 }
 
+// 撃った敵へはね返す
+function reflectShot(s) {
+  const p = G.pl;
+  const o = s.owner && s.owner.hp > 0 ? s.owner : nearestEnemy(p.x, p.y, 600);
+  const a = o ? angTo(s, o) : Math.atan2(-s.vy, -s.vx);
+  s.from = 'ref'; s.vx = Math.cos(a) * 650; s.vy = Math.sin(a) * 650; s.t = 1.5; s.col = '#fff2a8'; s.r = 9;
+  G.stats.reflect++;
+  tutorialHook('reflect');
+}
 // 壁・柵・封鎖に当たらないよう動かす
 function move(o, dx, dy, r) {
   o.x += dx; o.y += dy;

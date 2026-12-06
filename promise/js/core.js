@@ -141,7 +141,8 @@ function noise(dur, vol = 0.3, freq = 2000, q = 1, delay = 0) {
 }
 const SFX = {
   laser() { tone('square', 1400, 700, 0.05, 0.04); },
-  slash() { noise(0.12, 0.25, 3000, 0.8); },
+  slash(i = 0) { noise(0.12, 0.25, 2600 + i * 900, 0.8); },
+  spin() { noise(0.25, 0.35, 1800, 0.6); tone('triangle', 500, 1400, 0.2, 0.08); },
   hit() { noise(0.08, 0.3, 900, 1); tone('square', 220, 90, 0.08, 0.12); },
   parry() { tone('triangle', 2400, 1800, 0.35, 0.35); tone('sine', 3600, 3000, 0.25, 0.2); noise(0.06, 0.4, 6000, 2); },
   dash() { noise(0.18, 0.18, 1200, 0.5); },

@@ -42,12 +42,14 @@ const STORY = {
   zoneA() {
     say([
       { who: 'riko', text: '浮遊ドローンです！レーザーは、いちばん近い敵を自動で撃ちます。' },
-      { who: 'riko', text: tr('赤い弾が来たら、当たる直前に {0}！撃ち返せます！', ctl('blade')) },
+      { who: 'riko', text: tr('赤い弾が来たら、{0} で斬ってください！撃った敵に跳ね返ります！', ctl('blade')) },
+      { who: 'riko', text: '白い輪が縮んで、黄色くなった瞬間が合図です！' },
     ]);
   },
   zoneAEnd() {
     say([
       { who: 'riko', text: 'やりましたね！' },
+      { who: 'riko', text: tr('{0} は続けて押すと3段まで斬れます。3撃目は踏みこんで回転斬りです！', ctl('blade')) },
       { who: 'riko', text: tr('{0} は短い無敵ダッシュです。危ないと思ったら、すぐ使ってくださいね。', ctl('dash')) },
     ]);
   },
@@ -131,7 +133,9 @@ Object.assign(EN, {
   'レオさん！警備ロボットが、市民を襲っています！': 'Leo! The security robots are attacking people!',
   '行くぞ、リコ。': 'Let\'s go, Riko.',
   '浮遊ドローンです！レーザーは、いちばん近い敵を自動で撃ちます。': 'A hover drone! Your laser fires at the nearest enemy automatically.',
-  '赤い弾が来たら、当たる直前に {0}！撃ち返せます！': 'When a red shot comes, hit {0} right before it lands! You\'ll send it back!',
+  '赤い弾が来たら、{0} で斬ってください！撃った敵に跳ね返ります！': 'When a red shot comes, slash it with {0}! It flies back at whoever fired it!',
+  '白い輪が縮んで、黄色くなった瞬間が合図です！': 'When the white ring shrinks and turns yellow — that\'s your cue!',
+  '{0} は続けて押すと3段まで斬れます。3撃目は踏みこんで回転斬りです！': 'Press {0} repeatedly for up to a 3-hit combo. The third hit is a lunging spin slash!',
   'やりましたね！': 'You did it!',
   '{0} は短い無敵ダッシュです。危ないと思ったら、すぐ使ってくださいね。': '{0} is a short dash that makes you untouchable. Use it whenever things look dangerous.',
   '警備ドロイド！腕を振り上げたら、当たる瞬間に BLADE です！': 'A security droid! When it raises its arm, hit BLADE right as it strikes!',
