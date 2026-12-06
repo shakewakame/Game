@@ -11,6 +11,8 @@ android {
         versionName System.getenv("VERSION_NAME") ?: "1.0.0"
         // AdMob app IDs: Google's public test ID for debug builds, the real one only in the store build
         manifestPlaceholders = [admobAppId: "ca-app-pub-3940256099942544~3347511713"]
+        // Play Games Services project ID (numbers only). Empty = leaderboards switched off in this build.
+        resValue "string", "game_services_project_id", (System.getenv("GAMES_APP_ID") ?: "")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -51,6 +53,7 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    implementation "com.google.android.gms:play-services-games-v2:20.1.2"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

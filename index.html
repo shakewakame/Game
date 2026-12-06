@@ -141,6 +141,11 @@ button:focus-visible{outline:3px solid var(--kin);outline-offset:3px}
 .crown-badge{display:flex;align-items:center;justify-content:center;gap:.4rem;color:var(--kin);font-weight:900}
 .res-btns{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
 .res-btns .wide{grid-column:1/-1}
+.btn.locked{opacity:.55}
+.end-note{margin-top:-.5rem;text-align:center;font-size:.8rem;color:var(--muted)}
+.top10{margin:.4rem 0 .2rem;padding:0;list-style:none;font-size:.9rem}
+.top10 li{display:flex;justify-content:space-between;gap:1rem;padding:.15rem .2rem;border-bottom:1px dashed rgba(255,255,255,.15)}
+.top10 li.me{color:var(--kin);font-weight:700}
 
 /* fake ad */
 #ad{justify-content:center;align-items:center;gap:1rem;background:rgba(10,14,26,.94);text-align:center}
@@ -212,6 +217,8 @@ button:focus-visible{outline:3px solid var(--kin);outline-offset:3px}
     </div>
     <div class="title-btns">
       <button class="btn" id="goPlay">あそぶ</button>
+      <button class="btn gold" id="goEndless">エンドレス</button>
+      <div class="end-note" id="endNote"></div>
       <button class="btn sub" id="goShop">お裁縫箱（ショップ）</button>
     </div>
     <div class="title-foot">
@@ -256,6 +263,22 @@ button:focus-visible{outline:3px solid var(--kin);outline-offset:3px}
         <button class="btn wide" id="resNext">次のステージへ</button>
         <button class="btn sub sm" id="resAgain">もう一回</button>
         <button class="btn sub sm" id="resList">ステージ一覧</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- endless: game over -->
+  <section class="screen" id="endOver" hidden>
+    <div class="patch res">
+      <div class="tries" id="eoTag">エンドレス</div>
+      <h2 id="eoScore">0本</h2>
+      <div class="tries" id="eoBest"></div>
+      <div class="lines" id="eoLines"></div>
+      <div class="res-btns">
+        <button class="btn gold wide" id="eoRevive">広告を見て復活（1回だけ）</button>
+        <button class="btn wide" id="eoAgain">もう一回</button>
+        <button class="btn sub sm" id="eoRank">ランキング</button>
+        <button class="btn sub sm" id="eoTitle">タイトルへ</button>
       </div>
     </div>
   </section>
@@ -560,7 +583,45 @@ const I18N={en:{
 "なし": "none",
 "ステージ {0}（{1}）  状態 {2}/{3}\n糸の速さ {4}  動く幅 ±{5}  動き {6}\n距離 {7}  到達時間 {8}s  針の位置 {9}\n仕掛け {10}\n当たり幅 ±{11}（{12} × {13}）\n直前のずれ {14}  挑戦回数 {15}": "Stage {0} ({1})  state {2}/{3}\nthread speed {4}  range ±{5}  motion {6}\ndistance {7}  flight {8}s  needle {9}\ntwists {10}\ntarget ±{11} ({12} × {13})\nlast miss {14}  tries {15}",
 "もう一度押すと初期化します": "Press again to erase",
-"初期化しました": "Erased"
+"初期化しました": "Erased",
+"エンドレス": "Endless",
+"広告を見て復活（1回だけ）": "Watch an ad to continue (once)",
+"ランキング": "Ranking",
+"タイトルへ": "Title",
+"0本": "0",
+"針がゆれはじめた！": "The needle starts to sway!",
+"風が出てきた！": "The wind is picking up!",
+"電車がガタンと揺れる！": "All aboard the bumpy train!",
+"手がかじかんできた…": "Your hands are getting cold…",
+"電灯がちらつきはじめた": "The light starts to flicker",
+"ねこがやってきた！": "Here comes the cat!",
+"無重力になった！": "Zero gravity!",
+"ここからは全部まぜこぜ！": "From here on, everything is mixed!",
+"ハートは{0}つ。何本通せるかな？": "{0} hearts. How many can you thread?",
+"どこまで通せる？": "How far can you go?",
+"1本通すたびに、次の針が出てきます。5本ごとに新しい仕掛けが加わり、40本からは仕掛けがまざります。": "Each time you thread a needle, the next one appears. A new twist joins every 5 needles, and from 40 on the twists are mixed.",
+"ハートは{0}つ。失敗すると1つ減り、なくなったら終わり。針と糸は全員同じで、道具は使えません。": "You have {0} hearts. A miss costs one; when they run out, the run ends. Everyone uses the same needle and thread, and tools are off.",
+"エンドレス　{0}本": "Endless  {0}",
+"ベスト {0}本": "Best {0}",
+"メリケン針 × 手縫い糸（道具なし・全員同じ）": "Sharps needle × Hand-sewing thread (no tools, same for everyone)",
+"{0}本！": "{0}!",
+"{0}本目から": "From needle {0}",
+"のこり ♥×{0}": "♥×{0} left",
+"{0}本": "{0}",
+"<b style=\"color:var(--kin)\">自己ベスト更新！</b>": "<b style=\"color:var(--kin)\">New personal best!</b>",
+"自己ベスト {0}本": "Personal best: {0}",
+"<div><span>通した本数のコイン</span><span class=\"coin\">{0}</span></div>": "<div><span>Coins for needles threaded</span><span class=\"coin\">{0}</span></div>",
+"自分の記録トップ10": "Your top 10",
+"世界ランキング": "World ranking",
+"まだ遊べません": "Not yet",
+"ステージ{0}をクリアすると遊べます": "Clear stage {0} to unlock",
+"復活！": "Back in!",
+"ハート1つで再開": "Continuing with 1 heart",
+"世界ランキングはアプリ版で見られます": "The world ranking is in the Android app",
+"ここでは自分の記録トップ10を表示しています": "Here you can see your own top 10",
+"Google Play ゲームにログインできませんでした": "Couldn't sign in to Google Play Games",
+"ログインすると世界ランキングが見られます": "Sign in to see the world ranking",
+"ランキングを開けませんでした": "Couldn't open the ranking",
 }};
 function tr(s,...a){const d=I18N[LANG]; let r=d&&d[s]!=null?d[s]:s; return a.length?r.replace(/\{(\d+)\}/g,(m,i)=>a[+i]):r;}
 function setLang(l){try{localStorage.setItem('app-lang',l)}catch(e){} location.reload();}
@@ -672,16 +733,17 @@ const VARIANTS=[
   {name:tr('早業'),     desc:tr('糸がとても速い'), sp:1.25},
   {name:tr('総仕上げ'), desc:tr('気まぐれな糸で、2本まとめて通せ'), pattern:'jerky', twin:true, sp:0.85},
 ];
-function stageCfg(n){
-  const i=Math.floor((n-1)/10), k=(n-1)%10, ch=CHAPTERS[i];
+// o (endless mode only): {i: chapter, k: variant, m: difficulty position 1-100, mix: tricks for the last tier}
+function stageCfg(n,o){
+  const i=o?o.i:Math.floor((n-1)/10), k=o?o.k:(n-1)%10, ch=CHAPTERS[i], m=o?o.m:n;
   // difficulty rises across the game, with a dip at the start of each chapter to learn its new trick
-  const base=40+2.2*(n-1)+0.004*(n-1)*(n-1);
-  const c={n,ch,i,k, speed:base*(0.8+0.022*k), D:140+Math.pow(n-1,1.5)*3.5, A:44+n*0.35,
+  const base=40+2.2*(m-1)+0.004*(m-1)*(m-1);
+  const c={n,ch,i,k, speed:base*(0.8+0.022*k), D:140+Math.pow(m-1,1.5)*3.5, A:44+m*0.35,
     pattern:'tri', offX:0, sway:null, wind:0, shake:null, tremble:0, bob:0, dark:null, cat:null, float:null};
   const off=[0,-0.35,0.3,-0.2,0.4,-0.1,0.25,-0.4,0.15,-0.3][(n*7)%10];
   const v=VARIANTS[k]; c.v=v; c.need=v.need||1; c.tolMul=v.tol||1; c.bonus=v.bonus||1;
   if(v.pattern) c.pattern=v.pattern; if(v.A) c.A*=v.A; if(v.sp) c.speed*=v.sp;
-  if(n>3) c.offX=off*c.A;
+  if(m>3) c.offX=off*c.A;
   const sway=(S,P)=>{c.sway={S,P}};
   switch(ch.id){
     case 'park':  sway(10+k*3,3.6-k*0.15); break;
@@ -693,13 +755,13 @@ function stageCfg(n){
     case 'cat':   c.D=Math.min(c.D,600+k*40); c.cat={len:0.45}; if(k>=5) c.wind=(n%2?1:-1)*(8+k); break;
     case 'space': c.float={Sx:14+k*2,Px:4.2-k*0.1,Sy:12+k*2.5,Py:2.9-k*0.05}; if(k>=6) c.tremble=1.5; break;
     case 'far': {
-      c.D=3000+k*250; c.speed=base*0.8;
-      const mix=[['sway'],['wind'],['shake'],['tremble'],['sway','wind'],['dark'],['float'],['shake','tremble'],['sway','dark'],['sway','wind','tremble']][k];
+      if(!o){c.D=3000+k*250; c.speed=base*0.8;}
+      const mix=o?o.mix:[['sway'],['wind'],['shake'],['tremble'],['sway','wind'],['dark'],['float'],['shake','tremble'],['sway','dark'],['sway','wind','tremble']][k];
       for(const m of mix){
         if(m==='sway') sway(10,3.6); if(m==='wind') c.wind=(n%2?1:-1)*14; if(m==='shake') c.shake={K:10,J:2.0};
         if(m==='tremble') c.tremble=2; if(m==='dark') c.dark={P:3.6,len:1.0}; if(m==='float') c.float={Sx:14,Px:4.4,Sy:14,Py:3.1};
       }
-      if(n===100) c.D=5500;
+      if(n===100&&!o) c.D=5500;
     }
   }
   // two needles: the near one (A) sits halfway and slides into line with the far one (B), rests there, then slides away
@@ -719,13 +781,14 @@ function catWarn(t){const c=G.cfg.cat; if(!c) return 0; const u=mod(t,c.P), s0=c
 
 /* ---------- save ---------- */
 const SAVE_KEY='hari-ana-challenge-v3';
-const fresh=()=>({coins:100,cleared:{},crowns:{},tries:{},owned:{},eq:{needle:'meriken',thread:'tenui'},tools:{itotoshi:1,hasami:2},sound:true,seenCh:{}});
+const fresh=()=>({coins:100,cleared:{},crowns:{},tries:{},owned:{},eq:{needle:'meriken',thread:'tenui'},tools:{itotoshi:1,hasami:2},sound:true,seenCh:{},endBest:0,endTop:[],seenEndless:0,pgPending:0});
 let S=fresh();
 try{const raw=localStorage.getItem(SAVE_KEY); if(raw) S=Object.assign(fresh(),JSON.parse(raw));}catch(e){}
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}}
 const owns=(it)=>it.price===0||!!S.owned[it.id];
-const curNeedle=()=>NEEDLES.find(x=>x.id===S.eq.needle)||DEFAULT_NEEDLE;
-const curThread=()=>THREADS.find(x=>x.id===S.eq.thread)||DEFAULT_THREAD;
+let END=null;   // endless-mode run state (null outside endless)
+const curNeedle=()=>END?DEFAULT_NEEDLE:(NEEDLES.find(x=>x.id===S.eq.needle)||DEFAULT_NEEDLE);
+const curThread=()=>END?DEFAULT_THREAD:(THREADS.find(x=>x.id===S.eq.thread)||DEFAULT_THREAD);
 const DBG={on:false,hit:false,always:false,slow:false,intro:false};
 try{Object.assign(DBG,JSON.parse(localStorage.getItem('hari-debug')||'{}'))}catch(e){}
 function saveDbg(){try{localStorage.setItem('hari-debug',JSON.stringify(DBG))}catch(e){}}
@@ -827,11 +890,11 @@ function tolerance(){const t=tolOf(curNeedle().E,curThread().T,G.use); return t<
 function visUse(){return (G.st==='aim'||G.st==='retract')?G.armed:G.use}   // tools shown on screen: armed while aiming, in use while flying
 
 /* ---------- flow ---------- */
-function show(id){['title','stages','shop','result','ad'].forEach(s=>$(s).hidden=(s!==id)); $('hud').hidden=(G.mode!=='play'||id!==null&&id!=='result'&&id!=='ad'); banner(['title','stages','shop','result'].includes(id));}
+function show(id){['title','stages','shop','result','ad','endOver'].forEach(s=>$(s).hidden=(s!==id)); $('hud').hidden=(G.mode!=='play'||id!==null&&id!=='result'&&id!=='ad'); banner(['title','stages','shop','result','endOver'].includes(id)); if(id==='title') renderEndNote();}
 function refreshCoins(){['hudCoins','titleCoins','stCoins','shCoins'].forEach(i=>$(i).textContent=S.coins.toLocaleString());}
 
 function startStage(n){
-  G.mode='play'; G.demo=false; G.n=n; G.cfg=stageCfg(n); G.tw=0; G.phase=Math.random()*4*G.cfg.A; G.st='aim'; G.camK=0;
+  END=null; G.mode='play'; G.demo=false; G.n=n; G.cfg=stageCfg(n); G.tw=0; G.phase=Math.random()*4*G.cfg.A; G.st='aim'; G.camK=0;
   G.streak=0; G.passedA=false; G.confetti=[]; G.floats=[]; G.lastJolt=-1; G.resultShown=false; G.armed={itotoshi:false,hasami:false}; G.use={};
   G.tipY=0; G.baseX=0; makeStreaks();
   show(null); updateHud();
@@ -848,6 +911,8 @@ function showIntro(){
 function updateHud(){
   const c=G.cfg; $('hudStage').textContent=tr('ステージ {0}　{1}・{2}',c.n,c.ch.name,c.v.name)+(c.need>1?tr('　通した {0}/{1}',G.streak,c.need):''); const wl=windLevel(); const hw=$('hudWind'); hw.hidden=!c.wind;
   if(c.wind){hw.innerHTML=tr('風 <span class="arr">{0}</span> {1}',(c.wind>0?'➤':'◀').repeat(wl),[tr('弱い'),tr('ふつう'),tr('強い'),tr('暴風')][wl-1]); hw.style.setProperty('--gx',(c.wind>0?5:-5)+'px');}
+  document.querySelector('.tools').hidden=!!END;
+  if(END){endlessHud(); refreshCoins(); return;}
   const tries=(S.tries[c.n]||0)+1; $('hudTries').textContent=tr('挑戦 {0}回目',tries); $('tAd').textContent=tr('広告を見て +{0}',adCoins());
   const nd=curNeedle(), th=curThread();
   $('hudGear').innerHTML=`${pdot(nd.id)}${nd.name} × ${pdot(th.id)}${th.name}`+(isCompat()?tr('　<b style="color:{0}">相性◎ コイン2倍</b>',PAIR[th.id]):'')+(th.T>nd.E*1.05?tr('　<b>太すぎ…？</b>'):'');
@@ -864,9 +929,9 @@ function launch(){
   G.st='fly'; G.flyX=G.aimX; G.drift=0; G.v=300+c.D*0.22; G.rt=0; G.heartT=0;
   G.use={};
   G.use={...G.armed};   // tools stay on until the stage is cleared
-  S.tries[c.n]=(S.tries[c.n]||0)+1; save();
+  if(!END) S.tries[c.n]=(S.tries[c.n]||0)+1; save();
   $('hint').hidden=true; SFX.whoosh(); updateHud();
-  $('hudTries').textContent=tr('挑戦 {0}回目',S.tries[c.n]);
+  if(!END) $('hudTries').textContent=tr('挑戦 {0}回目',S.tries[c.n]);
 }
 function resolve(np){
   const nd=curNeedle(), T=effThread(); const dx=G.tipX-np.x; const tol=tolerance();
@@ -997,7 +1062,10 @@ function update(dt){
     G.sm=1-smooth(0.35,0.9,G.rt);
     const target=np.y-80; G.tipY=Math.max(target,G.tipY-120*dtw*(1+G.rt*3));
     G.tipX=np.x+G.relX;
-    if(!G.res.final){   // a streak stage: one down, more to go
+    if(END&&!G.demo){   // endless: count it and bring the next needle
+      if(G.rt>=0.35&&!G.res.burst){G.res.burst=true; endlessPass();}
+      if(G.rt>1.2) endlessNext();
+    }else if(!G.res.final){   // a streak stage: one down, more to go
       if(G.rt>=0.35&&!G.res.burst){G.res.burst=true; SFX.coin(); vibrate(30); toast(tr('{0}本目！',G.streak),tr('あと{0}本でクリア',c.need-G.streak),1.3); updateHud();}
       if(G.rt>1.2) retract();
     }else{
@@ -1018,10 +1086,10 @@ function update(dt){
         else if(r.tol<0) toast(tr('太すぎて入らない！'),tr('穴より糸が太いみたい。お裁縫箱で針か糸を替えてみよう'),2.4);
         else if(G.st==='whiff') toast(tr('空振り！'),tr('穴まであと {0}mm',Math.max(0.01,(Math.abs(r.dx)-r.tol)*MM_PER_U).toFixed(2)),1.4);
         else{const miss=(Math.abs(r.dx)-r.tol)*MM_PER_U; toast(miss<0.25?tr('惜しい！'):tr('おっと！'),tr('あと {0}mm {1}だった',Math.max(0.01,miss).toFixed(2),r.dx>0?tr('左'):tr('右')),1.4);}
-        award();
+        if(END) endlessMiss(); else award();
       }
     }
-    if(G.rt>(G.demo?1.2:0.95)) retract();
+    if(G.rt>(G.demo?1.2:0.95)){ if(END&&!G.demo&&END.hearts<=0){ if(!END.over) endlessOver(); } else retract(); }
   }
   else if(G.st==='retract'){
     G.tipY=lerp(G.retractY,0,smooth(0,0.32,G.rt)); G.tipX=lerp(G.retractX,G.aimX,smooth(0,0.32,G.rt));
@@ -1636,7 +1704,7 @@ cv.addEventListener('pointerdown',e=>{
   if(G.st==='aim') launch();
   else if((G.st==='fail'||G.st==='whiff')&&G.rt>0.3) retract();   // tap to retry right away
 });
-$('hudBack').onclick=()=>{G.mode='menu'; G.demo=true; G.cfg=stageCfg(3); G.st='aim'; G.confetti=[]; openStages();};
+$('hudBack').onclick=()=>{if(END){if(!END.over){END.hearts=0; endlessOver();} return;} G.mode='menu'; G.demo=true; G.cfg=stageCfg(3); G.st='aim'; G.confetti=[]; openStages();};
 for(const k of ['itotoshi','hasami']){
   const cap=k[0].toUpperCase()+k.slice(1);
   $('t'+cap).onclick=()=>{
@@ -1655,7 +1723,7 @@ for(const k of ['itotoshi','hasami']){
   };
 }
 $('inStart').onclick=()=>{SFX.tap(); $('intro').hidden=true;};
-$('hudHelp').onclick=()=>{SFX.tap(); showIntro();};
+$('hudHelp').onclick=()=>{SFX.tap(); END?endlessIntro():showIntro();};
 $('tAd').onclick=()=>playAd(()=>updateHud());
 
 let adReady=false;
@@ -1669,7 +1737,7 @@ async function initAds(){
     adReady=true;
     A.addListener('bannerAdSizeChanged',sz=>setBannerH(sz&&sz.height||0));
     A.addListener('bannerAdFailedToLoad',()=>setBannerH(0));
-    banner(['title','stages','shop','result'].some(id=>!$(id).hidden));
+    banner(['title','stages','shop','result','endOver'].some(id=>!$(id).hidden));
   }catch(e){console.warn('admob init',e)}
 }
 // banner: shown on menu screens only (never while aiming, so a tap meant for the game can't hit it)
@@ -1720,7 +1788,7 @@ function playAd(done,amount=adCoins()){
     audio(); if(AC) AC.suspend();
     nativeRewarded().then(ok=>{
       if(AC&&S.sound) AC.resume();
-      if(ok){S.coins+=amount; save(); refreshCoins(); SFX.coin(); toast(tr('+{0}コイン',amount),tr('広告を見てくれてありがとう'),1.4); done&&done();}
+      if(ok){if(amount>0){S.coins+=amount; save(); refreshCoins(); SFX.coin(); toast(tr('+{0}コイン',amount),tr('広告を見てくれてありがとう'),1.4);} done&&done();}
       else toast(tr('広告を読み込めませんでした'),tr('時間をおいてもう一度お試しください'),1.8);
     });
     return;
@@ -1728,11 +1796,128 @@ function playAd(done,amount=adCoins()){
   audio(); const prev=[...document.querySelectorAll('.screen')].find(s=>!s.hidden);
   $('ad').hidden=false; let n=5; $('adCnt').textContent=n;
   const iv=setInterval(()=>{n--; $('adCnt').textContent=n; if(n<=0){clearInterval(iv); $('ad').hidden=true;
-    S.coins+=amount; save(); refreshCoins(); SFX.coin(); toast(tr('+{0}コイン',amount),tr('広告を見てくれてありがとう'),1.4); done&&done(); if(prev&&prev.id!=='ad') prev.hidden=false;}},1000);
+    if(amount>0){S.coins+=amount; save(); refreshCoins(); SFX.coin(); toast(tr('+{0}コイン',amount),tr('広告を見てくれてありがとう'),1.4);} done&&done(); if(prev&&prev.id!=='ad') prev.hidden=false;}},1000);
 }
 
 $('resDouble').onclick=()=>{const r=G.res; if(!r||r.doubled) return; r.doubled=true;
   playAd(()=>{$('resDouble').hidden=true; $('resLines').insertAdjacentHTML('beforeend',tr('<div class="tot"><span>広告で2倍！</span><span class="coin">+{0}</span></div>',r.tot));},r.tot);};
+
+/* ---------- endless mode ---------- */
+// one trick is added every 5 threads (in chapter order); from 40 on, 2-3 tricks are mixed at random
+const END_TIERS=[
+  {at:0, ch:'chabudai'},
+  {at:5, ch:'park',  msg:tr('針がゆれはじめた！')},
+  {at:10,ch:'fan',   msg:tr('風が出てきた！')},
+  {at:15,ch:'train', msg:tr('電車がガタンと揺れる！')},
+  {at:20,ch:'snow',  msg:tr('手がかじかんできた…')},
+  {at:25,ch:'night', msg:tr('電灯がちらつきはじめた')},
+  {at:30,ch:'cat',   msg:tr('ねこがやってきた！')},
+  {at:35,ch:'space', msg:tr('無重力になった！')},
+  {at:40,ch:'far',   msg:tr('ここからは全部まぜこぜ！')},
+];
+const END_KS=[0,1,2,4,5,6,8];            // variants without the two-needle twist
+const END_MIX=['sway','wind','shake','tremble','dark','float'];
+const END_UNLOCK=10, END_HEARTS=3;
+const endTier=s=>{let t=0; END_TIERS.forEach((x,i)=>{if(s>=x.at) t=i;}); return t;};
+function endlessCfg(s){
+  const ti=endTier(s), t=END_TIERS[ti], r=rng(END.seed+s*7919);
+  const i=CHAPTERS.findIndex(c=>c.id===t.ch);
+  const m=Math.min(95,1+s*1.1);                            // speed and distance keep climbing
+  const k=ti<8? END_KS[Math.min(4,Math.floor((s-t.at)/2)+Math.floor(r()*2))] : END_KS[Math.floor(r()*END_KS.length)];
+  let mix=null;
+  if(ti>=8){const pool=END_MIX.slice(), n=s<60?2:3; mix=[]; while(mix.length<n) mix.push(pool.splice(Math.floor(r()*pool.length),1)[0]);}
+  return stageCfg(s+1,{i,k,m,mix});
+}
+function endlessReset(){
+  G.cfg=endlessCfg(END.score); G.n=G.cfg.n; G.tw=0; G.phase=Math.random()*4*G.cfg.A; G.st='aim'; G.camK=0;
+  G.streak=0; G.passedA=false; G.confetti=[]; G.floats=[]; G.lastJolt=-1; G.resultShown=false; G.armed={itotoshi:false,hasami:false}; G.use={};
+  G.tipY=0; G.baseX=0; makeStreaks();
+}
+function startEndless(){
+  END={score:0,hearts:END_HEARTS,seed:(Math.random()*1e9)>>>0,revived:false,over:false};
+  G.mode='play'; G.demo=false; endlessReset(); show(null); updateHud();
+  if(!S.seenEndless){endlessIntro(); S.seenEndless=1; save();}
+  else toast(tr('エンドレス'),tr('ハートは{0}つ。何本通せるかな？',END_HEARTS),1.8);
+  $('hint').hidden=false;
+}
+function endlessIntro(){
+  $('inCh').textContent=tr('エンドレス'); $('inName').textContent=tr('どこまで通せる？');
+  $('inWhat').textContent=tr('1本通すたびに、次の針が出てきます。5本ごとに新しい仕掛けが加わり、40本からは仕掛けがまざります。');
+  $('inHow').textContent=tr('ハートは{0}つ。失敗すると1つ減り、なくなったら終わり。針と糸は全員同じで、道具は使えません。',END_HEARTS);
+  $('intro').hidden=false;
+}
+function endlessHud(){
+  $('hudStage').textContent=tr('エンドレス　{0}本',END.score)+'　'+'♥'.repeat(Math.max(0,END.hearts))+'♡'.repeat(Math.max(0,END_HEARTS-END.hearts));
+  $('hudTries').textContent=tr('ベスト {0}本',S.endBest);
+  $('hudGear').textContent=tr('メリケン針 × 手縫い糸（道具なし・全員同じ）');
+}
+function endlessPass(){
+  if(END.over) return;
+  END.score++; SFX.coin(); vibrate(30); G.flash=1;
+  floatText(tr('{0}本！',END.score),W*0.5,H*0.36,'#e5b54c',34); updateHud();
+}
+function endlessNext(){
+  if(END.over) return;
+  const before=endTier(END.score-1), now=endTier(END.score);
+  endlessReset(); updateHud();
+  if(now>before) toast(END_TIERS[now].msg,tr('{0}本目から',END_TIERS[now].at+1),2.0);
+}
+function endlessMiss(){
+  if(END.over) return;
+  END.hearts--; vibrate([40,30,40]); updateHud();
+  if(END.hearts>0) floatText(tr('のこり ♥×{0}',END.hearts),W*0.5,H*0.3,'#d24b4b',26);
+}
+const today=()=>{const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
+function endlessOver(){
+  END.over=true; const sc=END.score;
+  const coins=sc; S.coins+=coins;
+  const isBest=sc>S.endBest; if(isBest) S.endBest=sc;
+  const entry={s:sc,d:today()};
+  if(sc>0){S.endTop.push(entry); S.endTop.sort((a,b)=>b.s-a.s); S.endTop=S.endTop.slice(0,10);}
+  S.clears=(S.clears||0)+1; if(S.clears%INTER_EVERY===0) G.interDue=true;
+  save(); refreshCoins(); if(sc>0) pgSubmit(sc);
+  $('eoScore').textContent=tr('{0}本',sc);
+  $('eoBest').innerHTML=isBest&&sc>0?tr('<b style="color:var(--kin)">自己ベスト更新！</b>'):tr('自己ベスト {0}本',S.endBest);
+  const mine=S.endTop.indexOf(entry);
+  $('eoLines').innerHTML=(coins>0?tr('<div><span>通した本数のコイン</span><span class="coin">{0}</span></div>',coins):'')+
+    (S.endTop.length?`<div><span>${tr('自分の記録トップ10')}</span></div><ol class="top10">`+S.endTop.map((e,i)=>`<li class="${i===mine?'me':''}"><span>${i+1}. ${tr('{0}本',e.s)}</span><span>${e.d}</span></li>`).join('')+'</ol>':'');
+  $('eoRevive').hidden=END.revived||sc===0;
+  $('eoRank').textContent=PG()?tr('世界ランキング'):tr('ランキング');
+  if(isBest&&sc>0){burst(); SFX.cracker(); SFX.applause();} else SFX.boing&&SFX.boing();
+  show('endOver'); $('hud').hidden=true;
+}
+function endlessLeave(go){afterInter(go);}
+$('goEndless').onclick=()=>{audio(); SFX.tap();
+  if(!S.cleared[END_UNLOCK]&&!(DBG.on)){toast(tr('まだ遊べません'),tr('ステージ{0}をクリアすると遊べます',END_UNLOCK),2); return;}
+  startEndless();};
+$('eoAgain').onclick=()=>{SFX.tap(); endlessLeave(()=>startEndless());};
+$('eoTitle').onclick=()=>{SFX.tap(); endlessLeave(()=>{END=null; G.mode='menu'; G.demo=true; G.cfg=stageCfg(3); G.st='aim'; G.confetti=[]; show('title'); renderEndNote();});};
+$('eoRevive').onclick=()=>{if(!END||END.revived) return; SFX.tap();
+  playAd(()=>{END.revived=true; END.over=false; END.hearts=1; G.mode='play'; G.demo=false; show(null); retract(); updateHud(); toast(tr('復活！'),tr('ハート1つで再開'),1.4);},0);};
+$('eoRank').onclick=()=>{SFX.tap(); pgShow();};
+function renderEndNote(){const ok=S.cleared[END_UNLOCK]||DBG.on;
+  $('goEndless').classList.toggle('locked',!ok);
+  $('endNote').textContent=ok?tr('自己ベスト {0}本',S.endBest):tr('ステージ{0}をクリアすると遊べます',END_UNLOCK);}
+
+/* ---------- Google Play Games leaderboard (Android app only) ---------- */
+const LB_ENDLESS=window.HARI_LB_ENDLESS||'';
+const PG=()=>NATIVE&&LB_ENDLESS&&window.Capacitor.Plugins.PlayGames||null;
+async function pgSubmit(score){
+  const P=PG(); if(!P) return;
+  try{const a=await P.isAuthenticated(); if(!a.authenticated){S.pgPending=Math.max(S.pgPending||0,score); save(); return;}
+    await P.submitScore({leaderboardId:LB_ENDLESS,score});}catch(e){console.warn('pg submit',e);}
+}
+async function pgShow(){
+  const P=PG();
+  if(!P){toast(tr('世界ランキングはアプリ版で見られます'),tr('ここでは自分の記録トップ10を表示しています'),2.2); return;}
+  try{
+    let a=await P.isAuthenticated(); if(!a.authenticated) a=await P.signIn();
+    if(!a.authenticated){toast(tr('Google Play ゲームにログインできませんでした'),tr('ログインすると世界ランキングが見られます'),2.4); return;}
+    const best=Math.max(S.pgPending||0,S.endBest); if(best>0) await P.submitScore({leaderboardId:LB_ENDLESS,score:best}); S.pgPending=0; save();
+    await P.showLeaderboard({leaderboardId:LB_ENDLESS});
+  }catch(e){console.warn('pg show',e); toast(tr('ランキングを開けませんでした'),tr('時間をおいてもう一度お試しください'),2);}
+}
+setTimeout(()=>{if(S.endBest>0) pgSubmit(S.endBest);},4000);   // keep the leaderboard in step with the saved best
 
 /* title */
 $('goPlay').onclick=()=>{audio(); SFX.tap(); openStages();};
@@ -1946,7 +2131,7 @@ $('dbgWipe').onclick=()=>{
 
 /* ---------- boot ---------- */
 if(RELEASE){DBG.on=false; document.querySelector('.proto').hidden=true;}
-resize(); renderSound(); refreshCoins(); $('hudDbg').hidden=!DBG.on; $('titleDbg').hidden=!DBG.on; checkHash(); initAds(); G.cfg=stageCfg(3); makeStreaks();
+resize(); renderSound(); refreshCoins(); $('hudDbg').hidden=!DBG.on; $('titleDbg').hidden=!DBG.on; checkHash(); initAds(); G.cfg=stageCfg(3); makeStreaks(); renderEndNote();
 requestAnimationFrame(t=>{last=t; frame(t);});
 })();
 </script>

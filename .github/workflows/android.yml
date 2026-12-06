@@ -57,6 +57,9 @@ jobs:
           # real interstitial (every 10 clears) and banner (menu screens) units
           HARI_AD_INTERSTITIAL_ID: ca-app-pub-9361218965649203/1456847932
           HARI_AD_BANNER_ID: ca-app-pub-9361218965649203/3051954459
+          # Google Play Games: project ID (numbers) and the endless-mode leaderboard ID. Leave both unset to build without leaderboards.
+          # GAMES_APP_ID: "000000000000"
+          # HARI_LB_ENDLESS: CgkIxxxxxxxxxxxEAIQAQ
         run: |
           (cd .. && npm run build && npx cap copy android)
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"

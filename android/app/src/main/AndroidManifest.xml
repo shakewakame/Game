@@ -9,6 +9,8 @@
         android:theme="@style/AppTheme">
         <!-- AdMob app ID. The default is Google's public TEST app ID; set ADMOB_APP_ID for the store build. -->
         <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${admobAppId}" />
+        <!-- Play Games Services project ID, from GAMES_APP_ID at build time -->
+        <meta-data android:name="com.google.android.gms.games.APP_ID" android:value="@string/game_services_project_id" />
 
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
