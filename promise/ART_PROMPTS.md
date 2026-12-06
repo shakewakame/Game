@@ -72,15 +72,41 @@ Pixel art game sprite sheet of a chibi boy in a long blue security coat with a k
 Pixel art game sprite sheet of a tiny round white robot with a dark visor face, two glowing light blue eyes, a short antenna with an orange light and tiny legs. 3/4 top-down view. 4 directions, 4-frame hopping walk animation each, each frame 32x32 pixels, neat grid. Limited palette, crisp pixels, no anti-aliasing, plain flat bright green background.
 ```
 
-## 4. オープニング動画（宣戦布告）
+## 4. オープニング（漫画形式の一枚絵）
 
-短い動画を6カットつないで、30〜40秒にする。各カットは「まず一枚絵を作る → その絵を動かす」の順で作る（キャラがぶれにくい）。セリフと音は動画に入れず、ゲーム側で会話ウィンドウと効果音を重ねる。
+動画のかわりに、漫画のコマのような一枚絵を6枚つなぐ。ゲーム側で、コマを順に出し、ゆっくりした拡大・揺れ・ノイズの演出、会話ウィンドウ、効果音を重ねる。
 
-| カット | 内容 | 動きの指示文（絵を添付して使う） |
-|---|---|---|
-| 1 | 平和な白い街。レオとリコがパトロール | `Slow cinematic camera pan across a peaceful white futuristic city at dusk. The boy in the blue coat and the small round white robot walk side by side along the street. Gentle breeze, soft light, calm mood. No text.` |
-| 2 | ビルの巨大スクリーンが一斉にノアの映像へ | `The giant holographic screens on the white buildings flicker and all switch at once to the image of the pale young man in the white lab coat. People on the street stop and look up. Slow camera tilt up. No text.` |
-| 3 | スクリーンのノアの顔。一瞬ノイズが走る（伏線） | `Close-up of the young man's calm, sad face on a giant holographic screen as he speaks quietly. Halfway through, a brief digital glitch distorts the image for a split second, then it returns to normal. No text.` |
-| 4 | 警備ロボットの目が、青から赤へ | `Close-up of a white security robot's face. Its calm light blue eye slowly turns crimson red. Then the camera pulls back to show a row of robots on the street, their eyes turning red one after another. Ominous. No text.` |
-| 5 | 見上げるレオ。不安そうにレオを見るリコ | `The boy in the blue coat looks up at the screen in shock, his eyes trembling. The small round white robot beside him turns to look up at him with worried light blue eyes. Subtle movement, emotional. No text.` |
-| 6 | ロボットが市民へ向かい、レオが刀を抜く | `Red-eyed white security robots start moving toward fleeing people. The boy in the blue coat steps forward and draws his glowing cyan katana, the small white robot right behind him. Dramatic, camera slowly pushes in. No text.` |
+- 吹き出しや文字は絵に入れない（セリフはゲーム側で出すので、英語版にも対応できる）。
+- キャラクターの設定画を添付して作ると、顔や服がぶれにくい。
+- カッコ内の比率（16:9 か 1:1）で作る。
+
+### カット1：平和な白い街を、レオとリコがパトロール（16:9）
+```
+Wide shot of a peaceful white futuristic city at dusk. The boy in the blue coat and the small round white robot from the attached images walk side by side along a clean white street, chatting happily. Holographic signs, soft evening light. Delicate and cute chibi style with soft thin linework and gentle watercolor-like shading, cold white futuristic city, soft pastel palette with crimson red and cyan light accents, melancholic sci-fi fairy tale mood. Single manga panel illustration, no speech bubbles, no text, no watermark.
+```
+
+### カット2：ビルの巨大スクリーンに、ノアの放送が映る（16:9）
+```
+Low angle shot of white skyscrapers. Every giant holographic screen on the buildings shows the same pale young man with silver white hair in a white lab coat, speaking calmly. Small people on the street stop and look up. Delicate and cute chibi style with soft thin linework and gentle watercolor-like shading, cold white futuristic city, soft pastel palette with crimson red and cyan light accents, melancholic sci-fi fairy tale mood. Single manga panel illustration, no speech bubbles, no text, no watermark.
+```
+
+### カット3：スクリーンのノアの顔。一瞬のノイズ（伏線）（1:1）
+```
+Close-up of the pale young man's calm, sad face on a giant holographic screen. A thin band of digital glitch noise cuts across part of the image, subtle and unsettling. Delicate and cute chibi style with soft thin linework and gentle watercolor-like shading, cold white futuristic city, soft pastel palette with crimson red and cyan light accents, melancholic sci-fi fairy tale mood. Single manga panel illustration, no speech bubbles, no text, no watermark.
+```
+
+### カット4：警備ロボットの目が赤く染まる（1:1）
+```
+Extreme close-up of a white ceramic security robot's face. Its camera eye glows crimson red, with a faint trace of the light blue it used to be fading at the edge. Ominous red light. Delicate and cute chibi style with soft thin linework and gentle watercolor-like shading, cold white futuristic city, soft pastel palette with crimson red and cyan light accents, melancholic sci-fi fairy tale mood. Single manga panel illustration, no speech bubbles, no text, no watermark.
+```
+
+### カット5：見上げるレオと、不安そうなリコ（1:1）
+```
+The boy in the blue coat from the attached image looks up in shock, eyes trembling. The small round white robot beside him looks up at him with worried light blue eyes. Emotional close shot. Delicate and cute chibi style with soft thin linework and gentle watercolor-like shading, cold white futuristic city, soft pastel palette with crimson red and cyan light accents, melancholic sci-fi fairy tale mood. Single manga panel illustration, no speech bubbles, no text, no watermark.
+```
+
+### カット6：ロボットが市民へ。レオが刀を抜く（16:9）
+```
+Red-eyed white security robots advance toward fleeing people on the white street. The boy in the blue coat steps forward and draws a glowing cyan katana, the small round white robot right behind him. Dramatic low angle. Delicate and cute chibi style with soft thin linework and gentle watercolor-like shading, cold white futuristic city, soft pastel palette with crimson red and cyan light accents, melancholic sci-fi fairy tale mood. Single manga panel illustration, no speech bubbles, no text, no watermark.
+```
+
