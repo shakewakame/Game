@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>最後の約束 見た目テスト</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#d9d4ec;color:#2a2550;font-family:"Noto Sans JP",sans-serif;touch-action:none}
+canvas{position:fixed;inset:0;display:block}
+/* 左上：顔アイコンとHP（ひし形の枠） */
+.party{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));display:grid;gap:6px;pointer-events:none}
+.mem{display:flex;align-items:center;gap:8px}
+.dia{width:46px;height:46px;transform:rotate(45deg);border:2px solid rgba(255,255,255,.85);border-radius:6px;overflow:hidden;background:#f4f2fb;box-shadow:0 2px 10px rgba(60,40,120,.35)}
+.dia img{width:140%;height:140%;margin:-20%;transform:rotate(-45deg);object-fit:cover}
+.mem.sub .dia{width:34px;height:34px;margin-left:6px}
+.bar{width:min(170px,24vw);height:7px;background:rgba(40,30,80,.45);border:1px solid rgba(255,255,255,.7);transform:skewX(-20deg)}
+.bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#4aa8ff,#c4f1ff)}
+.bar i.low{background:linear-gradient(90deg,#ff3a5a,#ff9aa8)}
+.mem.sub .bar{width:min(110px,16vw);height:5px}.mem.sub .bar i{background:linear-gradient(90deg,#9fe6ff,#ffffff)}
+/* 右下：ひし形のボタン */
+#stickZone{position:fixed;left:0;top:0;width:50%;height:100%}
+#knobBase{position:fixed;width:104px;height:104px;border-radius:50%;border:2px solid rgba(255,255,255,.6);background:rgba(255,255,255,.12);transform:translate(-50%,-50%);pointer-events:none}
+#knobBase[hidden]{display:none}
+#knob{position:absolute;left:50%;top:50%;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.55)}
+.btns{position:fixed;right:max(22px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));width:190px;height:150px;pointer-events:none}
+.tb{position:absolute;transform:rotate(45deg);border:2px solid rgba(255,255,255,.85);background:linear-gradient(135deg,rgba(60,60,130,.75),rgba(30,30,80,.75));
+  display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;border-radius:8px;box-shadow:0 3px 14px rgba(40,30,100,.35)}
+.tb span{transform:rotate(-45deg);color:#fff;font:900 12px/1 "Noto Sans JP",sans-serif;letter-spacing:.06em}
+.tb.on{background:linear-gradient(135deg,rgba(110,200,255,.85),rgba(60,110,220,.85))}
+#bBlade{right:6px;bottom:8px;width:72px;height:72px;border-color:#bfeaff}
+#bDash{right:108px;bottom:4px;width:52px;height:52px}
+.keyhelp{position:fixed;right:16px;bottom:12px;font-size:12px;color:#fff;text-shadow:0 1px 3px rgba(30,20,60,.8);text-align:right;line-height:1.7;display:none}
+body.key .keyhelp{display:block}body.key .btns,body.key #stickZone{display:none}
+.tag{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));font-size:11px;font-weight:700;color:#fff;background:rgba(40,30,90,.45);padding:3px 10px;border-radius:99px}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#d9d4ec;font-weight:700;letter-spacing:.2em}
+#loading[hidden]{display:none}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="party">
+  <div class="mem"><div class="dia"><img src="img/leo.png" alt=""></div><div class="bar"><i id="hpFill"></i></div></div>
+  <div class="mem sub"><div class="dia"><img src="img/riko.png" alt=""></div><div class="bar"><i></i></div></div>
+</div>
+<div class="tag" data-t>見た目のテスト</div>
+<div id="stickZone"></div>
+<div id="knobBase" hidden><div id="knob"></div></div>
+<div class="btns"><div class="tb" id="bDash"><span>DASH</span></div><div class="tb" id="bBlade"><span>BLADE</span></div></div>
+<div class="keyhelp">WASD / ←↑↓→<br>BLADE：J　DASH：K / Space</div>
+<div id="loading">LOADING</div>
+<script src="../js/core.js"></script>
+<script src="../js/game.js"></script>
+<script src="look.js"></script>
+<script>document.querySelectorAll('[data-t]').forEach(el => el.textContent = tr(el.textContent.trim()));</script>
+</body>
+</html>

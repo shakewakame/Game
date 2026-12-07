@@ -462,6 +462,7 @@ function reflectShot(s) {
 // 壁・柵・封鎖に当たらないよう動かす
 function move(o, dx, dy, r) {
   o.x += dx; o.y += dy;
+  if (WORLD.walk) { WORLD.walk(o, r); return; }   // 一枚絵の背景では、歩ける範囲を多角形で決める
   o.y = clamp(o.y, WORLD.top + r * 0.3, WORLD.bottom - r * 0.3);
   o.x = clamp(o.x, 20 + r, WORLD.w - 20 - r);
   for (const g of G.gates) {
