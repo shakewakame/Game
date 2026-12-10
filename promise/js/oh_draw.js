@@ -1,0 +1,183 @@
+// 縦画面・片手操作の試作：見下ろしの2D描画（3Dにする前の、操作確認用の仮の見た目）
+'use strict';
+
+const ocv = document.getElementById('cv'), octx = ocv.getContext('2d');
+let OW = 0, OH = 0, ODPR = 1, OS = 1, ocamX = 0, ocamY = 0;
+const VIEW_W = 400;          // 画面の横幅に入る、ゲーム内の幅
+const PL_SCREEN_Y = 0.44;    // レオを置く高さ（画面の上から）。下は指で隠れやすいので、前方を広く見せる
+
+function ohResize() {
+  const box = ocv.parentElement.getBoundingClientRect();
+  ODPR = Math.min(2, devicePixelRatio || 1);
+  OW = box.width; OH = box.height;
+  ocv.width = Math.round(OW * ODPR); ocv.height = Math.round(OH * ODPR);
+  ocv.style.width = OW + 'px'; ocv.style.height = OH + 'px';
+  OS = OW / VIEW_W;
+}
+addEventListener('resize', ohResize);
+
+function ohDraw() {
+  const c = octx, p = H.pl;
+  const vw = OW / OS, vh = OH / OS;
+  ocamX = lerp(ocamX, p.x - vw / 2, 0.15); ocamY = lerp(ocamY, p.y - vh * PL_SCREEN_Y, 0.15);
+  c.setTransform(ODPR, 0, 0, ODPR, 0, 0);
+  c.fillStyle = '#0b0f18'; c.fillRect(0, 0, OW, OH);
+  c.save();
+  c.translate((Math.random() - .5) * H.shake, (Math.random() - .5) * H.shake);
+  c.scale(OS, OS); c.translate(-ocamX, -ocamY);
+
+  // 床：白い広場のタイル
+  c.fillStyle = '#d6dbe4'; c.fillRect(0, 0, ARENA.w, ARENA.h);
+  c.strokeStyle = 'rgba(60,70,90,.12)'; c.lineWidth = 1;
+  const x0 = Math.max(0, Math.floor(ocamX / 80) * 80), y0 = Math.max(0, Math.floor(ocamY / 80) * 80);
+  c.beginPath();
+  for (let x = x0; x < Math.min(ARENA.w, ocamX + vw + 80); x += 80) { c.moveTo(x, Math.max(0, ocamY)); c.lineTo(x, Math.min(ARENA.h, ocamY + vh)); }
+  for (let y = y0; y < Math.min(ARENA.h, ocamY + vh + 80); y += 80) { c.moveTo(Math.max(0, ocamX), y); c.lineTo(Math.min(ARENA.w, ocamX + vw), y); }
+  c.stroke();
+  // ところどころの植えこみと、光る床のライン
+  for (let gx = 200; gx < ARENA.w; gx += 400) for (let gy = 240; gy < ARENA.h; gy += 480) {
+    if (gx < ocamX - 60 || gx > ocamX + vw + 60 || gy < ocamY - 60 || gy > ocamY + vh + 60) continue;
+    c.fillStyle = '#eef1f6'; c.beginPath(); c.arc(gx, gy, 34, 0, 7); c.fill();
+    c.fillStyle = '#9fb7a6'; c.beginPath(); c.arc(gx, gy, 26, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(80,200,255,.35)'; c.lineWidth = 2; c.beginPath(); c.arc(gx, gy, 46, 0, 7); c.stroke();
+  }
+  c.strokeStyle = '#1a2030'; c.lineWidth = 40; c.strokeRect(-20, -20, ARENA.w + 40, ARENA.h + 40);
+
+  // お茶・残像
+  for (const f of H.fx) {
+    if (f.k === 'tea') { const a = Math.min(1, f.t); c.globalAlpha = a; c.fillStyle = '#fff'; c.beginPath(); c.arc(f.x, f.y, 9, 0, 7); c.fill(); c.fillStyle = '#7fc89a'; c.beginPath(); c.arc(f.x, f.y, 6, 0, 7); c.fill(); c.globalAlpha = 1; }
+    if (f.k === 'ghost') { c.globalAlpha = f.t / f.life * 0.4; c.fillStyle = '#6fd8ff'; c.beginPath(); c.arc(f.x, f.y, 13, 0, 7); c.fill(); c.globalAlpha = 1; }
+  }
+  // 敵の予告
+  for (const e of H.enemies) {
+    if (e.kind === 'drone' && e.st === 'charge') {
+      const k = 1 - e.t / FOE.drone.charge;
+      c.strokeStyle = `rgba(255,40,60,${0.2 + k * 0.5})`; c.lineWidth = 1 + k * 3; c.setLineDash([10, 8]);
+      c.beginPath(); c.moveTo(e.x, e.y); c.lineTo(e.x + Math.cos(e.face) * 420, e.y + Math.sin(e.face) * 420); c.stroke(); c.setLineDash([]);
+    }
+    if (e.kind === 'droid' && e.st === 'windup') {
+      const k = 1 - e.t / (e.counter ? FOE.droid.counter : FOE.droid.windup);
+      c.fillStyle = `rgba(255,40,60,${0.12 + k * 0.25})`;
+      c.beginPath(); c.moveTo(e.x, e.y); c.arc(e.x, e.y, FOE.droid.reach + 10, e.face - 1.0, e.face + 1.0); c.closePath(); c.fill();
+    }
+  }
+  // 影
+  const ents = [p, ...H.enemies];
+  c.fillStyle = 'rgba(20,26,40,.22)';
+  for (const o of ents) { c.beginPath(); c.ellipse(o.x + 3, o.y + 6, (o.r || OP.r) * 1.05, (o.r || OP.r) * 0.6, 0, 0, 7); c.fill(); }
+  // 敵
+  for (const e of H.enemies) e.kind === 'drone' ? drawDroneTop(c, e) : drawDroidTop(c, e);
+  // レオ
+  if (!p.dead) drawLeoTop(c, p);
+  // 弾
+  for (const s of H.shots) {
+    c.save(); const col = s.from === 'pl' ? '#7fe8ff' : '#ff3b4e';
+    c.shadowColor = col; c.shadowBlur = 10; c.strokeStyle = col; c.lineCap = 'round'; c.lineWidth = s.from === 'pl' ? 3 : 7;
+    const tl = s.from === 'pl' ? 0.025 : 0.035;
+    c.beginPath(); c.moveTo(s.x - s.vx * tl, s.y - s.vy * tl); c.lineTo(s.x, s.y); c.stroke();
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(s.x, s.y, s.from === 'pl' ? 1.5 : 3, 0, 7); c.fill(); c.restore();
+  }
+  // 演出
+  for (const f of H.fx) {
+    const a = Math.max(0, f.t / f.life);
+    if (f.k === 'spark') { c.globalAlpha = a; c.strokeStyle = f.col; c.lineWidth = 2; c.beginPath(); c.moveTo(f.x, f.y); c.lineTo(f.x - f.vx * 0.03, f.y - f.vy * 0.03); c.stroke(); }
+    else if (f.k === 'ring') { c.globalAlpha = a; c.strokeStyle = '#ffb08a'; c.lineWidth = 3; c.beginPath(); c.arc(f.x, f.y, f.r * (1 - a) + 6, 0, 7); c.stroke(); }
+    else if (f.k === 'slash') {
+      c.globalAlpha = a; c.strokeStyle = '#bff6ff'; c.shadowColor = '#5fe0ff'; c.shadowBlur = 14; c.lineWidth = 7 * a + 2;
+      c.beginPath(); c.arc(f.x, f.y, WEAPON.blade.range - 18, f.a - WEAPON.blade.arc, f.a - WEAPON.blade.arc + (WEAPON.blade.arc * 2) * Math.min(1, (1 - a) * 1.6 + 0.2)); c.stroke(); c.shadowBlur = 0;
+    } else if (f.k === 'arc') { c.globalAlpha = a; c.strokeStyle = '#ff4b5a'; c.lineWidth = 6; c.beginPath(); c.arc(f.x, f.y, FOE.droid.reach, f.a - 1, f.a + 1); c.stroke(); }
+    c.globalAlpha = 1;
+  }
+  // エデンの構えの名前
+  const T = OH_TYPES[OEDEN.state];
+  if (T) {
+    c.font = '900 11px "Hiragino Sans","Noto Sans JP",sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(10,10,20,.8)';
+    for (const e of H.enemies) if (e.spawnT <= 0) { c.strokeText(tr(T.foe), e.x, e.y - e.r - 12); c.fillStyle = '#ff8a96'; c.fillText(tr(T.foe), e.x, e.y - e.r - 12); }
+  }
+  // 文字のポップ
+  c.textAlign = 'center';
+  for (const q of H.pops) {
+    c.globalAlpha = Math.min(1, q.t / q.life * 2);
+    c.font = '900 17px "Hiragino Sans","Noto Sans JP",sans-serif'; c.lineWidth = 4; c.strokeStyle = 'rgba(10,10,20,.85)';
+    c.strokeText(q.text, q.x, q.y); c.fillStyle = q.col; c.fillText(q.text, q.x, q.y);
+  }
+  c.globalAlpha = 1;
+  c.restore();
+
+  // 画面全体の色
+  if (H.slow > 0) { c.fillStyle = 'rgba(60,140,255,.13)'; c.fillRect(0, 0, OW, OH); }
+  if (H.flash > 0) { c.fillStyle = `rgba(255,60,80,${H.flash * 0.3})`; c.fillRect(0, 0, OW, OH); }
+  // 指のスティック（画面の座標）
+  const t = GES.touch;
+  if (t) {
+    c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = 2; c.beginPath(); c.arc(t.ox, t.oy, GCFG.stickR, 0, 7); c.stroke();
+    const dx = t.cx - t.ox, dy = t.cy - t.oy, d = Math.hypot(dx, dy), k = d > GCFG.stickR ? GCFG.stickR / d : 1;
+    c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(t.ox + dx * k, t.oy + dy * k, 20, 0, 7); c.fill();
+  }
+}
+
+function drawLeoTop(c, p) {
+  const blink = p.inv > 0 && p.dodge <= 0 && Math.floor(H.t * 20) % 2;
+  c.save(); c.translate(p.x, p.y); c.globalAlpha = blink ? 0.5 : 1;
+  // 回避の準備（足もとの輪）
+  if (p.dodgeCd > 0) {
+    c.strokeStyle = 'rgba(111,216,255,.6)'; c.lineWidth = 2.5;
+    c.beginPath(); c.arc(0, 0, 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - p.dodgeCd / (DODGE.cool + DODGE.time))); c.stroke();
+  }
+  const f = p.face;
+  // 武器
+  if (p.weapon === 'blade') {
+    const a = p.swing > 0 ? p.swingFace + (0.18 - p.swing) / 0.18 * 2 - 1 : f + 0.9;
+    c.strokeStyle = '#8ff0ff'; c.shadowColor = '#3fd8ff'; c.shadowBlur = 10; c.lineWidth = 4; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(Math.cos(a) * 10, Math.sin(a) * 10); c.lineTo(Math.cos(a) * 34, Math.sin(a) * 34); c.stroke(); c.shadowBlur = 0;
+  } else {
+    c.fillStyle = '#2a2f3a'; c.save(); c.rotate(f); c.fillRect(8, 3, 18, 6); c.fillStyle = '#ffd36b'; c.fillRect(24, 4, 3, 4); c.restore();
+  }
+  // 体（青い外套）と頭（黒髪）
+  c.fillStyle = '#2f5fae'; c.beginPath(); c.arc(0, 0, 12, 0, 7); c.fill();
+  c.strokeStyle = '#c9a24a'; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, 12, f + 2.2, f + 4.1); c.stroke();
+  c.fillStyle = '#f3dccb'; c.beginPath(); c.arc(Math.cos(f) * 3, Math.sin(f) * 3, 8.5, 0, 7); c.fill();
+  c.fillStyle = '#1d2230'; c.beginPath(); c.arc(-Math.cos(f) * 1.5, -Math.sin(f) * 1.5, 9, 0, 7); c.fill();
+  c.restore(); c.globalAlpha = 1;
+  // 切り替えた直後の武器名
+  if (p.swapT > 0) {
+    c.globalAlpha = p.swapT / 0.5; c.strokeStyle = p.weapon === 'blade' ? '#7fe8ff' : '#ffd36b'; c.lineWidth = 3;
+    c.beginPath(); c.arc(p.x, p.y, 26 + (0.5 - p.swapT) * 40, 0, 7); c.stroke(); c.globalAlpha = 1;
+  }
+}
+function drawDroneTop(c, e) {
+  c.save(); c.translate(e.x, e.y + Math.sin(e.bob) * 2);
+  if (e.spawnT > 0) c.globalAlpha = 1 - e.spawnT / 0.5;
+  c.fillStyle = e.hurt > 0 ? '#fff' : '#eef1f6'; c.strokeStyle = '#1a1d25'; c.lineWidth = 1;
+  c.beginPath(); c.ellipse(0, 0, 16, 11, e.face, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = '#23262e'; c.beginPath(); c.arc(0, 0, 6.5, 0, 7); c.fill();
+  c.fillStyle = e.st === 'charge' ? '#ff8090' : '#ff2240'; c.shadowColor = '#ff2240'; c.shadowBlur = e.st === 'charge' ? 16 : 7;
+  c.beginPath(); c.arc(Math.cos(e.face) * 3, Math.sin(e.face) * 3, e.st === 'charge' ? 3.6 : 2.6, 0, 7); c.fill();
+  c.restore();
+  ohBar(c, e);
+}
+function drawDroidTop(c, e) {
+  c.save(); c.translate(e.x, e.y);
+  if (e.spawnT > 0) c.globalAlpha = 1 - e.spawnT / 0.5;
+  const f = e.face;
+  // 障壁（レーザー型への対策）
+  if (OEDEN.is('laser')) { c.strokeStyle = 'rgba(160,220,255,.85)'; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, e.r + 8, f - 1.1, f + 1.1); c.stroke(); }
+  // 刃の腕
+  const hot = e.st === 'windup' || e.st === 'strike';
+  c.strokeStyle = hot ? '#ff3b4e' : '#2a2d36'; c.lineWidth = 3; c.lineCap = 'round';
+  const aa = f + (e.st === 'windup' ? -1.2 : e.st === 'strike' ? 0.8 : 0.5);
+  c.beginPath(); c.moveTo(Math.cos(aa) * 10, Math.sin(aa) * 10); c.lineTo(Math.cos(aa) * 28, Math.sin(aa) * 28); c.stroke();
+  c.fillStyle = e.hurt > 0 ? '#fff' : '#eef1f5'; c.strokeStyle = '#1a1d25'; c.lineWidth = 1;
+  c.beginPath(); c.arc(0, 0, e.r, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = '#22252d'; c.beginPath(); c.arc(0, 0, 7, 0, 7); c.fill();
+  c.strokeStyle = '#ff2240'; c.shadowColor = '#ff2240'; c.shadowBlur = 8; c.lineWidth = 2.5;
+  c.beginPath(); c.arc(0, 0, e.r - 4, f - 0.45, f + 0.45); c.stroke();
+  c.restore();
+  if (e.st === 'windup') { c.font = '900 16px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ffd23b'; c.fillText('!', e.x, e.y - e.r - 24); }
+  ohBar(c, e);
+}
+function ohBar(c, e) {
+  if (e.hp >= e.maxhp) return;
+  c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(e.x - 15, e.y + e.r + 5, 30, 4);
+  c.fillStyle = '#ff5a6a'; c.fillRect(e.x - 15, e.y + e.r + 5, 30 * Math.max(0, e.hp / e.maxhp), 4);
+}

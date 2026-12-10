@@ -1,0 +1,313 @@
+// 縦画面・片手操作の試作：自動攻撃の2つの武器、フリック回避、群れで来る敵、エデンの解析（3つの型）
+'use strict';
+
+// ---------- 調整用の数値（ここをいじれば手ごたえが変わる） ----------
+const OP = { speed: 210, hp: 100, r: 12, time: 180 };
+const WEAPON = {
+  blade: { name: 'ブレード', range: 80, arc: 1.15, every: 0.42, dmg: 16, push: 14 },
+  laser: { name: 'レーザー銃', range: 330, every: 0.26, dmg: 6, speed: 950 },
+};
+const DODGE = { time: 0.17, speed: 720, inv: 0.24, lag: 0.12, cool: 0.55, just: 0.14, slow: 0.7, slowK: 0.3 };
+const FOE = {
+  drone: { hp: 22, r: 14, speed: 95, keep: 230, charge: 0.65, cool: [1.6, 2.6], shotDmg: 12, shotSpeed: 300 },
+  droid: { hp: 50, r: 16, speed: 82, reach: 58, windup: 0.5, counter: 0.3, dmg: 16, cool: [0.6, 1.2] },
+};
+const ARENA = { w: 1400, h: 2200 };
+
+// ---------- エデンの解析（3つの型）。設計書 5-2 ----------
+const OH_TYPES = {
+  blade: { name: 'ブレード型', foe: '近接警戒', foeLong: '反撃し、距離をとる', col: '#7fe8ff' },
+  laser: { name: 'レーザー型', foe: '射撃対策', foeLong: '横に避け、障壁で弱める', col: '#ffd36b' },
+  evade: { name: '回避型', foe: '回避先予測', foeLong: '避ける先を読んで撃つ', col: '#c9a6ff' },
+};
+const OH_KEYS = ['blade', 'laser', 'evade'];
+const OH_W = { dodge: ['evade', 1.6], just: ['evade', 1.0] };
+const OH_P = { half: 8, attackPerSec: 1.0, min: 4, hold: 1.0, gap: 3, unreadTop: 0.5, unreadGap: 0.15 };
+
+const OEDEN = {
+  reset() {
+    this.sc = { blade: 0, laser: 0, evade: 0 }; this.all = { blade: 0, laser: 0, evade: 0 };
+    this.state = 'scan'; this.cand = 'scan'; this.candT = 0; this.changedAt = -99; this.seen = new Set(); this.flashT = 0;
+  },
+  add(k, v) { this.sc[k] += v; this.all[k] += v; },
+  ev(k) { const w = OH_W[k]; if (w) this.add(w[0], w[1]); },
+  shares(src = this.sc) {
+    const tot = OH_KEYS.reduce((a, k) => a + src[k], 0);
+    return { tot, list: OH_KEYS.map(k => ({ k, v: src[k], r: tot ? src[k] / tot : 0 })).sort((a, b) => b.v - a.v) };
+  },
+  is(k) { return this.state === k; },
+  update(dt) {
+    this.flashT = Math.max(0, this.flashT - dt);
+    if (!H.enemies.length || H.pl.dead) return;
+    const decay = Math.pow(0.5, dt / OH_P.half);
+    for (const k of OH_KEYS) this.sc[k] *= decay;
+    // 武器で攻撃しているあいだ、その武器の点数
+    if (H.t - H.pl.lastAtk < 0.6) this.add(H.pl.weapon, OH_P.attackPerSec * dt);
+    const { tot, list } = this.shares();
+    let cand;
+    if (tot < OH_P.min) cand = this.state;
+    else if (list[0].r < OH_P.unreadTop && list[0].r - list[1].r < OH_P.unreadGap) cand = 'unread';
+    else cand = list[0].k;
+    if (cand !== this.cand) { this.cand = cand; this.candT = 0; } else this.candT += dt;
+    if (cand !== this.state && this.candT >= OH_P.hold && H.t - this.changedAt >= OH_P.gap) this.set(cand);
+  },
+  set(s) {
+    this.state = s; this.changedAt = H.t; this.flashT = 0.8;
+    const p = H.pl, T = OH_TYPES[s];
+    if (T) {
+      this.seen.add(s);
+      ohPop(p.x, p.y - 46, tr('エデン：解析完了 ― {0}', tr(T.name)), T.col, 1.8);
+      for (const e of H.enemies) ohPop(e.x, e.y - 30, tr(T.foe), '#ff8a96', 1.2);
+      SFX.alarm(); buzz(20);
+    } else if (s === 'unread') {
+      ohPop(p.x, p.y - 46, tr('エデン：解析不能'), '#c9b6ff', 1.8);
+      SFX.just();
+    }
+  },
+};
+
+// ---------- 状態 ----------
+let H;
+function ohNew() {
+  H = {
+    t: 0, slow: 0, shake: 0, flash: 0, over: false, spawnT: 1.2,
+    pl: { x: ARENA.w / 2, y: ARENA.h / 2, vx: 0, vy: 0, face: -Math.PI / 2, hp: OP.hp, weapon: 'blade', cd: 0, lastAtk: -9,
+          dodge: 0, dodgeCd: 0, lag: 0, dodgeAt: -9, dx: 0, dy: -1, inv: 0, justDone: false, swing: 0, swingFace: 0, swapT: 0, dead: false },
+    enemies: [], shots: [], fx: [], pops: [],
+    stats: { kills: 0, dodges: 0, justs: 0, swaps: 0, hits: 0, blade: 0, laser: 0 },
+  };
+  OEDEN.reset();
+}
+function ohPop(x, y, text, col, life = 1) { H.pops.push({ x, y, text, col, t: life, life }); }
+function ohSpark(x, y, n, col) {
+  for (let i = 0; i < n; i++) { const a = rr(0, 6.28), s = rr(80, 340); H.fx.push({ k: 'spark', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: rr(0.15, 0.4), life: 0.4, col }); }
+}
+function nearestFoe(x, y, maxd) {
+  let best = null, bd = maxd;
+  for (const e of H.enemies) { if (e.spawnT > 0) continue; const d = Math.hypot(e.x - x, e.y - y) - e.r; if (d < bd) { bd = d; best = e; } }
+  return best;
+}
+function inArena(o, r) { o.x = clamp(o.x, r + 20, ARENA.w - r - 20); o.y = clamp(o.y, r + 20, ARENA.h - r - 20); }
+
+// ---------- 1フレーム ----------
+function ohUpdate(rdt) {
+  if (H.over) return;
+  H.t += rdt;
+  if (H.slow > 0) H.slow -= rdt;
+  const wdt = rdt * (H.slow > 0 ? DODGE.slowK : 1);
+  updatePl(rdt);
+  spawnFoes(wdt);
+  for (const e of H.enemies) updateFoe(e, wdt);
+  updateShots(wdt);
+  H.enemies = H.enemies.filter(e => e.hp > 0);
+  OEDEN.update(rdt);
+  for (const f of H.fx) { f.t -= rdt; if (f.vx !== undefined) { f.x += f.vx * rdt; f.y += f.vy * rdt; f.vx *= 0.9; f.vy *= 0.9; } }
+  H.fx = H.fx.filter(f => f.t > 0);
+  for (const q of H.pops) { q.t -= rdt; q.y -= rdt * 26; }
+  H.pops = H.pops.filter(q => q.t > 0);
+  H.shake = Math.max(0, H.shake - rdt * 30); H.flash = Math.max(0, H.flash - rdt * 3);
+  if (H.t >= OP.time) { H.over = 'clear'; }
+}
+
+function updatePl(dt) {
+  const p = H.pl;
+  if (p.dead) return;
+  p.inv = Math.max(0, p.inv - dt); p.dodgeCd = Math.max(0, p.dodgeCd - dt); p.lag = Math.max(0, p.lag - dt);
+  p.swing = Math.max(0, p.swing - dt); p.swapT = Math.max(0, p.swapT - dt);
+  // 入力
+  let mx = GES.mx, my = GES.my;
+  const km = keyMove(); if (km) { mx = km.x; my = km.y; }
+  if (GES.swap) {
+    GES.swap = false;
+    p.weapon = p.weapon === 'blade' ? 'laser' : 'blade'; p.cd = Math.min(p.cd, 0.15); p.swapT = 0.5; H.stats.swaps++;
+    ohPop(p.x, p.y - 34, tr(WEAPON[p.weapon].name), p.weapon === 'blade' ? '#7fe8ff' : '#ffd36b', 0.9);
+    tone('triangle', p.weapon === 'blade' ? 900 : 1400, p.weapon === 'blade' ? 1500 : 800, 0.12, 0.12); buzz(12);
+  }
+  if (GES.dodge) {
+    let d = GES.dodge; GES.dodge = null;
+    if (d === 'move') { const m = Math.hypot(mx, my); d = m ? { dx: mx / m, dy: my / m } : { dx: Math.cos(p.face), dy: Math.sin(p.face) }; }
+    if (p.dodgeCd <= 0 && p.dodge <= 0) {
+      p.dodge = DODGE.time; p.dodgeCd = DODGE.cool + DODGE.time; p.dodgeAt = H.t; p.justDone = false; p.dx = d.dx; p.dy = d.dy;
+      p.inv = DODGE.inv; H.stats.dodges++; OEDEN.ev('dodge');
+      SFX.dash(); buzz(10);
+      // 回避先予測：狙っているドローンが、回避の行き先に狙いを移す
+      if (OEDEN.is('evade')) for (const e of H.enemies) if (e.kind === 'drone' && e.st === 'charge') e.predict = { x: p.x + d.dx * DODGE.speed * DODGE.time, y: p.y + d.dy * DODGE.speed * DODGE.time };
+    } else if (p.dodgeCd > 0) ohPop(p.x, p.y - 30, tr('回避の準備中'), '#9aa6bd', 0.6);
+  }
+  // 移動
+  if (p.dodge > 0) {
+    p.dodge -= dt; p.vx = p.dx * DODGE.speed; p.vy = p.dy * DODGE.speed;
+    if (p.dodge <= 0) p.lag = DODGE.lag;
+    if (Math.random() < 0.7) H.fx.push({ k: 'ghost', x: p.x, y: p.y, t: 0.22, life: 0.22 });
+  } else if (p.lag > 0) { p.vx = p.vy = 0; }
+  else { p.vx = mx * OP.speed; p.vy = my * OP.speed; }
+  p.x += p.vx * dt; p.y += p.vy * dt; inArena(p, OP.r);
+  if (Math.hypot(mx, my) > 0.1 && p.swing <= 0) p.face = Math.atan2(my, mx);
+
+  // 自動攻撃
+  p.cd -= dt;
+  const W = WEAPON[p.weapon];
+  if (p.cd <= 0 && p.dodge <= 0) {
+    const t = nearestFoe(p.x, p.y, W.range);
+    if (t) {
+      p.cd = W.every; p.lastAtk = H.t; p.face = angTo(p, t);
+      if (p.weapon === 'blade') {
+        p.swing = 0.18; p.swingFace = p.face; SFX.slash(0);
+        H.fx.push({ k: 'slash', x: p.x, y: p.y, a: p.face, t: 0.16, life: 0.16 });
+        for (const e of H.enemies) {
+          if (e.spawnT > 0) continue;
+          if (Math.hypot(e.x - p.x, e.y - p.y) - e.r < W.range && Math.abs(angDiff(p.face, angTo(p, e))) < W.arc) {
+            hurtFoe(e, W.dmg, angTo(p, e), 'blade');
+            e.x += Math.cos(p.face) * W.push; e.y += Math.sin(p.face) * W.push;
+          }
+        }
+      } else {
+        const a = p.face + rr(-0.03, 0.03);
+        H.shots.push({ from: 'pl', x: p.x + Math.cos(a) * 14, y: p.y + Math.sin(a) * 14, vx: Math.cos(a) * W.speed, vy: Math.sin(a) * W.speed, r: 3, t: 0.5, dmg: W.dmg });
+        SFX.laser();
+      }
+    } else p.cd = 0.05;
+  }
+}
+
+// 敵がダメージを受ける。エデンの対策で弱まることがある（無効にはしない）
+function hurtFoe(e, dmg, ang, weapon) {
+  if (e.hp <= 0) return;
+  const front = Math.abs(angDiff(e.face, ang + Math.PI)) < 1.2;
+  let k = 1, label = null;
+  if (weapon === 'blade' && OEDEN.is('blade') && e.kind === 'droid' && front && e.st !== 'strike') { k = 0.6; label = tr('受け流し'); }
+  if (weapon === 'laser' && OEDEN.is('laser') && e.kind === 'droid' && front) { k = 0.5; label = tr('障壁'); }
+  e.hp -= dmg * k; e.hurt = 0.1; H.stats[weapon]++;
+  ohSpark(e.x, e.y, k < 1 ? 3 : 6, k < 1 ? '#9fd8ff' : '#ffffff');
+  if (label && (e.labelT || 0) < H.t) { e.labelT = H.t + 0.8; ohPop(e.x, e.y - 26, label, '#9fd8ff', 0.7); }
+  SFX.hit();
+  if (e.hp <= 0) {
+    H.stats.kills++; SFX.boom(); H.shake = Math.max(H.shake, 5);
+    ohSpark(e.x, e.y, 18, '#ff8a6a'); H.fx.push({ k: 'ring', x: e.x, y: e.y, r: 50, t: 0.35, life: 0.35 });
+    if (rnd() < 0.06) H.fx.push({ k: 'tea', x: e.x, y: e.y, t: 12, life: 12 });   // お茶：拾うと回復
+    return;
+  }
+  // 近接警戒：斬られたドロイドが、すばやく反撃する
+  if (weapon === 'blade' && OEDEN.is('blade') && e.kind === 'droid' && (e.st === 'walk' || e.st === 'recover') && rnd() < 0.45) {
+    e.st = 'windup'; e.t = FOE.droid.counter; e.counter = true;
+  }
+}
+
+// ---------- 敵 ----------
+function spawnFoes(dt) {
+  H.spawnT -= dt;
+  if (H.spawnT > 0 || H.enemies.length >= 22) return;
+  const prog = H.t / OP.time;
+  H.spawnT = lerp(2.6, 1.0, prog);
+  const n = 1 + (rnd() < prog ? 1 : 0) + (rnd() < prog * 0.5 ? 1 : 0);
+  const p = H.pl;
+  for (let i = 0; i < n; i++) {
+    const a = rr(0, Math.PI * 2), d = rr(480, 600);
+    const kind = rnd() < 0.42 ? 'drone' : 'droid', D = FOE[kind];
+    const e = { kind, x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, hp: D.hp, maxhp: D.hp, r: D.r, st: kind === 'drone' ? 'idle' : 'walk',
+      t: rr(0.8, 1.6), face: a + Math.PI, spawnT: 0.5, hurt: 0, orbit: rnd() < 0.5 ? 1 : -1, sideCd: 0, bob: rr(0, 6) };
+    inArena(e, e.r);
+    H.enemies.push(e);
+  }
+}
+function updateFoe(e, dt) {
+  const p = H.pl, D = FOE[e.kind];
+  e.hurt = Math.max(0, e.hurt - dt); e.bob += dt * 3; e.sideCd = Math.max(0, e.sideCd - dt);
+  if (e.spawnT > 0) { e.spawnT -= dt; return; }
+  const dp = Math.hypot(p.x - e.x, p.y - e.y), ang = angTo(e, p);
+  const fast = OEDEN.is('evade') ? 1.25 : 1;
+  if (e.side > 0) {   // 射撃対策：横へステップ
+    e.side -= dt; e.x += e.sx * 380 * dt; e.y += e.sy * 380 * dt; inArena(e, e.r); return;
+  }
+  if (e.kind === 'drone') {
+    if (e.st !== 'charge') e.face = ang;
+    const keep = D.keep * (OEDEN.is('blade') ? 1.4 : 1);
+    const want = keep - dp, s = Math.abs(want) > 30 ? Math.sign(want) : 0;
+    let mx = -Math.cos(ang) * s - Math.sin(ang) * 0.5 * e.orbit, my = -Math.sin(ang) * s + Math.cos(ang) * 0.5 * e.orbit;
+    const sp = D.speed * fast * (e.st === 'charge' ? 0.2 : 1);
+    e.x += mx * sp * dt; e.y += my * sp * dt; inArena(e, e.r);
+    e.t -= dt;
+    if (e.st === 'idle' && e.t <= 0 && dp < 520 && !p.dead) { e.st = 'charge'; e.t = D.charge; e.predict = null; SFX.charge(); }
+    else if (e.st === 'charge') {
+      if (e.t > 0.18) {
+        // 回避先予測：動いている向きの先を狙う。回避した直後は、回避の行き先を狙う
+        if (e.predict) e.face = Math.atan2(e.predict.y - e.y, e.predict.x - e.x);
+        else if (OEDEN.is('evade')) { const k = dp / D.shotSpeed; e.face = Math.atan2(p.y + p.vy * k - e.y, p.x + p.vx * k - e.x); }
+        else e.face = ang;
+      }
+      if (e.t <= 0) {
+        e.st = 'idle'; e.t = rr(...D.cool);
+        H.shots.push({ from: 'en', x: e.x + Math.cos(e.face) * 16, y: e.y + Math.sin(e.face) * 16, vx: Math.cos(e.face) * D.shotSpeed, vy: Math.sin(e.face) * D.shotSpeed, r: 7, t: 3, dmg: D.shotDmg });
+        SFX.shot();
+      }
+    }
+  } else {
+    if (e.st === 'walk' || e.st === 'recover') {
+      e.face = ang; e.t -= dt;
+      // 近接警戒：攻撃のあとは少し下がる
+      const back = e.st === 'recover' && OEDEN.is('blade');
+      if (back) { e.x -= Math.cos(ang) * D.speed * 0.8 * dt; e.y -= Math.sin(ang) * D.speed * 0.8 * dt; }
+      else if (dp > D.reach - 6) { e.x += Math.cos(ang) * D.speed * fast * dt; e.y += Math.sin(ang) * D.speed * fast * dt; }
+      inArena(e, e.r);
+      if (e.t <= 0 && e.st === 'recover') { e.st = 'walk'; e.t = rr(...D.cool); }
+      else if (e.t <= 0 && dp < D.reach + 26 && !p.dead) { e.st = 'windup'; e.t = D.windup; e.counter = false; }
+    } else if (e.st === 'windup') {
+      e.t -= dt; if (e.t > 0.12) e.face = ang;
+      if (e.t <= 0) {
+        e.st = 'strike'; e.t = 0.12;
+        H.fx.push({ k: 'arc', x: e.x, y: e.y, a: e.face, t: 0.18, life: 0.18 });
+        if (dp < D.reach + p.r && Math.abs(angDiff(e.face, ang)) < 1.0) hitPl(D.dmg, e.face);
+      }
+    } else if (e.st === 'strike') {
+      e.t -= dt; if (e.t <= 0) { e.st = 'recover'; e.t = 0.6; }
+    }
+  }
+}
+function updateShots(dt) {
+  const p = H.pl;
+  for (const s of H.shots) {
+    s.x += s.vx * dt; s.y += s.vy * dt; s.t -= dt;
+    if (s.from === 'en') {
+      if (!p.dead && Math.hypot(s.x - p.x, s.y - p.y) < s.r + p.r) { if (hitPl(s.dmg, Math.atan2(s.vy, s.vx)) !== 'none') s.t = 0; }
+    } else {
+      for (const e of H.enemies) {
+        if (e.hp <= 0 || e.spawnT > 0) continue;
+        const d = Math.hypot(s.x - e.x, s.y - e.y);
+        // 射撃対策：向かってくるレーザーを、横へステップしてかわす
+        if (OEDEN.is('laser') && d < 110 && d > e.r + 8 && e.sideCd <= 0 && !e.side && e.st !== 'strike' && e.st !== 'windup') {
+          e.sideCd = 1.4;
+          if (rnd() < 0.45) { const a = Math.atan2(s.vy, s.vx) + (rnd() < 0.5 ? 1 : -1) * Math.PI / 2; e.sx = Math.cos(a); e.sy = Math.sin(a); e.side = 0.16; ohPop(e.x, e.y - 26, tr('回避'), '#ffd36b', 0.6); }
+        }
+        if (d < s.r + e.r) { hurtFoe(e, s.dmg, Math.atan2(s.vy, s.vx), 'laser'); s.t = 0; break; }
+      }
+    }
+  }
+  H.shots = H.shots.filter(s => s.t > 0);
+  // お茶を拾う
+  for (const f of H.fx) if (f.k === 'tea' && Math.hypot(f.x - p.x, f.y - p.y) < 26) { f.t = 0; p.hp = Math.min(OP.hp, p.hp + 20); ohPop(p.x, p.y - 30, tr('お茶 +20'), '#9fffc0', 0.9); SFX.tea(); }
+}
+// 戻り値：'just' | 'none' | 'hit'
+function hitPl(dmg, fromAng) {
+  const p = H.pl;
+  if (p.dead) return 'none';
+  if (p.inv > 0) {
+    if (H.t - p.dodgeAt < DODGE.just + DODGE.time && !p.justDone) {
+      p.justDone = true; H.slow = DODGE.slow; H.stats.justs++; OEDEN.ev('just');
+      ohPop(p.x, p.y - 34, tr('ジャスト回避！'), '#9ff0ff', 1.1); SFX.just(); buzz(15);
+    }
+    return 'none';
+  }
+  p.hp -= dmg; p.inv = 0.6; H.stats.hits++;
+  p.x += Math.cos(fromAng) * 16; p.y += Math.sin(fromAng) * 16; inArena(p, OP.r);
+  SFX.hurt(); buzz(50); H.shake = 9; H.flash = 0.35; ohSpark(p.x, p.y, 8, '#ff5a6a');
+  if (p.hp <= 0) { p.hp = 0; p.dead = true; H.over = 'dead'; SFX.boom(); }
+  return 'hit';
+}
+
+Object.assign(EN, {
+  'ブレード': 'BLADE', 'レーザー銃': 'LASER', 'ブレード型': 'Blade user', 'レーザー型': 'Laser user', '回避型': 'Dodger',
+  '近接警戒': 'MELEE GUARD', '射撃対策': 'ANTI-SHOT', '回避先予測': 'DODGE READ',
+  '反撃し、距離をとる': 'counter and back off', '横に避け、障壁で弱める': 'sidestep, barrier', '避ける先を読んで撃つ': 'aim where you dodge',
+  'エデン：解析完了 ― {0}': 'EDEN: analysis complete — {0}', 'エデン：解析不能': 'EDEN: cannot read you',
+  '受け流し': 'DEFLECT', '障壁': 'BARRIER', '回避': 'EVADE', 'お茶 +20': 'Tea +20', 'ジャスト回避！': 'Perfect dodge!', '回避の準備中': 'Dodge recharging',
+});

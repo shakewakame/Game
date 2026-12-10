@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>最後の約束 片手操作テスト</title>
+<meta name="claude:search" content="A portrait, one-handed top-down action prototype for phones: drag anywhere to move, double-tap to switch between a blade and a laser gun, and flick to dodge, while attacks fire automatically at waves of white robots. An AI meter at the top reads whether you rely on the blade, the laser or dodging, and the robots change tactics to counter you. A settings panel tunes how flicks and double taps are recognized.">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Shippori+Mincho:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#eef3ff;--dim:#9aa6bd;--blue:#6fd8ff;--gold:#ffd36b;--red:#ff4b5a;--panel:rgba(10,14,24,.8)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#05070c;color:var(--ink);font-family:"Noto Sans JP","Hiragino Sans",sans-serif;touch-action:none}
+/* 縦長の画面。PCでは中央に縦長で出す */
+#app{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:min(100vw,62vh);overflow:hidden;touch-action:none;background:#0b0f18}
+#cv{position:absolute;inset:0;display:block}
+.hud{position:absolute;left:0;right:0;pointer-events:none;padding:0 max(10px,env(safe-area-inset-left))}
+#top{top:0;padding-top:max(8px,env(safe-area-inset-top))}
+.row1{display:flex;align-items:center;gap:8px}
+.hp{flex:1}.hp b{font-size:11px;letter-spacing:.1em;color:#bff0ff;text-shadow:0 1px 3px #000,0 0 2px #000}
+.bar{height:8px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.25);border-radius:5px;overflow:hidden;margin-top:2px}
+.bar i{display:block;height:100%;width:0;transition:width .2s}
+#hpFill{width:100%;background:linear-gradient(90deg,#3fa9ff,#8fe6ff)}#hpFill.low{background:linear-gradient(90deg,#ff2240,#ff7a8a)}
+.clock{background:rgba(10,14,24,.65);border-radius:8px;padding:2px 8px;font-weight:900;font-size:14px;font-variant-numeric:tabular-nums;text-align:right;min-width:64px;text-shadow:0 1px 3px #000}
+.clock small{display:block;font-size:11px;color:#cfd6e4;font-weight:700}
+#gear{pointer-events:auto;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(10,14,24,.7);color:#fff;font-size:20px;cursor:pointer}
+/* エデンの解析 */
+#eden{margin-top:6px;background:rgba(10,14,24,.72);border:1px solid rgba(255,80,100,.35);border-radius:10px;padding:5px 9px 6px;font-size:11px;transition:box-shadow .2s}
+#eden.flash{box-shadow:0 0 0 2px rgba(255,60,80,.8),0 0 18px rgba(255,40,60,.6)}
+#eden .hd{display:flex;justify-content:space-between;align-items:baseline}
+#eden .hd b{color:#ff6b7a;letter-spacing:.12em;font-size:11px}
+#edenState{font-weight:900;font-size:14px}
+.types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:3px;color:var(--dim)}
+.types .lab{display:flex;justify-content:space-between;font-size:11px}
+.types .bar{height:6px;margin-top:2px}
+#edenFoe{margin-top:3px;color:#ff9aa5;font-weight:700;font-size:12px}
+/* 下：武器と判定の記録 */
+#bottom{bottom:0;padding-bottom:max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:6px}
+#glog{align-self:flex-start;font-size:13px;line-height:1.5;min-height:3em;text-shadow:0 1px 3px #000}
+#glog div{display:table;background:rgba(10,14,24,.6);padding:1px 8px;border-radius:6px;margin-top:2px}
+.weapons{display:flex;gap:6px;background:rgba(10,14,24,.7);border-radius:99px;padding:4px;border:1px solid rgba(255,255,255,.18)}
+.weapons span{padding:6px 14px;border-radius:99px;font-weight:900;font-size:13px;color:var(--dim);letter-spacing:.05em}
+.weapons span.on.blade{background:rgba(111,216,255,.25);color:#bff6ff;box-shadow:inset 0 0 0 1px #6fd8ff}
+.weapons span.on.laser{background:rgba(255,211,107,.22);color:#ffe9a0;box-shadow:inset 0 0 0 1px #ffd36b}
+.hint{font-size:11px;color:#cfd6e4;background:rgba(10,14,24,.6);padding:3px 10px;border-radius:99px;transition:opacity .5s}
+/* 画面（タイトル・結果・設定） */
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(16px,env(safe-area-inset-top)) 18px max(16px,env(safe-area-inset-bottom));background:rgba(6,8,14,.82);text-align:center;overflow:auto}
+.screen[hidden]{display:none}
+h1{font-family:"Shippori Mincho",serif;font-size:clamp(30px,9vw,44px);margin:0;letter-spacing:.2em;text-shadow:0 0 18px rgba(255,34,64,.55)}
+.subt{margin:0;color:var(--dim);letter-spacing:.3em;font-size:12px}
+.card{background:var(--panel);border:1px solid rgba(160,190,255,.25);border-radius:14px;padding:12px 16px;width:min(380px,100%);text-align:left;font-size:14px;line-height:1.6}
+.card h3{margin:0 0 6px;font-size:14px;color:var(--blue)}
+.ops{display:grid;grid-template-columns:auto 1fr;gap:4px 12px}.ops b{color:#fff}
+.go{font:900 16px "Noto Sans JP",sans-serif;padding:12px 40px;border-radius:99px;border:2px solid #fff;background:rgba(255,255,255,.08);color:#fff;letter-spacing:.12em;min-height:48px;cursor:pointer}
+.go.small{padding:10px 22px;font-size:14px;min-height:44px}
+.go:active{background:rgba(255,255,255,.25)}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.note{font-size:12px;color:var(--dim);line-height:1.6;max-width:380px}
+/* 設定 */
+.set{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;margin:6px 0}
+.set label{font-size:13px}.set output{font-variant-numeric:tabular-nums;font-weight:900;color:var(--gold);font-size:13px}
+.set input[type=range]{grid-column:1/3;width:100%;height:28px;accent-color:#6fd8ff}
+.set .chk{grid-column:1/3;display:flex;align-items:center;gap:8px;min-height:36px}
+.set .chk input{width:22px;height:22px;accent-color:#6fd8ff}
+.set small{grid-column:1/3;color:var(--dim);font-size:12px;line-height:1.45;margin-top:-4px}
+#rotate{position:fixed;inset:0;background:#0b0f18;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;font-weight:700;z-index:9}
+@media (orientation:landscape) and (max-height:500px){#rotate{display:flex}}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="cv"></canvas>
+  <div class="hud" id="top">
+    <div class="row1">
+      <div class="hp"><b>LEO</b><div class="bar"><i id="hpFill"></i></div></div>
+      <div class="clock"><span id="clock">3:00</span><small id="kills"></small></div>
+      <button id="gear" aria-label="設定">⚙</button>
+    </div>
+    <div id="eden">
+      <div class="hd"><b>EDEN</b><span id="edenState"></span></div>
+      <div class="types">
+        <div class="t"><div class="lab"><span data-t>ブレード型</span><span id="ep_blade"></span></div><div class="bar"><i id="eb_blade" style="background:#7fe8ff"></i></div></div>
+        <div class="t"><div class="lab"><span data-t>レーザー型</span><span id="ep_laser"></span></div><div class="bar"><i id="eb_laser" style="background:#ffd36b"></i></div></div>
+        <div class="t"><div class="lab"><span data-t>回避型</span><span id="ep_evade"></span></div><div class="bar"><i id="eb_evade" style="background:#c9a6ff"></i></div></div>
+      </div>
+      <div id="edenFoe"></div>
+    </div>
+  </div>
+  <div class="hud" id="bottom">
+    <div id="glog"></div>
+    <div class="weapons"><span class="blade" id="wBlade" data-t>ブレード</span><span class="laser" id="wLaser" data-t>レーザー銃</span></div>
+    <div class="hint" id="hint" data-t>ドラッグ：移動　ダブルタップ：切り替え　フリック：回避</div>
+  </div>
+
+  <section class="screen" id="title">
+    <h1 data-t>最後の約束</h1><p class="subt">— THE LAST PROMISE —</p>
+    <div class="card">
+      <h3 data-t>片手操作テスト（縦画面・3分）</h3>
+      <div class="ops">
+        <b data-t>ドラッグ</b><span data-t>画面のどこでも。指を置いた所が中心になる</span>
+        <b data-t>ダブルタップ</b><span data-t>ブレード ⇄ レーザー銃の切り替え</span>
+        <b data-t>フリック</b><span data-t>はらった方向へ回避（移動中にはらってもOK）</span>
+      </div>
+      <div class="note" style="margin-top:8px" data-t>攻撃は自動。同じ戦い方を続けると、エデンが解析して対策してきます。</div>
+    </div>
+    <button class="go" id="start" data-t>はじめる</button>
+    <div class="note" data-t>誤認識したら、右上の ⚙ で判定の数値を変えられます。</div>
+  </section>
+
+  <section class="screen" id="settings" hidden>
+    <div class="card">
+      <h3 data-t>操作の判定（この端末に保存）</h3>
+      <div id="sets"></div>
+      <div class="note" data-t>判定の記録（画面左下）を見ながら、誤認識しない数値を探してください。</div>
+    </div>
+    <div class="btnrow"><button class="go small" id="reset" data-t>初期値に戻す</button><button class="go small" id="close" data-t>閉じる</button></div>
+  </section>
+
+  <section class="screen" id="result" hidden>
+    <h1 id="resTitle" style="font-size:clamp(24px,7vw,34px)"></h1>
+    <div class="card" id="resCard"></div>
+    <div class="btnrow"><button class="go" id="again" data-t>もう一度</button></div>
+  </section>
+</div>
+<div id="rotate"><div style="font-size:40px">📱</div><div data-t>縦向きにして遊んでください</div></div>
+
+<script src="js/core.js"></script>
+<script src="js/oh_input.js"></script>
+<script src="js/oh_game.js"></script>
+<script src="js/oh_draw.js"></script>
+<script>
+'use strict';
+{
+Object.assign(EN, {
+  '最後の約束': 'The Last Promise', 'はじめる': 'START', 'もう一度': 'PLAY AGAIN', '閉じる': 'CLOSE', '初期値に戻す': 'RESET',
+  '片手操作テスト（縦画面・3分）': 'One-hand control test (portrait, 3 min)',
+  'ドラッグ': 'Drag', 'ダブルタップ': 'Double tap', 'フリック': 'Flick',
+  '画面のどこでも。指を置いた所が中心になる': 'Anywhere. Where you touch becomes the stick center',
+  'ブレード ⇄ レーザー銃の切り替え': 'Switch blade ⇄ laser gun', 'はらった方向へ回避（移動中にはらってもOK）': 'Dodge that way (works while moving too)',
+  '攻撃は自動。同じ戦い方を続けると、エデンが解析して対策してきます。': 'Attacks are automatic. Keep fighting the same way and EDEN will counter you.',
+  '誤認識したら、右上の ⚙ で判定の数値を変えられます。': 'If gestures get mixed up, tune them with ⚙ (top right).',
+  '操作の判定（この端末に保存）': 'Gesture recognition (saved on this device)',
+  '判定の記録（画面左下）を見ながら、誤認識しない数値を探してください。': 'Watch the gesture log (bottom left) and find values that never mix up.',
+  'ドラッグ：移動　ダブルタップ：切り替え　フリック：回避': 'Drag: move · Double tap: switch · Flick: dodge',
+  '縦向きにして遊んでください': 'Please hold your phone upright', '解析中…': 'Analyzing…', '解析不能': 'UNREADABLE',
+  '敵：{0}（{1}）': 'Enemies: {0} ({1})', '敵：ふだんの動き': 'Enemies: normal', '撃破 {0}': 'Kills {0}',
+  '3分間 生き残った！': 'Survived 3 minutes!', 'やられた…': 'Defeated…',
+  '撃破': 'Kills', '回避': 'Dodges', 'ジャスト回避': 'Perfect dodges', '武器の切り替え': 'Weapon switches', '被弾': 'Hits taken',
+  'エデンに見せた型': 'Styles EDEN saw', 'あなたの戦い方': 'Your style',
+  '操作の判定の回数': 'Gestures recognized', 'タップ': 'Taps', 'フリック（移動中）': 'Flicks while moving',
+  '意図しない判定があれば、⚙ の数値を調整してください。': 'If anything triggered by mistake, adjust the values in ⚙.',
+  'フリックの最小距離': 'Flick min distance', 'フリックの最大時間': 'Flick max time', 'フリックの最小の速さ': 'Flick min speed',
+  '移動中のフリックで回避する': 'Dodge with a flick while moving', '移動中フリックの速さ': 'Flick-while-moving speed', '移動中フリックの距離': 'Flick-while-moving distance',
+  'ダブルタップの間隔': 'Double-tap gap', 'タップとみなす動きの最大': 'Max movement for a tap', 'スティックの半径': 'Stick radius', '判定の記録を表示': 'Show gesture log',
+  '短くはらったときだけ回避。小さいと、移動の出だしが回避になりやすい': 'Only short swipes dodge. Too small and starting to move may dodge',
+  '長いと、すばやい移動の出だしが回避になりやすい': 'Too long and quick starts may dodge',
+  '大きいと、ゆっくりのフリックが回避にならない': 'Too large and slow flicks will not dodge',
+  '小さいと、移動中の急な方向転換が回避になりやすい': 'Too small and sharp turns while moving may dodge',
+  '1回目を離してから2回目を押すまで': 'From the first release to the second press', '大きいと、移動の出だしがタップになりやすい': 'Too large and short moves count as taps',
+  '指をこれだけ離すと全速': 'Move the finger this far for full speed',
+});
+document.documentElement.lang = LANG;
+document.title = tr('最後の約束') + (LANG === 'en' ? ' — one-hand test' : ' 片手操作テスト');
+document.querySelectorAll('[data-t]').forEach(el => el.textContent = tr(el.textContent.trim()));
+const $ = id => document.getElementById(id);
+const app = $('app');
+
+bindGestures(app);
+// ボタンの上では、移動やタップの判定をしない
+for (const b of app.querySelectorAll('button, .screen')) b.addEventListener('pointerdown', e => e.stopPropagation());
+
+// ---------- 設定画面 ----------
+const SETS = [
+  ['flickDist', 'フリックの最小距離', 10, 80, 1, 'px', '短くはらったときだけ回避。小さいと、移動の出だしが回避になりやすい'],
+  ['flickTime', 'フリックの最大時間', 0.10, 0.40, 0.01, '秒', '長いと、すばやい移動の出だしが回避になりやすい'],
+  ['flickSpeed', 'フリックの最小の速さ', 0.2, 2.0, 0.05, 'px/ms', '大きいと、ゆっくりのフリックが回避にならない'],
+  ['midFlick', '移動中のフリックで回避する', 0, 1, 1, 'chk'],
+  ['midSpeed', '移動中フリックの速さ', 0.8, 4.0, 0.1, 'px/ms', '小さいと、移動中の急な方向転換が回避になりやすい'],
+  ['midDist', '移動中フリックの距離', 15, 90, 1, 'px', ''],
+  ['dblGap', 'ダブルタップの間隔', 0.15, 0.6, 0.01, '秒', '1回目を離してから2回目を押すまで'],
+  ['tapMove', 'タップとみなす動きの最大', 4, 30, 1, 'px', '大きいと、移動の出だしがタップになりやすい'],
+  ['stickR', 'スティックの半径', 30, 110, 1, 'px', '指をこれだけ離すと全速'],
+  ['showLog', '判定の記録を表示', 0, 1, 1, 'chk'],
+];
+function renderSets() {
+  $('sets').innerHTML = SETS.map(([k, label, min, max, step, unit, help]) => unit === 'chk'
+    ? `<div class="set"><label class="chk"><input type="checkbox" id="s_${k}" ${GCFG[k] ? 'checked' : ''}>${tr(label)}</label></div>`
+    : `<div class="set"><label for="s_${k}">${tr(label)}</label><output id="o_${k}">${GCFG[k]} ${unit}</output>
+       <input type="range" id="s_${k}" min="${min}" max="${max}" step="${step}" value="${GCFG[k]}">${help ? `<small>${tr(help)}</small>` : ''}</div>`).join('');
+  for (const [k, , , , , unit] of SETS) {
+    const el = $('s_' + k);
+    el.addEventListener('input', () => {
+      GCFG[k] = unit === 'chk' ? (el.checked ? 1 : 0) : +el.value;
+      if (unit !== 'chk') $('o_' + k).textContent = `${GCFG[k]} ${unit}`;
+      saveGcfg();
+    });
+  }
+}
+let paused = false;
+$('gear').addEventListener('click', () => { renderSets(); $('settings').hidden = false; paused = true; });
+$('close').addEventListener('click', () => { $('settings').hidden = true; paused = false; });
+$('reset').addEventListener('click', () => { Object.assign(GCFG, GCFG_DEFAULT); saveGcfg(); renderSets(); });
+
+// ---------- 開始と結果 ----------
+let running = false;
+function begin() {
+  unlockAudio();
+  try { if (matchMedia('(pointer:coarse)').matches && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => { })).catch(() => { }); } catch (e) { }
+  ohNew(); GES.dodge = null; GES.swap = false;
+  for (const k in GES.count) GES.count[k] = 0;
+  GES.log.length = 0;
+  $('title').hidden = true; $('result').hidden = true;
+  running = true;
+}
+$('start').addEventListener('click', begin);
+$('again').addEventListener('click', begin);
+addEventListener('keydown', e => { if (!running && e.code === 'Enter') begin(); });
+
+function showResult() {
+  running = false;
+  const s = H.stats, { tot } = OEDEN.shares(OEDEN.all);
+  $('resTitle').textContent = H.over === 'clear' ? tr('3分間 生き残った！') : tr('やられた…');
+  const rows = [['撃破', s.kills], ['回避', s.dodges], ['ジャスト回避', s.justs], ['武器の切り替え', s.swaps], ['被弾', s.hits]];
+  const style = OH_KEYS.map(k => `${tr(OH_TYPES[k].name)} ${tot ? Math.round(OEDEN.all[k] / tot * 100) : 0}%`).join('　');
+  const seen = [...OEDEN.seen].map(k => tr(OH_TYPES[k].name)).join('・') || '—';
+  const g = GES.count;
+  $('resCard').innerHTML = `<div class="ops">${rows.map(r => `<b>${tr(r[0])}</b><span>${r[1]}</span>`).join('')}</div>
+    <div style="margin-top:8px"><b>${tr('あなたの戦い方')}</b>：${style}<br><b>${tr('エデンに見せた型')}</b>：${seen}</div>
+    <div style="margin-top:8px"><b>${tr('操作の判定の回数')}</b>：${tr('タップ')} ${g.tap}　${tr('ダブルタップ')} ${g.dbl}　${tr('フリック')} ${g.flick}　${tr('フリック（移動中）')} ${g.mid}</div>
+    <div class="note" style="margin-top:6px">${tr('意図しない判定があれば、⚙ の数値を調整してください。')}</div>`;
+  $('result').hidden = false;
+}
+
+// ---------- HUD ----------
+function hud() {
+  const p = H.pl;
+  $('hpFill').style.width = (p.hp / OP.hp * 100) + '%'; $('hpFill').classList.toggle('low', p.hp < OP.hp * 0.35);
+  const left = Math.max(0, Math.ceil(OP.time - H.t));
+  $('clock').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  $('kills').textContent = tr('撃破 {0}', H.stats.kills);
+  $('wBlade').classList.toggle('on', p.weapon === 'blade'); $('wLaser').classList.toggle('on', p.weapon === 'laser');
+  const { tot } = OEDEN.shares();
+  for (const k of OH_KEYS) {
+    const r = tot > 0.5 ? OEDEN.sc[k] / tot : 0;
+    $('eb_' + k).style.width = Math.round(r * 100) + '%'; $('ep_' + k).textContent = tot > 0.5 ? Math.round(r * 100) + '%' : '';
+  }
+  const T = OH_TYPES[OEDEN.state];
+  $('edenState').textContent = T ? tr(T.name) : OEDEN.state === 'unread' ? tr('解析不能') : tr('解析中…');
+  $('edenState').style.color = T ? T.col : OEDEN.state === 'unread' ? '#c9b6ff' : '#9aa6bd';
+  $('edenFoe').textContent = T ? tr('敵：{0}（{1}）', tr(T.foe), tr(T.foeLong)) : tr('敵：ふだんの動き');
+  $('eden').classList.toggle('flash', OEDEN.flashT > 0);
+  const now = gesNow();
+  $('glog').innerHTML = GCFG.showLog ? GES.log.filter(l => now - l.t < 3).map(l => `<div style="opacity:${Math.max(0.2, 1 - (now - l.t) / 3)}">${l.text}</div>`).join('') : '';
+  $('hint').style.opacity = H.t < 20 ? 1 : 0;
+}
+
+// タイトルの後ろでも、戦いの様子を見せる
+ohNew();
+H.pl.y = ARENA.h / 2;
+for (let i = 0; i < 4; i++) { const a = i * 1.6 + 0.4, kind = i % 2 ? 'drone' : 'droid', D = FOE[kind];
+  H.enemies.push({ kind, x: H.pl.x + Math.cos(a) * 150, y: H.pl.y + Math.sin(a) * 190, hp: D.hp, maxhp: D.hp, r: D.r, st: 'walk', t: 9, face: a + Math.PI, spawnT: 0, hurt: 0, orbit: 1, sideCd: 0, bob: i }); }
+ohResize();
+ocamX = H.pl.x - OW / OS / 2; ocamY = H.pl.y - OH / OS * PL_SCREEN_Y;
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (running && !paused) {
+    ohUpdate(dt);
+    if (H.over) showResult();
+  }
+  ohDraw(); hud();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
