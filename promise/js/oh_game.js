@@ -196,9 +196,10 @@ function hurtFoe(e, dmg, ang, weapon) {
 // ---------- 敵 ----------
 function spawnFoes(dt) {
   H.spawnT -= dt;
-  if (H.spawnT > 0 || H.enemies.length >= 22) return;
+  const foes = clamp(GCFG.foes || 1, 0.1, 1);   // 敵の量（設定画面）
+  if (H.spawnT > 0 || H.enemies.length >= Math.max(2, Math.round(22 * foes))) return;
   const prog = H.t / OP.time;
-  H.spawnT = lerp(2.6, 1.0, prog);
+  H.spawnT = lerp(2.6, 1.0, prog) / foes;
   const n = 1 + (rnd() < prog ? 1 : 0) + (rnd() < prog * 0.5 ? 1 : 0);
   const p = H.pl;
   for (let i = 0; i < n; i++) {

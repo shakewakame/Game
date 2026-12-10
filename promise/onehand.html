@@ -156,7 +156,8 @@ Object.assign(EN, {
   '大きいと、ゆっくりのフリックが回避にならない': 'Too large and slow flicks will not dodge',
   '小さいと、移動中の急な方向転換が回避になりやすい': 'Too small and sharp turns while moving may dodge',
   '1回目を離してから2回目を押すまで': 'From the first release to the second press', '大きいと、移動の出だしがタップになりやすい': 'Too large and short moves count as taps',
-  '指をこれだけ離すと全速': 'Move the finger this far for full speed',
+  '指をこれだけ離すと全速': 'Move the finger this far for full speed', '敵の量': 'Enemy amount',
+  '1 が本番の想定。小さくすると、出てくる間隔が空き、同時に出る数も減る': '1 is the intended amount. Lower spawns enemies less often and caps how many are on screen',
 });
 document.documentElement.lang = LANG;
 document.title = tr('最後の約束') + (LANG === 'en' ? ' — one-hand test' : ' 片手操作テスト');
@@ -179,6 +180,7 @@ const SETS = [
   ['dblGap', 'ダブルタップの間隔', 0.15, 0.6, 0.01, '秒', '1回目を離してから2回目を押すまで'],
   ['tapMove', 'タップとみなす動きの最大', 4, 30, 1, 'px', '大きいと、移動の出だしがタップになりやすい'],
   ['stickR', 'スティックの半径', 30, 110, 1, 'px', '指をこれだけ離すと全速'],
+  ['foes', '敵の量', 0.1, 1, 0.05, '', '1 が本番の想定。小さくすると、出てくる間隔が空き、同時に出る数も減る'],
   ['showLog', '判定の記録を表示', 0, 1, 1, 'chk'],
 ];
 function renderSets() {

@@ -5,19 +5,26 @@
 const GCFG_DEFAULT = {
   tapMove: 12,      // タップとみなす、指の動きの最大（px）
   tapTime: 0.22,    // タップとみなす、押している時間の最大（秒）
-  dblGap: 0.30,     // 1回目のタップを離してから、2回目を押すまでの最大（秒）
+  dblGap: 0.15,     // 1回目のタップを離してから、2回目を押すまでの最大（秒）
   flickDist: 28,    // フリックとみなす、動きの最小（px）
   flickTime: 0.22,  // フリックとみなす、押している時間の最大（秒）
-  flickSpeed: 0.3,  // フリックとみなす、速さの最小（px / ミリ秒）
+  flickSpeed: 1.0,  // フリックとみなす、速さの最小（px / ミリ秒）
   midFlick: 1,      // 移動中に指を離さず素早くはらっても回避する（1 = する）
   midSpeed: 1.0,    // 移動中フリックの速さの最小（px / ミリ秒、直近0.06秒で測る）
   midDist: 36,      // 移動中フリックの動きの最小（直近0.06秒で、px）
   stickR: 56,       // スティックの半径（px）。これだけ離すと全速
   showLog: 1,       // 判定の結果を画面に出す
+  foes: 0.4,        // 敵の量（1 = 本番の想定。テストプレイ用に少なくできる）
+  v: 2,             // 設定の版。初期値を変えたら上げる
 };
 const GCFG_KEY = 'promise.onehand.cfg';
 const GCFG = { ...GCFG_DEFAULT };
-try { Object.assign(GCFG, JSON.parse(localStorage.getItem(GCFG_KEY) || '{}')); } catch (e) { }
+try {
+  const saved = JSON.parse(localStorage.getItem(GCFG_KEY) || '{}');
+  // 版が古い保存は、変えた初期値（フリックの速さ・ダブルタップの間隔・敵の量）だけ新しくする
+  if ((saved.v || 1) < 2) { delete saved.flickSpeed; delete saved.dblGap; delete saved.foes; saved.v = 2; }
+  Object.assign(GCFG, saved);
+} catch (e) { }
 function saveGcfg() { try { localStorage.setItem(GCFG_KEY, JSON.stringify(GCFG)); } catch (e) { } }
 
 // ゲームが読む値。dodge と swap は、読んだら消す
