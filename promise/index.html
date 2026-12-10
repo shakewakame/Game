@@ -5,73 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>最後の約束</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Shippori+Mincho:wght@700&display=swap" rel="stylesheet">
-<style>
-:root{--ink:#eef3ff;--dim:#9aa6bd;--blue:#6fd8ff;--red:#ff2240;--panel:rgba(10,14,24,.82)}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-html,body{margin:0;height:100%;overflow:hidden;background:#0b0f18;color:var(--ink);font-family:"Noto Sans JP","Hiragino Sans",sans-serif;touch-action:none}
-canvas{position:fixed;inset:0;display:block}
-#hud{position:fixed;inset:0;pointer-events:none}
-body.menu #hud,body.menu .touch,body.menu .keyhelp{display:none}
-.hp{position:absolute;left:max(14px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));width:min(190px,28vw)}
-.hp b{font-size:12px;letter-spacing:.1em;color:var(--blue)}
-.bar{height:9px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.25);border-radius:5px;overflow:hidden;margin-top:2px}
-#hpFill{height:100%;width:100%;background:linear-gradient(90deg,#3fa9ff,#8fe6ff);transition:width .15s}
-#hpFill.low{background:linear-gradient(90deg,#ff2240,#ff7a8a)}
-#talk{position:absolute;left:50%;transform:translateX(-50%);top:max(8px,env(safe-area-inset-top));width:min(620px,calc(100vw - 2*max(16px,env(safe-area-inset-left)) - 2*min(190px,28vw) - 24px));min-width:300px;
-  background:var(--panel);border:1px solid rgba(160,190,255,.25);border-radius:12px;padding:8px 14px 10px;pointer-events:auto}
-#talk{transition:opacity .15s}
-#talk:not(.block){padding:5px 12px 6px;background:rgba(10,14,24,.7)}
-#talk:not(.block) #talkText{font-size:14px;line-height:1.45}
-#talk.see{opacity:.22}
-#talk{display:flex;gap:10px;align-items:flex-start}
-.tbody{flex:1;min-width:0}
-#talkFace{width:54px;height:54px;border-radius:10px;object-fit:cover;background:#f4f5f7;flex:none;border:1px solid rgba(255,255,255,.35)}
-#talk:not(.block) #talkFace{width:38px;height:38px;border-radius:8px}
-#talk.radio #talkFace{filter:saturate(.6) brightness(1.05) contrast(1.05);box-shadow:0 0 0 2px rgba(111,216,255,.55)}
-#talkFace[hidden]{display:none}
-#talk.radio{border-color:rgba(111,216,255,.6);box-shadow:0 0 14px rgba(111,216,255,.25) inset}
-#talk.block::after{content:"▼";position:absolute;right:10px;bottom:4px;font-size:10px;color:var(--dim);animation:blink 1s infinite}
-#talk.glitch{animation:glitch .08s infinite;color:#ffb0bb}
-@keyframes blink{50%{opacity:.2}}
-@keyframes glitch{0%{transform:translateX(calc(-50% + 3px)) skewX(8deg)}50%{transform:translateX(calc(-50% - 4px))}100%{transform:translateX(-50%) skewX(-6deg)}}
-.name{font-size:12px;font-weight:900;letter-spacing:.08em;min-height:0}
-.name.leo{color:#8fc0ff}.name.riko{color:#7ff0d8}.name.noah{color:#e8e0ff}.name.sys{display:none}
-#talkText{font-size:15px;line-height:1.55;margin-top:1px;min-height:1.55em}
-/* タッチ操作 */
-#stickZone{position:fixed;left:0;top:0;width:50%;height:100%;pointer-events:auto}
-#knobBase{position:fixed;width:112px;height:112px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);transform:translate(-50%,-50%);pointer-events:none}
-#knob{position:absolute;left:50%;top:50%;width:48px;height:48px;border-radius:50%;background:rgba(200,230,255,.45)}
-.btns{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:200px;height:170px;pointer-events:none}
-.tb{position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(20,30,50,.55);color:#fff;font:900 13px/1 "Noto Sans JP",sans-serif;letter-spacing:.06em;
-  display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none}
-.tb.on{background:rgba(111,216,255,.45);transform:scale(.94)}
-#bBlade{right:0;bottom:0;width:92px;height:92px;border-color:rgba(255,240,190,.7)}
-#bDash{right:104px;bottom:6px;width:70px;height:70px;border-color:rgba(111,216,255,.7)}
-#bOk{right:22px;bottom:110px;width:58px;height:58px;border-color:rgba(140,255,190,.8);font-size:12px}
-.keyhelp{position:fixed;right:16px;bottom:12px;font-size:12px;color:var(--dim);text-align:right;line-height:1.7}
-body.key .touch{display:none}body:not(.key) .keyhelp{display:none}
-body.pad .touch{display:none}
-/* タイトル・結果 */
-.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 16px max(26px,env(safe-area-inset-bottom));
-  background:linear-gradient(180deg,rgba(8,10,18,.75) 0%,rgba(8,10,18,0) 35%,rgba(8,10,18,0) 55%,rgba(8,10,18,.85) 100%);text-align:center}
-.screen[hidden],#cine[hidden],#talk[hidden],#bOk[hidden],#knobBase[hidden]{display:none}
-.logo{position:absolute;top:max(18px,env(safe-area-inset-top));left:0;right:0}
-.logo h1{font-family:"Shippori Mincho",serif;font-size:clamp(30px,7vh,52px);margin:0;letter-spacing:.2em;text-shadow:0 0 18px rgba(255,34,64,.55)}
-.logo p{margin:4px 0 0;color:var(--dim);letter-spacing:.3em;font-size:12px}
-.go{font:900 17px "Noto Sans JP",sans-serif;padding:12px 44px;border-radius:99px;border:2px solid #fff;background:rgba(255,255,255,.08);color:#fff;letter-spacing:.15em;min-height:48px;cursor:pointer}
-.go:active{background:rgba(255,255,255,.25)}
-.sub{color:var(--dim);font-size:12px;margin-top:10px;line-height:1.6}
-#cine{position:fixed;inset:0;background:#05070c;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
-#cine h2{font-family:"Shippori Mincho",serif;font-size:clamp(22px,5vh,34px);margin:0;letter-spacing:.25em}
-#cine p{color:var(--dim);margin:8px 0 0;letter-spacing:.3em;font-size:13px}
-#result .card{background:var(--panel);border:1px solid rgba(160,190,255,.25);border-radius:14px;padding:14px 22px;margin-bottom:14px;max-width:420px}
-#result table{margin:6px auto 0;font-size:14px;border-collapse:collapse}
-#result td{padding:2px 10px}#result td:last-child{text-align:right;font-weight:900;color:var(--blue)}
-#rotate{position:fixed;inset:0;background:#0b0f18;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;font-weight:700;z-index:9}
-#rotate span{font-size:40px;display:inline-block;animation:rot 2s infinite}
-@keyframes rot{50%{transform:rotate(90deg)}}
-@media (orientation:portrait) and (max-width:700px){#rotate{display:flex}}
-</style>
+<link rel="stylesheet" href="css/main.css">
 </head>
 <body class="menu">
 <canvas id="cv"></canvas>

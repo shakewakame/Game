@@ -20,6 +20,13 @@ const ENEMY = {
   droid: { hp: 70, post: 70, r: 18, speed: 85, reach: 74, dmg: 20, heavyDmg: 30, windup: 0.55, heavyWind: 0.8, cool: [0.5, 1.1] },
 };
 
+// ---------- エデンの解析（eden.js を読みこんだページだけで動く。無ければ何もしない） ----------
+const NO_EDEN = { keep: 1, speed: 1, lead: 0, burst: 0, heavy: 0, jitter: 0 };
+const edenOn = () => typeof EDEN !== 'undefined' && EDEN.on;
+const edenMod = () => edenOn() ? EDEN.mod : NO_EDEN;
+function edenEv(k) { if (edenOn()) EDEN.ev(k); }
+function edenBlocks(e, ang, kind) { return edenOn() && EDEN.blocks(e, ang, kind); }
+
 // ---------- 状態 ----------
 let G;   // 1回のプレイの状態
 function newGame() {
@@ -47,11 +54,11 @@ const ZONES = [
 ];
 const REST = { x: 2170, y: 210 };   // 休憩所（ベンチと自販機）
 
-function spawn(kind, x, y, heavy) {
+function spawn(kind, x, y, heavy, opt) {
   const d = ENEMY[kind];
   const e = { kind, x, y, hp: d.hp, maxhp: d.hp, post: 0, maxpost: d.post, postIdle: 0, r: d.r,
     st: 'idle', t: rr(0.6, 1.4), face: Math.PI, broken: 0, heavy: !!heavy, atk: null, hurt: 0, walk: rr(0, 6),
-    spawnT: 0.6, bob: rr(0, 6) };
+    spawnT: 0.6, bob: rr(0, 6), ...(opt || {}) };   // opt：{ guard: 1 } など、ステージごとの特別な敵
   G.enemies.push(e);
   fxRing(x, y, '#ff3b4e', 40);
 }
@@ -137,7 +144,7 @@ function updatePlayer(dt, wdt) {
 
   // とどめ・BLADE
   if (IN.blade) {
-    const broken = nearestEnemy(p.x, p.y, 120, e => e.broken > 0);
+    const broken = nearestEnemy(p.x, p.y, 120, e => e.broken > 0 && !edenBlocks(e, angTo(p, e), 'finish'));
     if (broken) startFinisher(broken);
     else if (p.slash > 0) { if (p.step < 2 && p.slash < p.slashMax - 0.06) p.queued = true; }   // 振っている途中の入力は次の段へ
     else if (p.chainT > 0 && p.step < 2) startSlash(p.step + 1);
@@ -148,7 +155,7 @@ function updatePlayer(dt, wdt) {
     if (!dx && !dy) { dx = Math.cos(p.face); dy = Math.sin(p.face); }
     const m = Math.hypot(dx, dy); p.dashDx = dx / m; p.dashDy = dy / m;
     p.dash = P.dashTime; p.dashCd = P.dashCool; p.dashStart = G.t; p.justDone = false;
-    SFX.dash();
+    SFX.dash(); edenEv('dash');
     for (let i = 0; i < 6; i++) G.fx.push({ k: 'dust', x: p.x, y: p.y, vx: rr(-40, 40), vy: rr(-40, 40), t: 0.4, life: 0.4 });
   }
 
@@ -209,6 +216,7 @@ function startSlash(i) {
   if (t) p.face = angTo(p, t);
   else if (IN.mx || IN.my) p.face = Math.atan2(IN.my, IN.mx);
   if (C.spin) SFX.spin(); else SFX.slash(i);
+  edenEv('slash');
 }
 function inParry() { const p = G.pl; return p.slash > 0 && p.slash > p.slashMax - P.parryWin; }
 // いちばん早く届く攻撃までの秒数（はじくタイミングの目安を見せる）
@@ -226,7 +234,7 @@ function threat() {
 }
 function parryFx(fromAng) {
   const p = G.pl;
-  p.parried = true; G.stats.parry++;
+  p.parried = true; G.stats.parry++; edenEv('parry');
   SFX.parry(); buzz(30);
   G.hitstop = 0.09; G.shake = 8; G.flash = 0.6;
   const ang = fromAng + Math.PI;
@@ -246,14 +254,14 @@ function attackPlayer(dmg, fromAng, parryable, src) {
     return 'parry';
   }
   if (inJust() && !p.justDone) {
-    p.justDone = true; G.stats.just++;
+    p.justDone = true; G.stats.just++; edenEv('just');
     G.slow = P.slowTime; SFX.just(); buzz(15);
     pop(p.x, p.y - 40, tr('ジャスト回避！'), '#9ff0ff', 1.2);
     tutorialHook('just');
     return 'just';
   }
   if (playerInvuln()) return 'none';
-  p.hp -= dmg; p.inv = P.hurtInv;
+  p.hp -= dmg; p.inv = P.hurtInv; edenEv('hit');
   p.vx = 0; p.vy = 0; move(p, Math.cos(fromAng) * 26, Math.sin(fromAng) * 26, 14);
   SFX.hurt(); buzz(60); G.shake = 10; G.flash = 0.3;
   fxSpark(p.x, p.y - 10, 10, '#ff5a6a');
@@ -287,7 +295,7 @@ function startFinisher(e) {
   p.finisher = { e, t: 0, sx: p.x, sy: p.y }; p.slash = 0; p.dash = 0;
   p.face = angTo(p, e); G.slow = 0;
   SFX.finish(); buzz(80);
-  G.stats.finish++;
+  G.stats.finish++; edenEv('finish');
 }
 function updateFinisher(dt) {
   const p = G.pl, f = p.finisher, e = f.e;
@@ -309,6 +317,7 @@ function updateFinisher(dt) {
 // ---------- 敵 ----------
 function damage(e, dmg, post, ang) {
   if (e.hp <= 0) return;
+  if (edenBlocks(e, ang, 'hit')) return;   // 盾・解析ロックで防がれた
   if (e.broken > 0) dmg *= 1.5;
   e.hp -= dmg; e.hurt = 0.12;
   e.x += Math.cos(ang) * 4; e.y += Math.sin(ang) * 4;
@@ -347,25 +356,32 @@ function updateEnemy(e, dt) {
   }
   if (e.postIdle > 1.6) e.post = Math.max(0, e.post - dt * 10);
   const dp = dist(e, p), ang = angTo(e, p);
+  const M = edenMod();   // エデンの解析で変わる敵の構え
   if (p.dead) { e.st = 'idle'; }
   if (e.kind === 'drone') {
     if (e.st !== 'charge') e.face = ang;
     // 一定の距離をたもって、横に回りこむ
-    const want = d.keep - dp;
+    const want = d.keep * M.keep - dp;
     let mx = -Math.cos(ang) * Math.sign(want) * (Math.abs(want) > 30 ? 1 : 0);
     let my = -Math.sin(ang) * Math.sign(want) * (Math.abs(want) > 30 ? 1 : 0);
     e.orbit = e.orbit || (rnd() < 0.5 ? 1 : -1);
     mx += -Math.sin(ang) * 0.5 * e.orbit; my += Math.cos(ang) * 0.5 * e.orbit;
-    const sp = e.st === 'charge' ? 0.2 : 1;
+    const sp = (e.st === 'charge' ? 0.2 : 1) * M.speed;
     move(e, mx * d.speed * sp * dt, my * d.speed * sp * dt, e.r);
     if (e.st === 'idle') {
       e.t -= dt;
       if (e.t <= 0 && dp < 420 && !p.dead) { e.st = 'charge'; e.t = d.charge; SFX.charge(); }
     } else if (e.st === 'charge') {
       e.t -= dt;
-      if (e.t > 0.18) e.face = ang;   // 撃つ直前に狙いを固定（避けられるように）
+      if (e.t > 0.18) {   // 撃つ直前に狙いを固定（避けられるように）
+        // 予測：プレイヤーの動きから、弾が届くころの位置を狙う
+        if (M.lead) { const k = dp / d.shotSpeed * M.lead; e.face = Math.atan2(p.y + p.vy * k - e.y, p.x + p.vx * k - e.x); }
+        else e.face = ang;
+      }
       if (e.t <= 0) {
-        e.st = 'idle'; e.t = rr(...d.cool);
+        // 攻撃寄り：すこし間をおいて2発目（はじくタイミングをずらす）
+        if (M.burst && !e.second) { e.second = true; e.st = 'charge'; e.t = rr(0.3, 0.55); }
+        else { e.second = false; e.st = 'idle'; e.t = rr(...d.cool); }
         G.shots.push({ from: 'en', owner: e, x: e.x + Math.cos(e.face) * 18, y: e.y + Math.sin(e.face) * 18,
           vx: Math.cos(e.face) * d.shotSpeed, vy: Math.sin(e.face) * d.shotSpeed, r: 8, dmg: d.shotDmg, t: 3, col: '#ff3b4e' });
         SFX.shot();
@@ -375,10 +391,10 @@ function updateEnemy(e, dt) {
     if (e.st === 'idle' || e.st === 'walk') {
       e.face = ang;
       e.t -= dt;
-      if (dp > d.reach - 8) { move(e, Math.cos(ang) * d.speed * dt, Math.sin(ang) * d.speed * dt, e.r); e.walk += dt * 8; }
+      if (dp > d.reach - 8) { move(e, Math.cos(ang) * d.speed * M.speed * dt, Math.sin(ang) * d.speed * M.speed * dt, e.r); e.walk += dt * 8 * M.speed; }
       if (e.t <= 0 && dp < d.reach + 30 && !p.dead) {
-        const heavy = e.heavy && rnd() < 0.35;
-        e.st = 'windup'; e.atk = heavy ? 'heavy' : 'slash'; e.t = heavy ? d.heavyWind : d.windup;
+        const heavy = rnd() < (e.heavy ? 0.35 : 0) + M.heavy;
+        e.st = 'windup'; e.atk = heavy ? 'heavy' : 'slash'; e.t = (heavy ? d.heavyWind : d.windup) + rr(0, M.jitter);
         if (heavy) { SFX.alarm(); tutorialHook('heavySeen'); } else SFX.charge();
       }
     } else if (e.st === 'windup') {
@@ -456,7 +472,7 @@ function reflectShot(s) {
   const o = s.owner && s.owner.hp > 0 ? s.owner : nearestEnemy(p.x, p.y, 600);
   const a = o ? angTo(s, o) : Math.atan2(-s.vy, -s.vx);
   s.from = 'ref'; s.vx = Math.cos(a) * 650; s.vy = Math.sin(a) * 650; s.t = 1.5; s.col = '#fff2a8'; s.r = 9;
-  G.stats.reflect++;
+  G.stats.reflect++; edenEv('reflect');
   tutorialHook('reflect');
 }
 // 壁・柵・封鎖に当たらないよう動かす

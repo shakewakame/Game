@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>最後の約束 解析テスト</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Shippori+Mincho:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/main.css">
+<style>
+/* エデンの解析メーター（右上） */
+#eden{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));width:min(190px,28vw);
+  background:rgba(10,14,24,.72);border:1px solid rgba(255,80,100,.35);border-radius:10px;padding:6px 9px 7px;font-size:11px;transition:box-shadow .2s}
+#eden[hidden]{display:none}
+#eden.flash{box-shadow:0 0 0 2px rgba(255,60,80,.8),0 0 18px rgba(255,40,60,.6)}
+#eden .hd{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+#eden .hd b{color:#ff6b7a;letter-spacing:.12em;font-size:10px}
+#edenState{font-weight:900;font-size:14px}
+#eden .row{display:grid;grid-template-columns:3.6em 1fr 2.6em;align-items:center;gap:4px;margin-top:2px;color:var(--dim)}
+#eden .row .bar{height:6px;margin:0}
+#eden .row i{display:block;height:100%;width:0;transition:width .25s}
+#eden .row span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+#edenFoe{margin-top:4px;color:#ff9aa5;font-weight:700;line-height:1.35}
+#goal{position:absolute;left:max(14px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 34px);width:min(190px,28vw);
+  font-size:11px;line-height:1.4;color:#ffe9a0;background:rgba(10,14,24,.6);border-radius:8px;padding:4px 7px}
+/* ステージ選択 */
+#select{justify-content:center;background:rgba(8,10,18,.72)}
+#select h2{font-family:"Shippori Mincho",serif;letter-spacing:.2em;margin:0 0 4px;font-size:clamp(20px,5vh,28px)}
+.cards{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:8px 0}
+.st{width:min(220px,30vw);min-width:170px;text-align:left;background:var(--panel);border:1px solid rgba(160,190,255,.3);border-radius:12px;padding:10px 12px;color:var(--ink);font:inherit;cursor:pointer}
+.st:active{background:rgba(40,60,100,.9)}
+.st .no{color:#ff6b7a;font-size:11px;font-weight:900;letter-spacing:.1em}
+.st .nm{font-weight:900;font-size:16px;margin:2px 0}
+.st .gl{font-size:11px;color:var(--dim);line-height:1.45;min-height:3em}
+.stars{color:#ffd36b;letter-spacing:.15em;font-size:15px}
+.stars .off{color:rgba(255,255,255,.2)}
+#result{justify-content:center}
+#result .card{max-width:min(560px,94vw);padding:10px 18px}
+#starRows{margin:6px 0;text-align:left;font-size:13px;line-height:1.7}
+#styleRows{font-size:12px;color:var(--dim)}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.btnrow .go{padding:10px 26px;font-size:15px;min-height:44px}
+</style>
+</head>
+<body class="menu">
+<canvas id="cv"></canvas>
+<div id="hud">
+  <div class="hp"><b id="hpName">LEO</b><div class="bar"><div id="hpFill"></div></div></div>
+  <div id="goal"></div>
+  <div id="talk" hidden><img id="talkFace" alt=""><div class="tbody"><div id="talkName" class="name"></div><div id="talkText"></div></div></div>
+  <div id="eden" hidden>
+    <div class="hd"><b>EDEN</b><span id="edenState"></span></div>
+    <div class="row"><span data-t>回避型</span><div class="bar"><i id="eb_evade" style="background:#7fe8ff"></i></div><span id="ep_evade"></span></div>
+    <div class="row"><span data-t>迎撃型</span><div class="bar"><i id="eb_parry" style="background:#fff2a8"></i></div><span id="ep_parry"></span></div>
+    <div class="row"><span data-t>突撃型</span><div class="bar"><i id="eb_rush" style="background:#ffa07a"></i></div><span id="ep_rush"></span></div>
+    <div class="row"><span data-t>慎重型</span><div class="bar"><i id="eb_careful" style="background:#9fffc0"></i></div><span id="ep_careful"></span></div>
+    <div id="edenFoe"></div>
+  </div>
+</div>
+<div id="stickZone" class="touch"></div>
+<div id="knobBase" hidden><div id="knob"></div></div>
+<div class="btns touch">
+  <div class="tb" id="bDash">DASH</div>
+  <div class="tb" id="bBlade">BLADE</div>
+  <div class="tb" id="bOk" hidden>休む</div>
+</div>
+<div class="keyhelp" id="keyhelp"></div>
+<div id="cine" hidden></div>
+
+<section class="screen" id="title">
+  <div class="logo"><h1 data-t>最後の約束</h1><p id="subLogo">— THE LAST PROMISE —</p></div>
+  <button class="go" id="start" data-t>はじめる</button>
+  <div class="sub" data-t>試作版：エデンの解析テスト（3ステージ・各2〜4分）</div>
+</section>
+<section class="screen" id="select" hidden>
+  <h2 data-t>ステージ選択</h2>
+  <div class="sub" style="margin:0" data-t>エデンは、あなたの直近の戦い方を解析して、敵の動きを変えてきます。</div>
+  <div class="cards" id="cards"></div>
+</section>
+<section class="screen" id="result" hidden>
+  <div class="card">
+    <div style="font-weight:900;letter-spacing:.1em" id="resTitle"></div>
+    <div id="starRows"></div>
+    <div id="styleRows"></div>
+  </div>
+  <div class="btnrow">
+    <button class="go" id="next" data-t>次のステージ</button>
+    <button class="go" id="again" data-t>もう一度</button>
+    <button class="go" id="toSelect" data-t>ステージ選択</button>
+  </div>
+</section>
+<div id="rotate"><span>📱</span><div data-t>横向きにして遊んでください</div></div>
+
+<script src="js/core.js"></script>
+<script src="js/game.js"></script>
+<script src="js/eden.js"></script>
+<script src="js/draw.js"></script>
+<script>
+'use strict';
+// 解析テスト：エデンの学習（設計書 5-2）を、短いステージ3つで確かめる試作
+const NAMES = { leo: 'レオ', riko: 'リコ', noah: 'ノア', eden: 'エデン', sys: '' };
+
+// ---------- ステージ ----------
+// waves の敵：[種類, x, y, 重装か, 特別な設定]
+const X0 = 420, X1 = 1140;
+const STAGES = [
+  {
+    name: 'エデンの目', goal: 'エデンに、3種類以上の型を見せよう',
+    intro: [
+      { who: 'eden', text: '……警備官レオの戦闘記録を取得。解析を開始します。', radio: 1 },
+      { who: 'riko', text: 'レオさん、気をつけて！エデンが、わたしたちの戦い方を見ています！' },
+      { who: 'sys', text: '右上のメーターが、エデンの解析。あなたの直近の戦い方が「型」に分けられ、敵はその型の対策をしてくる。' },
+      { who: 'sys', text: 'DASH が多いと回避型、パリィが多いと迎撃型、斬りこむと突撃型、離れて撃つと慎重型。わざと変えてみよう。' },
+    ],
+    waves: [
+      [['drone', 950, 250], ['droid', 1000, 390]],
+      [['drone', 1050, 220], ['drone', 1000, 450], ['droid', 900, 330]],
+      [['droid', 950, 260, 1], ['droid', 1020, 420], ['drone', 1100, 330]],
+    ],
+    star3: { text: '3種類以上の型と判定される', ok: r => r.seen >= 3 },
+  },
+  {
+    name: '盾の警備隊', goal: '盾は正面の攻撃を防ぐ。エデンに「迎撃型」と思わせて、盾を下ろさせよう',
+    intro: [
+      { who: 'riko', text: '盾を持ったドロイドです！正面からは、斬ってもレーザーでも通りません！' },
+      { who: 'eden', text: '対象の反撃傾向が低い場合、防御を優先します。', radio: 1 },
+      { who: 'riko', text: '……ということは、はじいてばかりの相手には、盾を下ろして攻めてくるはずです！' },
+      { who: 'sys', text: 'パリィを重ねて「迎撃型」と判定されると、盾のドロイドは盾を下ろす。DASH で背中に回っても斬れる。' },
+    ],
+    waves: [
+      [['droid', 980, 320, 0, { guard: 1 }]],
+      [['droid', 950, 250, 0, { guard: 1 }], ['droid', 1020, 420, 0, { guard: 1 }]],
+      [['droid', 960, 330, 1, { guard: 1 }], ['drone', 1080, 220], ['droid', 1060, 440, 0, { guard: 1 }]],
+    ],
+    star3: { text: '「迎撃型」と判定されてクリア', ok: r => r.seenParry },
+  },
+  {
+    name: '解析不能', goal: '敵は「解析ロック」で守られている。2つ以上の戦い方を混ぜて、エデンに読ませるな',
+    lock: true,
+    intro: [
+      { who: 'eden', text: '解析ロックを展開。対象の行動が読めるかぎり、本機群は損傷しません。', radio: 1 },
+      { who: 'leo', text: '読めるかぎり、か。……なら、読ませなければいい。' },
+      { who: 'sys', text: 'メーターが「解析不能」のあいだだけ、敵に攻撃が通る。いちばん多い型が50%未満で、2番目と差が小さいと解析不能になる。' },
+    ],
+    waves: [
+      [['drone', 960, 240], ['droid', 1000, 400]],
+      [['droid', 950, 300, 1], ['drone', 1050, 200], ['drone', 1060, 460]],
+    ],
+    star3: { text: '戦闘時間90秒以内にクリア', ok: r => r.time <= 90 },
+  },
+];
+const SAVE_KEY = 'promise.analysis.stars';
+const best = JSON.parse(localStorage.getItem(SAVE_KEY) || '[]');
+
+Object.assign(EN, {
+  '最後の約束': 'The Last Promise', 'はじめる': 'START', 'レオ': 'Leo', 'リコ': 'Riko', 'ノア': 'Noah', 'エデン': 'EDEN',
+  '試作版：エデンの解析テスト（3ステージ・各2〜4分）': 'Prototype: EDEN analysis test (3 stages, 2–4 min each)',
+  'ステージ選択': 'Select stage', 'エデンは、あなたの直近の戦い方を解析して、敵の動きを変えてきます。': 'EDEN analyzes how you have been fighting and changes how enemies fight you.',
+  '次のステージ': 'NEXT', 'もう一度': 'RETRY', '横向きにして遊んでください': 'Please turn your phone sideways', '休む': 'Rest',
+  'エデンの目': 'Eye of EDEN', '盾の警備隊': 'Shield Squad', '解析不能': 'UNREADABLE',
+  'エデンに、3種類以上の型を見せよう': 'Show EDEN at least 3 different styles',
+  '盾は正面の攻撃を防ぐ。エデンに「迎撃型」と思わせて、盾を下ろさせよう': 'Shields block frontal attacks. Make EDEN read you as a Parrier so they lower them',
+  '敵は「解析ロック」で守られている。2つ以上の戦い方を混ぜて、エデンに読ませるな': 'Enemies are under ANALYSIS LOCK. Mix two or more styles so EDEN cannot read you',
+  '3種類以上の型と判定される': 'Get read as 3+ styles', '「迎撃型」と判定されてクリア': 'Clear after being read as a Parrier',
+  '戦闘時間90秒以内にクリア': 'Clear within 90 s of combat', 'クリア': 'Clear', '被弾3回以内': 'Take 3 hits or fewer',
+  'ステージ{0}　クリア！': 'Stage {0} cleared!', 'あなたの戦い方（ステージ全体）': 'Your style (whole stage)',
+  '被弾 {0}回　やられた {1}回　戦闘時間 {2}秒': 'Hits {0} · Defeats {1} · Combat {2} s', 'STAGE {0}': 'STAGE {0}',
+  '移動': 'Move', '決定': 'OK', 'エリア制圧！': 'Area secured!', 'まだ来ます！': 'More coming!',
+});
+document.documentElement.lang = LANG;
+document.title = tr('最後の約束') + (LANG === 'en' ? ' — EDEN test' : ' 解析テスト');
+if (LANG === 'en') document.getElementById('subLogo').textContent = '— 最後の約束 —';
+document.querySelectorAll('[data-t]').forEach(el => el.textContent = tr(el.textContent.trim()));
+const $ = id => document.getElementById(id);
+$('keyhelp').innerHTML = `${tr('移動')}：WASD / ←↑↓→<br>BLADE：J / Z　DASH：K / X / Space<br>${tr('決定')}：Enter`;
+
+bindStick($('stickZone'), $('knobBase'), $('knob'));
+bindTouchButton($('bBlade'), 'blade');
+bindTouchButton($('bDash'), 'dash');
+bindTouchButton($('bOk'), 'ok');
+$('talk').addEventListener('pointerdown', e => { e.stopPropagation(); talkTap(); });
+$('stickZone').addEventListener('pointerdown', () => { if (running && G.block) talkTap(); }, true);
+
+// 休憩所はこのテストでは使わない。操作の説明も1章で済んでいる前提
+REST.x = -9999;
+for (const k of ['parry', 'reflect', 'just', 'break', 'finish']) tutSeen[k] = true;
+
+let running = false, cur = 0, fightT = 0, token = 0;
+function setDeviceClass() { document.body.classList.toggle('key', IN.device === 'key'); document.body.classList.toggle('pad', IN.device === 'pad'); }
+
+const STORY = {
+  stageIntro() { say(STAGES[cur].intro, true); },
+  stageClear() {
+    G.done = true;
+    say([{ who: 'riko', text: 'エリア制圧！' }]);
+    const my = ++token;
+    setTimeout(() => { if (my === token && running) showResult(); }, 1600);
+  },
+};
+
+function showScreen(id) {
+  for (const s of ['title', 'select', 'result']) $(s).hidden = s !== id;
+  document.body.classList.toggle('menu', !!id);
+}
+function starsHtml(n) { return '★'.repeat(n) + `<span class="off">${'★'.repeat(3 - n)}</span>`; }
+function showSelect() {
+  running = false; EDEN.on = false; token++;
+  $('cards').innerHTML = STAGES.map((s, i) => `<button class="st" data-i="${i}">
+    <div class="no">${tr('STAGE {0}', i + 1)}</div><div class="nm">${tr(s.name)}</div>
+    <div class="gl">${tr(s.goal)}</div><div class="stars">${starsHtml(best[i] || 0)}</div></button>`).join('');
+  $('cards').querySelectorAll('.st').forEach(b => b.addEventListener('click', () => begin(+b.dataset.i)));
+  showScreen('select');
+}
+
+function begin(i) {
+  unlockAudio();
+  try { if (matchMedia('(pointer:coarse)').matches && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }); } catch (e) { }
+  cur = i; token++;
+  const st = STAGES[i];
+  newGame(); camX = 0;
+  ZONES.length = 0;
+  ZONES.push({ x0: X0, x1: X1, waves: st.waves, intro: 'stageIntro', outro: 'stageClear' });
+  G.pl.x = X0 + 120; G.pl.y = 330; G.checkX = G.pl.x; G.checkY = G.pl.y;
+  G.riko.x = G.pl.x - 50; G.riko.y = 350;
+  EDEN.reset(); EDEN.lock = !!st.lock; EDEN.on = true;
+  $('goal').textContent = tr(st.goal);
+  fightT = 0;
+  showScreen(null);
+  running = true;
+}
+
+function showResult() {
+  running = false; EDEN.on = false;
+  const st = STAGES[cur];
+  const r = { seen: EDEN.seen.size, seenParry: EDEN.seen.has('parry'), time: Math.round(fightT), hits: EDEN.hits };
+  const conds = [[tr('クリア'), true], [tr('被弾3回以内'), r.hits <= 3], [tr(st.star3.text), st.star3.ok(r)]];
+  const n = conds.filter(c => c[1]).length;
+  best[cur] = Math.max(best[cur] || 0, n);
+  localStorage.setItem(SAVE_KEY, JSON.stringify(best));
+  $('resTitle').innerHTML = `${tr('ステージ{0}　クリア！', cur + 1)}　<span class="stars">${starsHtml(n)}</span>`;
+  $('starRows').innerHTML = conds.map(c => `<div>${c[1] ? '★' : '☆'} ${c[0]}</div>`).join('') +
+    `<div style="color:var(--dim);font-size:12px">${tr('被弾 {0}回　やられた {1}回　戦闘時間 {2}秒', r.hits, G.stats.deaths, r.time)}</div>`;
+  const { tot } = EDEN.shares(EDEN.all);
+  $('styleRows').textContent = tr('あなたの戦い方（ステージ全体）') + '：' +
+    EDEN_KEYS.map(k => `${tr(EDEN_TYPES[k].name)} ${tot ? Math.round(EDEN.all[k] / tot * 100) : 0}%`).join('　');
+  $('next').hidden = cur >= STAGES.length - 1;
+  showScreen('result');
+}
+
+$('start').addEventListener('click', showSelect);
+$('next').addEventListener('click', () => begin(cur + 1));
+$('again').addEventListener('click', () => begin(cur));
+$('toSelect').addEventListener('click', showSelect);
+addEventListener('keydown', e => {
+  if (running || (e.code !== 'Enter' && e.code !== 'Space')) return;
+  if (!$('title').hidden) showSelect();
+  else if (!$('select').hidden) { const i = STAGES.findIndex((s, k) => (best[k] || 0) < 3); begin(i < 0 ? 0 : i); }
+  else if (!$('result').hidden) begin($('next').hidden ? cur : cur + 1);
+});
+
+// タイトル画面の後ろでも、街とキャラクターを見せる
+newGame();
+G.pl.x = 300; G.pl.y = 330; G.pl.face = 0.3; G.riko.x = 250; G.riko.y = 350; G.riko.face = 0;
+spawn('droid', 560, 260, 0, { guard: 1 }); spawn('drone', 640, 400);
+G.fx = [];
+resize();
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (running) {
+    update(dt);
+    EDEN.update(dt);
+    if (G.zone >= 0 && !G.block && !G.done) fightT += dt;
+  }
+  setDeviceClass();
+  draw();
+  EDEN.hud();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

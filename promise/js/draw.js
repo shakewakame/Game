@@ -164,6 +164,9 @@ function draw() {
     else if (n.k === 'ghostE') { const f = n.o; cx.globalAlpha = f.t / f.life * 0.35; cx.fillStyle = '#ff3b4e'; cx.beginPath(); cx.ellipse(f.x, f.y - 20, 14, 22, 0, 0, 7); cx.fill(); cx.globalAlpha = 1; }
   }
 
+  // エデンの解析：盾・解析ロック・敵の構え（解析のページだけ）
+  if (edenOn()) EDEN.drawWorld();
+
   // 弾
   for (const s of G.shots) {
     cx.save();
