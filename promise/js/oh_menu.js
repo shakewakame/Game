@@ -32,8 +32,8 @@ const ICON = {
 const lnsvg = (k, cls = '') => `<svg class="ic ln ${cls}" viewBox="0 0 24 24">${ICON[k]}</svg>`;
 // ひし形の枠（白い線・黒っぽい面）
 const CUR = { cr: ['credit', () => SAVE.cr || 0, 'クレジット'], dia: ['epart', () => SAVE.dia || 0, '装備パーツ'] };
-// 所持数の四角い枠。左端にひし形のアイコンが重なる。＋はショップ（準備中）
-const curBox = k => `<span class="cur" title="${tr(CUR[k][2])}"><span class="curIc">${DIAMOND}${lnsvg(CUR[k][0])}</span><b>${CUR[k][1]().toLocaleString('en-US')}</b><button class="hplus" data-soon="ショップ" aria-label="+">${lnsvg('plus')}</button></span>`;
+// 所持数の四角い枠。左端に通貨のアイコンが重なる。＋はショップ（準備中）
+const curBox = k => `<span class="cur" title="${tr(CUR[k][2])}"><span class="curIc">${lnsvg(CUR[k][0])}</span><b>${CUR[k][1]().toLocaleString('en-US')}</b><button class="hplus" data-soon="ショップ" aria-label="+">${lnsvg('plus')}</button></span>`;
 const cIc = k => lnsvg(CUR[k][0], 'sm');
 // 上の段に出す通貨（ホームは自分で出す）
 const TOP_CUR = { box: ['cr'], gacha: ['cr', 'dia'] };
