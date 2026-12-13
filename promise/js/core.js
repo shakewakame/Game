@@ -116,7 +116,7 @@ function unlockAudio() {
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
     master = AC.createGain(); master.gain.value = 0.5; master.connect(AC.destination);
-    startAmbience();
+    // 低い持続音（街のうなり）は耳が疲れるので鳴らさない。戻すときは startAmbience() を呼ぶ
   } catch (e) { AC = null; }
 }
 function tone(type, f0, f1, dur, vol = 0.3, delay = 0) {
