@@ -29,7 +29,7 @@ const lnsvg = (k, cls = '') => `<svg class="ic ln ${cls}" viewBox="0 0 24 24">${
 // ひし形の枠（白い線・黒っぽい面）
 const DIAMOND = '<svg class="dmd" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="50,1.5 98.5,50 50,98.5 1.5,50"/></svg>';
 const svg = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24">${ICON[k]}</svg>`;
-const TABS = [['home', 'ホーム'], ['box', '装備'], ['battle', '戦闘'], ['gacha', '整備室'], ['opt', 'オプション']];
+const TABS = [['home', 'ホーム'], ['box', '装備'], ['battle', '出撃'], ['gacha', '整備室'], ['opt', 'オプション']];
 let tab = 'home', boxFilter = 'all';
 
 // タブの切り替え：前のページがぼやけて消え → 何もない間 → 新しいページが静かに現れる（音は出さない）
