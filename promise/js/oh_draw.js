@@ -111,7 +111,7 @@ function ohDraw() {
   c.restore();
 
   // 画面全体の色
-  if (H.slow > 0) { c.fillStyle = 'rgba(60,140,255,.13)'; c.fillRect(0, 0, OW, OH); }
+  drawRush(c);
   if (H.flash > 0) { c.fillStyle = `rgba(255,60,80,${H.flash * 0.3})`; c.fillRect(0, 0, OW, OH); }
   // 指のスティック（画面の座標）
   const t = GES.touch;
@@ -202,4 +202,28 @@ function ohBar(c, e) {
   if (e.hp >= e.maxhp) return;
   c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(e.x - 15, e.y + e.r + 5, 30, 4);
   c.fillStyle = '#ff5a6a'; c.fillRect(e.x - 15, e.y + e.r + 5, 30 * Math.max(0, e.hp / e.maxhp), 4);
+}
+
+// ラッシュ中の画面：青く沈んだ色、まわりの暗がり、残り時間の棒と連撃の数（画面の座標で描く）
+function drawRush(c) {
+  if (!(H.rush > 0)) return;
+  const k = Math.min(1, H.rush / RUSH.endT), T = H.t;
+  c.save();
+  c.fillStyle = `rgba(40,90,200,${0.16 * k})`; c.fillRect(0, 0, OW, OH);
+  const g = c.createRadialGradient(OW / 2, OH / 2, Math.min(OW, OH) * 0.3, OW / 2, OH / 2, Math.max(OW, OH) * 0.75);
+  g.addColorStop(0, 'rgba(10,20,60,0)'); g.addColorStop(1, `rgba(10,20,60,${0.55 * k})`);
+  c.fillStyle = g; c.fillRect(0, 0, OW, OH);
+  // 残り時間の棒
+  const w = OW * 0.5, x = (OW - w) / 2, y = OH * 0.7;
+  c.globalAlpha = k;
+  c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(x, y, w, 8);
+  c.fillStyle = '#7fe8ff'; c.shadowColor = '#3fd8ff'; c.shadowBlur = 10; c.fillRect(x, y, w * H.rush / RUSH.time, 8); c.shadowBlur = 0;
+  c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = 'rgba(10,10,30,.85)';
+  c.font = '900 22px "Hiragino Sans","Noto Sans JP",sans-serif';
+  const s = 1 + Math.max(0, Math.sin(T * 14)) * 0.08;
+  c.save(); c.translate(OW / 2, y - 14); c.scale(s, s);
+  const msg = H.rushHits > 0 ? tr('{0} 連撃', H.rushHits) : tr('タップで連打！');
+  c.strokeText(msg, 0, 0); c.fillStyle = H.rushHits > 0 ? '#ffe08a' : '#bff6ff'; c.fillText(msg, 0, 0);
+  c.restore();
+  c.restore();
 }

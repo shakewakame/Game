@@ -158,7 +158,7 @@ Object.assign(EN, {
   '大きいと、ゆっくりのフリックが回避にならない': 'Too large and slow flicks will not dodge',
   '小さいと、移動中の急な方向転換が回避になりやすい': 'Too small and sharp turns while moving may dodge',
   '1回目を離してから2回目を押すまで': 'From the first release to the second press', '大きいと、移動の出だしがタップになりやすい': 'Too large and short moves count as taps',
-  '指をこれだけ離すと全速': 'Move the finger this far for full speed', '敵の量': 'Enemy amount', 'カメラの角度': 'Camera angle', 'カメラの寄り': 'Camera zoom', '倍': 'x', '大きいほどキャラが大きく、見える範囲は狭くなる': 'Higher makes characters bigger but shows less around you', '真上から見る（前の表示）': 'Straight top-down view (old)',
+  '指をこれだけ離すと全速': 'Move the finger this far for full speed', '敵の最大の数': 'Max enemies', '同時に画面にいる敵の上限。本番は 20 くらいを想定': 'Most enemies at once. The real game will have about 20', '敵が出てくる間隔': 'Spawn interval', '最初の間隔。時間がたつと、最後は4割まで短くなる': 'Starting interval. It shrinks to 40% by the end', 'カメラの角度': 'Camera angle', 'カメラの寄り': 'Camera zoom', '倍': 'x', '大きいほどキャラが大きく、見える範囲は狭くなる': 'Higher makes characters bigger but shows less around you', '真上から見る（前の表示）': 'Straight top-down view (old)',
   '地面から見下ろす角度。小さいほど横から、大きいほど真上から見る': 'How steeply the camera looks down. Lower is more from the side, higher is more from above',
   '1 が本番の想定。小さくすると、出てくる間隔が空き、同時に出る数も減る': '1 is the intended amount. Lower spawns enemies less often and caps how many are on screen',
 });
@@ -186,7 +186,8 @@ const SETS = [
   ['cam', 'カメラの角度', 35, 85, 1, '°', '地面から見下ろす角度。小さいほど横から、大きいほど真上から見る'],
   ['zoom', 'カメラの寄り', 0.8, 1.8, 0.05, '倍', '大きいほどキャラが大きく、見える範囲は狭くなる'],
   ['flat', '真上から見る（前の表示）', 0, 1, 1, 'chk'],
-  ['foes', '敵の量', 0.1, 1, 0.05, '', '1 が本番の想定。小さくすると、出てくる間隔が空き、同時に出る数も減る'],
+  ['foeMax', '敵の最大の数', 1, 30, 1, '体', '同時に画面にいる敵の上限。本番は 20 くらいを想定'],
+  ['foeGap', '敵が出てくる間隔', 0.5, 8, 0.1, '秒', '最初の間隔。時間がたつと、最後は4割まで短くなる'],
   ['showLog', '判定の記録を表示', 0, 1, 1, 'chk'],
 ];
 function renderSets() {

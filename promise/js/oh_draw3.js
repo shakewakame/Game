@@ -158,7 +158,7 @@ function ohDraw3() {
   c.globalAlpha = 1;
   c.restore();
 
-  if (H.slow > 0) { c.fillStyle = 'rgba(60,140,255,.13)'; c.fillRect(0, 0, OW, OH); }
+  drawRush(c);
   if (H.flash > 0) { c.fillStyle = `rgba(255,60,80,${H.flash * 0.3})`; c.fillRect(0, 0, OW, OH); }
   // 指のスティック（画面の座標）
   const t = GES.touch;

@@ -17,15 +17,17 @@ const GCFG_DEFAULT = {
   cam: 55,          // 斜め上から見下ろす角度（度）。90 に近いほど真上
   zoom: 1.3,        // 斜めの表示の寄り（大きいほどキャラが大きく、見える範囲は狭い）
   flat: 0,          // 1 = 前の真上からの表示
-  foes: 0.4,        // 敵の量（1 = 本番の想定。テストプレイ用に少なくできる）
-  v: 2,             // 設定の版。初期値を変えたら上げる
+  foeMax: 6,        // 同時に出る敵の最大の数（本番の想定は 20 くらい）
+  foeGap: 3.0,      // 敵が出てくる間隔（秒）。時間がたつと最後は4割まで短くなる
+  v: 3,             // 設定の版。初期値を変えたら上げる
 };
 const GCFG_KEY = 'promise.onehand.cfg';
 const GCFG = { ...GCFG_DEFAULT };
 try {
   const saved = JSON.parse(localStorage.getItem(GCFG_KEY) || '{}');
   // 版が古い保存は、変えた初期値（フリックの速さ・ダブルタップの間隔・敵の量）だけ新しくする
-  if ((saved.v || 1) < 2) { delete saved.flickSpeed; delete saved.dblGap; delete saved.foes; saved.v = 2; }
+  if ((saved.v || 1) < 2) { delete saved.flickSpeed; delete saved.dblGap; saved.v = 2; }
+  if (saved.v < 3) { delete saved.foes; saved.v = 3; }   // 敵の量を「最大の数」と「間隔」に分けた
   Object.assign(GCFG, saved);
 } catch (e) { }
 function saveGcfg() { try { localStorage.setItem(GCFG_KEY, JSON.stringify(GCFG)); } catch (e) { } }
@@ -35,6 +37,8 @@ const GES = {
   mx: 0, my: 0,          // 移動（-1〜1）
   dodge: null,           // { dx, dy }：回避の向き
   swap: false,           // 武器の切り替え
+  taps: 0,               // ラッシュ中のタップの回数（読んだら消す）
+  rush: false,           // ラッシュ中か（ゲームが書く）
   touch: null,           // 今の指：{ ox, oy, cx, cy }（画面の座標、スティックの描画用）
   log: [],               // 判定の記録 { text, t }
   count: { tap: 0, dbl: 0, flick: 0, mid: 0, drag: 0 },
@@ -90,7 +94,11 @@ function bindGestures(el) {
         gesLog(tr('フリック {0}px {1}秒', Math.round(d), dt.toFixed(2)));
         lastTap = null;
       } else if (dt <= GCFG.tapTime && f.max < GCFG.tapMove) {
-        if (lastTap && f.t0 - lastTap.t <= GCFG.dblGap && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 80) {
+        if (GES.rush) {
+          // ラッシュ中：タップはすべて攻撃。武器の切り替えはしない
+          GES.taps++; GES.count.tap++; lastTap = null;
+          gesLog(tr('タップ（ラッシュ攻撃）'));
+        } else if (lastTap && f.t0 - lastTap.t <= GCFG.dblGap && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 80) {
           GES.swap = true; GES.count.dbl++; lastTap = null;
           gesLog(tr('ダブルタップ'));
         } else {
@@ -125,6 +133,7 @@ addEventListener('keydown', e => {
   ohKeys[e.code] = true;
   if (e.code === 'Space') { e.preventDefault(); GES.dodge = 'move'; }
   if (e.code === 'KeyQ' || e.code === 'KeyE') GES.swap = true;
+  if (e.code === 'KeyJ' || e.code === 'Enter') GES.taps++;   // ラッシュ中の攻撃（PC用）
 });
 addEventListener('keyup', e => { ohKeys[e.code] = false; });
 function keyMove() {
@@ -136,6 +145,6 @@ function keyMove() {
 
 Object.assign(EN, {
   'フリック（移動中） {0}px/ms': 'Flick (while moving) {0}px/ms', 'フリック {0}px {1}秒': 'Flick {0}px {1}s',
-  'ダブルタップ': 'Double tap', 'タップ（もう1回で切り替え）': 'Tap (once more to switch)',
+  'ダブルタップ': 'Double tap', 'タップ（ラッシュ攻撃）': 'Tap (rush strike)', 'タップ（もう1回で切り替え）': 'Tap (once more to switch)',
   '判定なし（{0}px {1}秒）': 'No gesture ({0}px {1}s)',
 });
