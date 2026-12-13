@@ -79,13 +79,17 @@ function ohDraw3() {
   for (const e of H.enemies) {
     if (e.kind === 'droid' && e.st === 'windup') {
       const k = 1 - e.t / (e.counter ? FOE.droid.counter : FOE.droid.windup);
+      // 踏み込む先の位置に、斬られる範囲を出す
+      const step = clamp(Math.hypot(p.x - e.x, p.y - e.y) - FOE.droid.reach * 0.7, 0, FOE.droid.lunge);
+      const ax = e.x + Math.cos(e.face) * step, ay = e.y + Math.sin(e.face) * step;
       c.fillStyle = `rgba(255,40,60,${0.14 + k * 0.28})`;
-      pathCircle(c, e.x, e.y, 0, FOE.droid.reach + 10, e.face - 1.0, e.face + 1.0, true); c.fill();
+      pathCircle(c, ax, ay, 0, FOE.droid.reach + 10, e.face - 1.0, e.face + 1.0, true); c.fill();
+      if (step > 8) { c.strokeStyle = `rgba(255,40,60,${0.3 + k * 0.4})`; c.lineWidth = 2; line3(c, [e.x, e.y, 0], [ax, ay, 0]); }
     }
     if (e.kind === 'drone' && e.st === 'charge') {
-      const k = 1 - e.t / FOE.drone.charge, z = 26;
+      const k = 1 - e.t / FOE.drone.charge, z = 32;
       c.strokeStyle = `rgba(255,40,60,${0.2 + k * 0.55})`; c.lineWidth = 1 + k * 3; c.setLineDash([10, 8]);
-      line3(c, [e.x, e.y, z], [e.x + Math.cos(e.face) * 420, e.y + Math.sin(e.face) * 420, z]); c.setLineDash([]);
+      for (const d of [-1, 0, 1]) { const a = e.face + d * FOE.drone.spread; line3(c, [e.x, e.y, z], [e.x + Math.cos(a) * 420, e.y + Math.sin(a) * 420, z]); } c.setLineDash([]);
     }
   }
   // 足もとの輪（回避の準備・切り替え）
@@ -103,14 +107,14 @@ function ohDraw3() {
   const ents = [];
   for (let gx = 200; gx < ARENA.w; gx += 400) for (let gy = 240; gy < ARENA.h; gy += 480) if (gy > yA - 50 && gy < yB + 50 && gx > xA - 50 && gx < xB + 50) ents.push({ y: gy, d: () => drawPlanter(c, gx, gy) });
   for (const e of H.enemies) ents.push({ y: e.y, d: () => e.kind === 'drone' ? drone3(c, e) : droid3(c, e) });
-  for (const f of H.fx) if (f.k === 'ghost') ents.push({ y: f.y, d: () => { const a = f.t / f.life * 0.35, b = P3(f.x, f.y, 2), t = P3(f.x, f.y, 34); c.globalAlpha = a; c.fillStyle = '#6fd8ff'; c.beginPath(); c.ellipse(b.x, (b.y + t.y) / 2, 12 * b.s, (b.y - t.y) / 2 + 6 * b.s, 0, 0, 7); c.fill(); c.globalAlpha = 1; } });
+  for (const f of H.fx) if (f.k === 'ghost') ents.push({ y: f.y, d: () => { const a = f.t / f.life * 0.35, b = P3(f.x, f.y, 2), t = P3(f.x, f.y, 46); c.globalAlpha = a; c.fillStyle = '#6fd8ff'; c.beginPath(); c.ellipse(b.x, (b.y + t.y) / 2, 12 * b.s, (b.y - t.y) / 2 + 6 * b.s, 0, 0, 7); c.fill(); c.globalAlpha = 1; } });
   if (!p.dead) ents.push({ y: p.y, d: () => leo3(c, p) });
   ents.sort((a, b) => a.y - b.y);
   for (const n of ents) n.d();
 
   // 弾（宙に浮いている）
   for (const s of H.shots) {
-    const pl = s.from === 'pl', z = pl ? 16 : 22, tl = pl ? 0.025 : 0.035, col = pl ? '#7fe8ff' : '#ff3b4e';
+    const pl = s.from === 'pl', z = pl ? 17 : 30, tl = pl ? 0.025 : 0.035, col = pl ? '#7fe8ff' : '#ff3b4e';
     c.strokeStyle = 'rgba(20,26,40,.18)'; c.lineWidth = 3; line3(c, [s.x - s.vx * tl, s.y - s.vy * tl, 0], [s.x, s.y, 0]);
     c.save(); c.shadowColor = col; c.shadowBlur = 10; c.strokeStyle = col; c.lineCap = 'round';
     const q = P3(s.x, s.y, z); c.lineWidth = (pl ? 3 : 7) * q.s;
@@ -137,16 +141,16 @@ function ohDraw3() {
   c.textAlign = 'center';
   for (const e of H.enemies) {
     if (e.spawnT > 0) continue;
-    const top = e.kind === 'drone' ? 48 : 62, q = P3(e.x, e.y, top);
+    const top = e.kind === 'drone' ? 52 : 78, q = P3(e.x, e.y, top);
     if (e.hp < e.maxhp) { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(q.x - 15, q.y, 30, 4); c.fillStyle = '#ff5a6a'; c.fillRect(q.x - 15, q.y, 30 * Math.max(0, e.hp / e.maxhp), 4); }
     if (e.kind === 'droid' && e.st === 'windup') { c.font = '900 16px sans-serif'; c.fillStyle = '#ffd23b'; c.fillText('!', q.x, q.y - 18); }
     if (T) { c.font = '900 11px "Hiragino Sans","Noto Sans JP",sans-serif'; c.lineWidth = 3; c.strokeStyle = 'rgba(10,10,20,.8)'; c.strokeText(tr(T.foe), q.x, q.y - 4); c.fillStyle = '#ff8a96'; c.fillText(tr(T.foe), q.x, q.y - 4); }
   }
   // ダメージの数字
-  for (const d of H.dmgs) { const v = P3(d.x, d.y, d.kind === 'pl' ? 40 : 34); drawDmg(c, d, v.x, v.y); }
+  for (const d of H.dmgs) { const v = P3(d.x, d.y, d.kind === 'pl' ? 52 : 44); drawDmg(c, d, v.x, v.y); }
   // 文字のポップ
   for (const q of H.pops) {
-    const v = P3(q.x, q.y, 44);
+    const v = P3(q.x, q.y, 56);
     c.globalAlpha = Math.min(1, q.t / q.life * 2);
     c.font = '900 17px "Hiragino Sans","Noto Sans JP",sans-serif'; c.lineWidth = 4; c.strokeStyle = 'rgba(10,10,20,.85)';
     c.strokeText(q.text, v.x, v.y); c.fillStyle = q.col; c.fillText(q.text, v.x, v.y);
@@ -180,88 +184,210 @@ function drawPlanter(c, x, y) {
   c.fillStyle = 'rgba(170,215,185,.9)'; c.beginPath(); c.ellipse(k.x - 6 * k.s, k.y - 6 * k.s, 12 * k.s, 9 * k.s, 0, 0, 7); c.fill();
 }
 
-// レオ：青い外套の小柄な体、黒髪の大きな頭（デフォルメ）
+// 攻撃の直前に目が光る：白い芯、赤い輪、十字の光
+function eyeGlint(c, x, y, s, e) {
+  if (!(e.eyeF > 0)) return;
+  const k = e.eyeF / FOE.eyeFlash, R = (7 + 16 * k) * s, L = R * 1.9;
+  c.save();
+  const g = c.createRadialGradient(x, y, 0, x, y, R);   // 明るい床でも見えるよう、白ではなく赤く光らせる
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.2, 'rgba(255,60,80,.95)'); g.addColorStop(0.55, 'rgba(255,20,50,.45)'); g.addColorStop(1, 'rgba(255,0,40,0)');
+  c.fillStyle = g; c.beginPath(); c.arc(x, y, R, 0, 7); c.fill();
+  c.lineCap = 'round'; c.shadowColor = '#ff1030'; c.shadowBlur = 8;
+  c.strokeStyle = `rgba(230,10,40,${k})`; c.lineWidth = 3 * s;
+  c.beginPath(); c.moveTo(x - L, y); c.lineTo(x + L, y); c.moveTo(x, y - L * 0.35); c.lineTo(x, y + L * 0.35); c.stroke();
+  c.shadowBlur = 0; c.strokeStyle = `rgba(255,255,255,${k})`; c.lineWidth = 1 * s;
+  c.beginPath(); c.moveTo(x - L * 0.8, y); c.lineTo(x + L * 0.8, y); c.stroke();
+  c.restore();
+}
+// 画像があれば画像で描く（oh_sprites.js）。なければ下の手描きで描く
+function sprOr(c, name, o, face, fallback) { if (!sprDraw(c, name, o, face)) fallback(); }
+
+// レオ：3頭身のちびキャラ。黒いくせ毛、金の縁の青い外套、黒い長靴
 function leo3(c, p) {
   const blink = p.inv > 0 && p.dodge <= 0 && Math.floor(H.t * 20) % 2;
   c.globalAlpha = blink ? 0.5 : 1;
-  shadow(c, p.x, p.y, 13);
+  shadow(c, p.x, p.y, 12);
+  sprOr(c, 'leo', p, p.face, () => leoProc(c, p));
+  c.globalAlpha = 1;
+}
+function leoProc(c, p) {
   const f = p.face, fx = Math.cos(f), fy = Math.sin(f);
-  const hand = [p.x + Math.cos(f + 0.9) * 9, p.y + Math.sin(f + 0.9) * 9, 16];
+  const mv = Math.hypot(p.vx || 0, p.vy || 0) > 20, st = mv ? Math.sin(H.t * 16) : 0;
+  const hand = [p.x + Math.cos(f + 0.9) * 9, p.y + Math.sin(f + 0.9) * 9, 17];
   const weapon = () => {
     if (p.weapon === 'blade') {
       const a = p.swing > 0 ? p.swingFace + (0.18 - p.swing) / 0.18 * 2 - 1 : f + 0.6;
-      c.save(); c.strokeStyle = '#8ff0ff'; c.shadowColor = '#3fd8ff'; c.shadowBlur = 10; c.lineCap = 'round'; c.lineWidth = 4 * P3(...hand).s;
-      line3(c, hand, [hand[0] + Math.cos(a) * 30, hand[1] + Math.sin(a) * 30, 18]); c.restore();
+      c.save(); c.lineCap = 'round';
+      c.strokeStyle = '#eef3ff'; c.lineWidth = 3 * P3(...hand).s;
+      const g = [hand[0] + Math.cos(a) * 7, hand[1] + Math.sin(a) * 7, 18]; line3(c, hand, g);   // 柄
+      c.strokeStyle = '#8ff0ff'; c.shadowColor = '#3fd8ff'; c.shadowBlur = 12; c.lineWidth = 4 * P3(...hand).s;
+      line3(c, g, [hand[0] + Math.cos(a) * 34, hand[1] + Math.sin(a) * 34, 19]);
+      c.strokeStyle = '#ffffff'; c.lineWidth = 1.4 * P3(...hand).s; line3(c, g, [hand[0] + Math.cos(a) * 32, hand[1] + Math.sin(a) * 32, 19]);
+      c.restore();
     } else {
       c.strokeStyle = '#2a2f3a'; c.lineCap = 'round'; c.lineWidth = 5 * P3(...hand).s;
-      const m = [hand[0] + fx * 15, hand[1] + fy * 15, 17]; line3(c, hand, m);
+      const m = [hand[0] + fx * 15, hand[1] + fy * 15, 18]; line3(c, hand, m);
       const q = P3(...m); c.fillStyle = '#ffd36b'; c.beginPath(); c.arc(q.x, q.y, 2 * q.s, 0, 7); c.fill();
     }
   };
   if (fy < 0) weapon();   // 奥を向いているときは、武器が体の向こう側
-  // 体
-  const b = P3(p.x, p.y, 0), t = P3(p.x, p.y, 24), w = 10 * b.s;
-  c.fillStyle = '#25304a'; c.fillRect(b.x - w * 0.6, (b.y + t.y) / 2, w * 0.45, (b.y - t.y) / 2); c.fillRect(b.x + w * 0.15, (b.y + t.y) / 2, w * 0.45, (b.y - t.y) / 2);
-  c.fillStyle = '#2f5fae'; c.beginPath(); c.moveTo(t.x - w * 0.8, t.y); c.lineTo(t.x + w * 0.8, t.y); c.lineTo(b.x + w * 1.1, b.y - 6 * b.s); c.lineTo(b.x - w * 1.1, b.y - 6 * b.s); c.closePath(); c.fill();
-  c.strokeStyle = '#c9a24a'; c.lineWidth = 1.5 * b.s; c.beginPath(); c.moveTo(b.x - w * 1.1, b.y - 6 * b.s); c.lineTo(b.x + w * 1.1, b.y - 6 * b.s); c.stroke();
-  // 頭
-  const h = P3(p.x, p.y, 34), r = 11 * h.s;
+  const b = P3(p.x, p.y, 0), s = b.s;
+  // 長靴（歩くと交互に上がる）
+  const k1 = P3(p.x, p.y, 2 + Math.max(0, st) * 3), k2 = P3(p.x, p.y, 2 + Math.max(0, -st) * 3), kt = P3(p.x, p.y, 11);
+  c.fillStyle = '#16181f';
+  c.fillRect(k1.x - 6 * s, kt.y, 4.5 * s, k1.y - kt.y); c.fillRect(k2.x + 1.5 * s, kt.y, 4.5 * s, k2.y - kt.y);
+  // 外套：すその広がった台形
+  const hem = P3(p.x, p.y, 8), sh = P3(p.x, p.y, 29);
+  c.fillStyle = '#2f5fae'; c.beginPath();
+  c.moveTo(sh.x - 7 * s, sh.y); c.lineTo(sh.x + 7 * s, sh.y); c.lineTo(hem.x + 11 * s, hem.y); c.lineTo(hem.x - 11 * s, hem.y); c.closePath(); c.fill();
+  c.fillStyle = '#23498a'; c.beginPath();   // 影の側
+  c.moveTo(sh.x + 2 * s, sh.y); c.lineTo(sh.x + 7 * s, sh.y); c.lineTo(hem.x + 11 * s, hem.y); c.lineTo(hem.x + 4 * s, hem.y); c.closePath(); c.fill();
+  c.strokeStyle = '#d6b15a'; c.lineWidth = 1.6 * s; c.beginPath();
+  c.moveTo(hem.x - 11 * s, hem.y); c.lineTo(hem.x + 11 * s, hem.y);
+  if (fy > -0.3) { c.moveTo(sh.x + fx * 2 * s, sh.y); c.lineTo(hem.x + fx * 3 * s, hem.y); }   // 前の合わせ
+  c.stroke();
+  // 腕（袖）
+  for (const sx of [-1, 1]) { const a = P3(p.x, p.y, 22); c.fillStyle = '#28539c'; c.beginPath(); c.ellipse(a.x + sx * 8.5 * s, a.y, 3 * s, 6 * s, sx * 0.25, 0, 7); c.fill(); }
+  // 頭（全体の3分の1）
+  const h = P3(p.x, p.y, 40), r = 8.6 * h.s;
   c.fillStyle = '#1d2230'; c.beginPath(); c.arc(h.x, h.y, r, 0, 7); c.fill();
+  // くせ毛のとげ
+  c.beginPath();
+  for (const [a, l] of [[-2.5, 1.35], [-2.0, 1.5], [-1.5, 1.45], [-1.0, 1.5], [-0.55, 1.3]]) {
+    c.moveTo(h.x + Math.cos(a - 0.25) * r * 0.85, h.y + Math.sin(a - 0.25) * r * 0.85);
+    c.lineTo(h.x + Math.cos(a) * r * l, h.y + Math.sin(a) * r * l);
+    c.lineTo(h.x + Math.cos(a + 0.25) * r * 0.85, h.y + Math.sin(a + 0.25) * r * 0.85);
+  }
+  c.fill();
   if (fy > -0.35) {
     const cx = h.x + fx * r * 0.3, cy = h.y + r * 0.3;
     c.fillStyle = '#f3dccb'; c.beginPath(); c.ellipse(cx, cy, r * 0.7 * (1 - Math.abs(fx) * 0.25), r * 0.55, 0, 0, 7); c.fill();
-    c.fillStyle = '#1d2230'; c.beginPath(); c.ellipse(h.x + fx * r * 0.2, h.y - r * 0.12, r * 0.85, r * 0.42, 0, 0, 7); c.fill();   // 前髪
-    c.fillStyle = '#2a3550';
-    for (const sx of [-1, 1]) { const ex = cx + sx * r * 0.28 + fx * r * 0.1; if (Math.abs(fx) < 0.7 || sx === Math.sign(fx)) { c.beginPath(); c.ellipse(ex, cy + r * 0.08, r * 0.1, r * 0.15, 0, 0, 7); c.fill(); } }
+    c.fillStyle = '#1d2230'; c.beginPath(); c.ellipse(h.x + fx * r * 0.2, h.y - r * 0.1, r * 0.88, r * 0.42, 0, 0, 7); c.fill();   // 前髪
+    for (const sx of [-1, 1]) {
+      const ex = cx + sx * r * 0.28 + fx * r * 0.12;
+      if (Math.abs(fx) < 0.7 || sx === Math.sign(fx)) {
+        c.fillStyle = '#2a3550'; c.beginPath(); c.ellipse(ex, cy + r * 0.1, r * 0.13, r * 0.19, 0, 0, 7); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(ex + r * 0.04, cy + r * 0.03, r * 0.05, 0, 7); c.fill();
+      }
+    }
   }
   if (fy >= 0) weapon();
-  c.globalAlpha = 1;
 }
-// ドローン：宙に浮く白い円盤、赤い眼
+
+// ドローン：宙に浮く眼球。陶器の殻のすき間から、赤い瞳がこちらを追う。下に配線が垂れる
 function drone3(c, e) {
-  const z = 30 + Math.sin(e.bob) * 3;
+  const z = 32 + Math.sin(e.bob) * 3;
   if (e.spawnT > 0) c.globalAlpha = 1 - e.spawnT / 0.5;
   shadow(c, e.x, e.y, 11, 0.2);
-  const q = P3(e.x, e.y, z), s = q.s;
-  c.fillStyle = '#9aa2b2'; c.beginPath(); c.ellipse(q.x, q.y + 3 * s, 17 * s, 7 * s, 0, 0, 7); c.fill();
-  c.fillStyle = e.hurt > 0 ? '#fff' : '#eef1f6'; c.strokeStyle = '#1a1d25'; c.lineWidth = 1;
-  c.beginPath(); c.ellipse(q.x, q.y, 17 * s, 8 * s, 0, 0, 7); c.fill(); c.stroke();
-  c.fillStyle = '#23262e'; c.beginPath(); c.ellipse(q.x, q.y - 1 * s, 7 * s, 4 * s, 0, 0, 7); c.fill();
-  const eye = P3(e.x + Math.cos(e.face) * 8, e.y + Math.sin(e.face) * 8, z + 1);
-  c.save(); c.fillStyle = e.st === 'charge' ? '#ff8090' : '#ff2240'; c.shadowColor = '#ff2240'; c.shadowBlur = e.st === 'charge' ? 16 : 7;
-  c.beginPath(); c.arc(eye.x, eye.y, (e.st === 'charge' ? 3.6 : 2.6) * s, 0, 7); c.fill(); c.restore();
+  sprOr(c, 'drone', { x: e.x, y: e.y, z: z - 14, hurt: e.hurt }, e.face, () => droneProc(c, e, z));
+  const q = P3(e.x, e.y, z);
+  eyeGlint(c, q.x + Math.cos(e.face) * 4 * q.s, q.y + Math.sin(e.face) * 2 * q.s, q.s, e);
   c.globalAlpha = 1;
 }
-// ドロイド：細い脚、白い胴、刃の腕、赤い細い目
+function droneProc(c, e, z) {
+  const q = P3(e.x, e.y, z), s = q.s, R = 11 * s;
+  // 垂れた配線（ゆらゆら）
+  c.strokeStyle = '#2b2e36'; c.lineWidth = 1.3 * s; c.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    const ox = (i - 1) * 5 * s, w = Math.sin(H.t * 3 + e.bob + i * 2);
+    c.beginPath(); c.moveTo(q.x + ox, q.y + R * 0.7);
+    c.quadraticCurveTo(q.x + ox + w * 5 * s, q.y + R * 1.5, q.x + ox - w * 3 * s, q.y + R * (2.1 + i % 2 * 0.4)); c.stroke();
+  }
+  // 白目
+  const g = c.createRadialGradient(q.x - R * 0.3, q.y - R * 0.4, R * 0.1, q.x, q.y, R);
+  g.addColorStop(0, e.hurt > 0 ? '#ffffff' : '#fbf6ee'); g.addColorStop(1, '#c9bfb2');
+  c.fillStyle = g; c.beginPath(); c.arc(q.x, q.y, R, 0, 7); c.fill();
+  // 血管
+  c.strokeStyle = 'rgba(190,40,50,.55)'; c.lineWidth = 0.8 * s;
+  for (let i = 0; i < 5; i++) {
+    const a = e.bob * 0.1 + i * 1.3;
+    c.beginPath(); c.moveTo(q.x + Math.cos(a) * R * 0.95, q.y + Math.sin(a) * R * 0.95);
+    c.quadraticCurveTo(q.x + Math.cos(a + 0.3) * R * 0.7, q.y + Math.sin(a + 0.3) * R * 0.7, q.x + Math.cos(a - 0.1) * R * 0.5, q.y + Math.sin(a - 0.1) * R * 0.5); c.stroke();
+  }
+  // 瞳：プレイヤーの方へ動く。溜めているあいだは瞳孔が細くなる
+  const px = Math.cos(e.face), py = Math.sin(e.face) * 0.55 + 0.25;
+  const ix = q.x + px * R * 0.45, iy = q.y + py * R * 0.45, ir = R * 0.46;
+  c.save(); c.fillStyle = '#b3101f'; c.shadowColor = '#ff2240'; c.shadowBlur = e.st === 'charge' ? 14 : 6;
+  c.beginPath(); c.ellipse(ix, iy, ir * (1 - Math.abs(px) * 0.25), ir, 0, 0, 7); c.fill(); c.restore();
+  c.fillStyle = '#ff4a5c'; c.beginPath(); c.ellipse(ix, iy, ir * 0.6, ir * 0.6, 0, 0, 7); c.fill();
+  c.fillStyle = '#0b0b0f'; c.beginPath(); c.ellipse(ix, iy, e.st === 'charge' ? ir * 0.12 : ir * 0.3, ir * 0.5, 0, 0, 7); c.fill();
+  // 陶器の殻（上下のまぶた）。まばたきすることがある
+  const blinkK = Math.max(0, Math.sin(H.t * 0.9 + e.bob * 3) - 0.97) * 30;
+  const lid = R * (0.25 + blinkK * 0.6);
+  c.fillStyle = '#eef1f6'; c.strokeStyle = '#1a1d25'; c.lineWidth = 1;
+  c.beginPath(); c.arc(q.x, q.y, R * 1.12, Math.PI * 1.05, Math.PI * 1.95); c.quadraticCurveTo(q.x, q.y - R + lid * 2.2, q.x - R * 1.1, q.y - R * 0.18); c.fill(); c.stroke();
+  c.beginPath(); c.arc(q.x, q.y, R * 1.12, Math.PI * 0.08, Math.PI * 0.92); c.quadraticCurveTo(q.x, q.y + R - lid * 1.2, q.x + R * 1.1, q.y + R * 0.18); c.fill(); c.stroke();
+  // 横の噴射口
+  c.fillStyle = '#23262e';
+  for (const sx of [-1, 1]) { c.beginPath(); c.ellipse(q.x + sx * R * 1.18, q.y, 2.2 * s, 3.6 * s, 0, 0, 7); c.fill(); }
+}
+
+// ドロイド：細長いマネキン。首をかしげて、ときどきガクッと震える。攻撃の前だけ首がまっすぐになる
 function droid3(c, e) {
   if (e.spawnT > 0) c.globalAlpha = 1 - e.spawnT / 0.5;
-  shadow(c, e.x, e.y, 14);
-  const f = e.face, fx = Math.cos(f), fy = Math.sin(f);
-  const hot = e.st === 'windup' || e.st === 'strike';
-  const aa = f + (e.st === 'windup' ? -1.2 : e.st === 'strike' ? 0.8 : 0.5);
-  const sh = [e.x + Math.cos(f + 1.3) * 9, e.y + Math.sin(f + 1.3) * 9, 32];
-  const arm = () => {
-    c.save(); c.lineCap = 'round';
-    c.strokeStyle = '#d8dce4'; c.lineWidth = 3.5 * P3(...sh).s;
-    const el = [sh[0] + Math.cos(aa) * 10, sh[1] + Math.sin(aa) * 10, 26]; line3(c, sh, el);
-    c.strokeStyle = hot ? '#ff3b4e' : '#2a2d36'; c.lineWidth = 2.5 * P3(...sh).s; if (hot) { c.shadowColor = '#ff3b4e'; c.shadowBlur = 8; }
-    line3(c, el, [el[0] + Math.cos(aa) * 18, el[1] + Math.sin(aa) * 18, 24]); c.restore();
-  };
-  if (fy < 0) arm();
-  const b = P3(e.x, e.y, 0), m = P3(e.x, e.y, 14), t = P3(e.x, e.y, 38), s = b.s;
-  c.strokeStyle = '#e8ebf0'; c.lineWidth = 3.5 * s;
-  c.beginPath(); c.moveTo(b.x - 4 * s, b.y - 1 * s); c.lineTo(m.x - 4 * s, m.y); c.moveTo(b.x + 4 * s, b.y - 1 * s); c.lineTo(m.x + 4 * s, m.y); c.stroke();
-  c.fillStyle = e.hurt > 0 ? '#fff' : '#eef1f5'; c.strokeStyle = '#1a1d25'; c.lineWidth = 1;
-  c.beginPath(); c.moveTo(t.x - 10 * s, t.y); c.lineTo(t.x + 10 * s, t.y); c.lineTo(m.x + 7 * s, m.y); c.lineTo(m.x - 7 * s, m.y); c.closePath(); c.fill(); c.stroke();
-  c.fillStyle = '#22252d'; c.beginPath(); c.moveTo(t.x - 4 * s, t.y + 4 * s); c.lineTo(t.x + 4 * s, t.y + 4 * s); c.lineTo(m.x + 3 * s, m.y - 2 * s); c.lineTo(m.x - 3 * s, m.y - 2 * s); c.closePath(); c.fill();
-  const h = P3(e.x, e.y, 46);
-  c.fillStyle = e.hurt > 0 ? '#fff' : '#f3f5f8'; c.beginPath(); c.ellipse(h.x, h.y, 7.5 * s, 8.5 * s, 0, 0, 7); c.fill(); c.stroke();
-  if (fy > -0.5) { c.save(); c.fillStyle = '#ff2240'; c.shadowColor = '#ff2240'; c.shadowBlur = 10; c.fillRect(h.x - 5 * s + fx * 2.5 * s, h.y - 1 * s, 10 * s * (1 - Math.abs(fx) * 0.4), 2.4 * s); c.restore(); }
-  if (fy >= 0) arm();
+  shadow(c, e.x, e.y, 13);
+  sprOr(c, 'droid', e, e.face, () => droidProc(c, e));
+  const h = P3(e.x, e.y, 64), fx = Math.cos(e.face);
+  if (Math.sin(e.face) > -0.5) eyeGlint(c, h.x + fx * 2 * h.s, h.y, h.s, e);
   // 障壁（レーザー型への対策）：体の前に立つ光の弧
   if (OEDEN.is('laser') && e.spawnT <= 0) {
     c.strokeStyle = 'rgba(160,220,255,.85)'; c.lineWidth = 2.5;
-    for (const z of [6, 22, 38]) { pathCircle(c, e.x, e.y, z, e.r + 9, f - 1.1, f + 1.1); c.stroke(); }
+    for (const zz of [8, 28, 48]) { pathCircle(c, e.x, e.y, zz, e.r + 9, e.face - 1.1, e.face + 1.1); c.stroke(); }
   }
   c.globalAlpha = 1;
+}
+function droidTilt(e) {
+  if (e.st === 'windup' || e.st === 'strike') return 0;
+  let t = 0.38 * e.orbit;
+  if (Math.sin(H.t * 1.7 + e.bob * 5) > 0.9) t += Math.sin(H.t * 70) * 0.45;   // ガクッ
+  return t;
+}
+function droidProc(c, e) {
+  const f = e.face, fx = Math.cos(f), fy = Math.sin(f);
+  const hot = e.st === 'windup' || e.st === 'strike';
+  const aa = f + (e.st === 'windup' ? -1.3 : e.st === 'strike' ? 0.9 : 0.6);
+  const sh = [e.x + Math.cos(f + 1.3) * 8, e.y + Math.sin(f + 1.3) * 8, 50];
+  const arm = () => {
+    c.save(); c.lineCap = 'round';
+    const el = [sh[0] + Math.cos(aa) * 12, sh[1] + Math.sin(aa) * 12, 40];
+    c.strokeStyle = '#1a1d25'; c.lineWidth = 3.8 * P3(...sh).s; line3(c, sh, el);
+    c.strokeStyle = '#d8dce4'; c.lineWidth = 2.4 * P3(...sh).s; line3(c, sh, el);
+    // 刃の腕：細く長い
+    c.strokeStyle = hot ? '#ff3b4e' : '#2a2d36'; c.lineWidth = 2 * P3(...sh).s; if (hot) { c.shadowColor = '#ff3b4e'; c.shadowBlur = 10; }
+    line3(c, el, [el[0] + Math.cos(aa) * 30, el[1] + Math.sin(aa) * 30, 34]); c.restore();
+  };
+  if (fy < 0) arm();
+  const b = P3(e.x, e.y, 0), kn = P3(e.x, e.y, 15), hp = P3(e.x, e.y, 28), t = P3(e.x, e.y, 50), s = b.s;
+  const bend = 3 * s * (e.st === 'windup' ? 1.8 : 1);
+  // 長い脚：ひざが外へ曲がる
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  for (const [col, lw] of [['#1a1d25', 4.2], ['#e3e6ec', 2.6]]) {   // 黒いふち → 白い脚
+    c.strokeStyle = col; c.lineWidth = lw * s; c.beginPath();
+    c.moveTo(b.x - 3 * s, b.y); c.lineTo(kn.x - 3 * s - bend, kn.y); c.lineTo(hp.x - 2.5 * s, hp.y);
+    c.moveTo(b.x + 3 * s, b.y); c.lineTo(kn.x + 3 * s + bend, kn.y); c.lineTo(hp.x + 2.5 * s, hp.y); c.stroke();
+  }
+  c.fillStyle = '#1a1d25'; for (const sx of [-1, 1]) { c.beginPath(); c.arc(kn.x + sx * (3 * s + bend), kn.y, 1.6 * s, 0, 7); c.fill(); }   // ひざの関節
+  // 細い胴：腰がくびれ、背骨が見える
+  c.fillStyle = e.hurt > 0 ? '#fff' : '#eef1f5'; c.strokeStyle = '#1a1d25'; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(t.x - 8 * s, t.y); c.lineTo(t.x + 8 * s, t.y); c.lineTo(hp.x + 2.5 * s, hp.y - 6 * s); c.lineTo(hp.x + 4 * s, hp.y); c.lineTo(hp.x - 4 * s, hp.y); c.lineTo(hp.x - 2.5 * s, hp.y - 6 * s); c.closePath(); c.fill(); c.stroke();
+  c.strokeStyle = 'rgba(30,32,40,.55)';
+  for (let i = 1; i < 5; i++) { const y = t.y + (hp.y - t.y) * i / 5.5; c.beginPath(); c.moveTo(t.x - 4 * s, y); c.lineTo(t.x + 4 * s, y); c.stroke(); }   // あばら
+  // だらりと下がった、もう片方の腕
+  const sh2 = P3(e.x + Math.cos(f - 1.3) * 8, e.y + Math.sin(f - 1.3) * 8, 49), hd2 = P3(e.x + Math.cos(f - 1.4) * 10, e.y + Math.sin(f - 1.4) * 10, 22);
+  for (const [col, lw] of [['#1a1d25', 3.4], ['#d8dce4', 2]]) { c.strokeStyle = col; c.lineWidth = lw * s; c.beginPath(); c.moveTo(sh2.x, sh2.y); c.lineTo(hd2.x + Math.sin(H.t * 2 + e.bob) * 1.5 * s, hd2.y); c.stroke(); }
+  // 細い首と、かしげた頭（顔のない仮面、細い一つ目）
+  const nk = P3(e.x, e.y, 56), h = P3(e.x, e.y, 64), tilt = droidTilt(e);
+  c.strokeStyle = '#2a2d36'; c.lineWidth = 2 * s; c.beginPath(); c.moveTo(t.x, t.y); c.lineTo(nk.x, nk.y); c.stroke();
+  c.save(); c.translate(h.x, h.y); c.rotate(tilt);
+  c.fillStyle = e.hurt > 0 ? '#fff' : '#f3f5f8'; c.strokeStyle = '#1a1d25'; c.lineWidth = 1;
+  c.beginPath(); c.ellipse(0, 0, 6 * s, 8.5 * s, 0, 0, 7); c.fill(); c.stroke();
+  if (fy > -0.5) {
+    c.strokeStyle = 'rgba(40,40,50,.45)'; c.lineWidth = 0.7 * s;   // ひび
+    c.beginPath(); c.moveTo(-2 * s + fx * 2 * s, -8 * s); c.lineTo(-1 * s + fx * 2 * s, -3 * s); c.lineTo(-3 * s + fx * 2 * s, 1 * s); c.stroke();
+    c.save(); c.fillStyle = '#ff2240'; c.shadowColor = '#ff2240'; c.shadowBlur = 10;
+    c.fillRect(-4.5 * s + fx * 2 * s, -0.8 * s, 9 * s * (1 - Math.abs(fx) * 0.4), 1.8 * s); c.restore();
+    c.fillStyle = 'rgba(40,40,50,.35)'; c.fillRect(-1.5 * s + fx * 2 * s, 4 * s, 3 * s, 0.8 * s);   // 口の線
+  }
+  c.restore();
+  if (fy >= 0) arm();
 }

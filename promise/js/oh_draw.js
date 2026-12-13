@@ -53,12 +53,16 @@ function ohDraw() {
     if (e.kind === 'drone' && e.st === 'charge') {
       const k = 1 - e.t / FOE.drone.charge;
       c.strokeStyle = `rgba(255,40,60,${0.2 + k * 0.5})`; c.lineWidth = 1 + k * 3; c.setLineDash([10, 8]);
-      c.beginPath(); c.moveTo(e.x, e.y); c.lineTo(e.x + Math.cos(e.face) * 420, e.y + Math.sin(e.face) * 420); c.stroke(); c.setLineDash([]);
+      c.beginPath();
+      for (const d of [-1, 0, 1]) { const a = e.face + d * FOE.drone.spread; c.moveTo(e.x, e.y); c.lineTo(e.x + Math.cos(a) * 420, e.y + Math.sin(a) * 420); }
+      c.stroke(); c.setLineDash([]);
     }
     if (e.kind === 'droid' && e.st === 'windup') {
       const k = 1 - e.t / (e.counter ? FOE.droid.counter : FOE.droid.windup);
       c.fillStyle = `rgba(255,40,60,${0.12 + k * 0.25})`;
-      c.beginPath(); c.moveTo(e.x, e.y); c.arc(e.x, e.y, FOE.droid.reach + 10, e.face - 1.0, e.face + 1.0); c.closePath(); c.fill();
+      const step = clamp(Math.hypot(H.pl.x - e.x, H.pl.y - e.y) - FOE.droid.reach * 0.7, 0, FOE.droid.lunge);
+      const ax = e.x + Math.cos(e.face) * step, ay = e.y + Math.sin(e.face) * step;
+      c.beginPath(); c.moveTo(ax, ay); c.arc(ax, ay, FOE.droid.reach + 10, e.face - 1.0, e.face + 1.0); c.closePath(); c.fill();
     }
   }
   // 影
@@ -170,6 +174,7 @@ function drawDroneTop(c, e) {
   c.fillStyle = e.st === 'charge' ? '#ff8090' : '#ff2240'; c.shadowColor = '#ff2240'; c.shadowBlur = e.st === 'charge' ? 16 : 7;
   c.beginPath(); c.arc(Math.cos(e.face) * 3, Math.sin(e.face) * 3, e.st === 'charge' ? 3.6 : 2.6, 0, 7); c.fill();
   c.restore();
+  if (typeof eyeGlint === 'function') eyeGlint(c, e.x + Math.cos(e.face) * 3, e.y + Math.sin(e.face) * 3, 1, e);
   ohBar(c, e);
 }
 function drawDroidTop(c, e) {
@@ -189,6 +194,7 @@ function drawDroidTop(c, e) {
   c.strokeStyle = '#ff2240'; c.shadowColor = '#ff2240'; c.shadowBlur = 8; c.lineWidth = 2.5;
   c.beginPath(); c.arc(0, 0, e.r - 4, f - 0.45, f + 0.45); c.stroke();
   c.restore();
+  if (typeof eyeGlint === 'function') eyeGlint(c, e.x + Math.cos(f) * (e.r - 4), e.y + Math.sin(f) * (e.r - 4), 1, e);
   if (e.st === 'windup') { c.font = '900 16px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ffd23b'; c.fillText('!', e.x, e.y - e.r - 24); }
   ohBar(c, e);
 }

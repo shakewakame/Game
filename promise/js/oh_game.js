@@ -9,8 +9,9 @@ const WEAPON = {
 };
 const DODGE = { time: 0.17, speed: 720, inv: 0.24, lag: 0.12, cool: 0.55, just: 0.14, slow: 0.7, slowK: 0.3 };
 const FOE = {
-  drone: { hp: 22, r: 14, speed: 95, keep: 230, charge: 0.65, cool: [1.6, 2.6], shotDmg: 12, shotSpeed: 300 },
-  droid: { hp: 50, r: 16, speed: 82, reach: 58, windup: 0.5, counter: 0.3, dmg: 16, cool: [0.6, 1.2] },
+  drone: { hp: 22, r: 14, speed: 95, keep: 230, charge: 0.55, cool: [1.0, 1.8], shotDmg: 10, shotSpeed: 340, spread: 0.24, burst: 0.4 },
+  droid: { hp: 50, r: 16, speed: 88, reach: 58, windup: 0.42, counter: 0.3, dmg: 15, cool: [0.4, 0.9], lunge: 90, combo: 0.45 },
+  eyeFlash: 0.28,   // 攻撃の直前に目が光る時間
 };
 const ARENA = { w: 1400, h: 2200 };
 
@@ -198,7 +199,7 @@ function hurtFoe(e, dmg, ang, weapon) {
   }
   // 近接警戒：斬られたドロイドが、すばやく反撃する
   if (weapon === 'blade' && OEDEN.is('blade') && e.kind === 'droid' && (e.st === 'walk' || e.st === 'recover') && rnd() < 0.45) {
-    e.st = 'windup'; e.t = FOE.droid.counter; e.counter = true;
+    e.st = 'windup'; e.t = FOE.droid.counter; e.counter = true; e.eyeF = FOE.eyeFlash;
   }
 }
 
@@ -215,14 +216,14 @@ function spawnFoes(dt) {
     const a = rr(0, Math.PI * 2), d = rr(480, 600);
     const kind = rnd() < 0.42 ? 'drone' : 'droid', D = FOE[kind];
     const e = { kind, x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, hp: D.hp, maxhp: D.hp, r: D.r, st: kind === 'drone' ? 'idle' : 'walk',
-      t: rr(0.8, 1.6), face: a + Math.PI, spawnT: 0.5, hurt: 0, orbit: rnd() < 0.5 ? 1 : -1, sideCd: 0, bob: rr(0, 6) };
+      t: rr(0.8, 1.6), face: a + Math.PI, spawnT: 0.5, hurt: 0, orbit: rnd() < 0.5 ? 1 : -1, sideCd: 0, bob: rr(0, 6), eyeF: 0, burstN: 0, combo: 0 };
     inArena(e, e.r);
     H.enemies.push(e);
   }
 }
 function updateFoe(e, dt) {
   const p = H.pl, D = FOE[e.kind];
-  e.hurt = Math.max(0, e.hurt - dt); e.bob += dt * 3; e.sideCd = Math.max(0, e.sideCd - dt);
+  e.hurt = Math.max(0, e.hurt - dt); e.eyeF = Math.max(0, (e.eyeF || 0) - dt); e.bob += dt * 3; e.sideCd = Math.max(0, e.sideCd - dt);
   if (e.spawnT > 0) { e.spawnT -= dt; return; }
   const dp = Math.hypot(p.x - e.x, p.y - e.y), ang = angTo(e, p);
   const fast = OEDEN.is('evade') ? 1.25 : 1;
@@ -237,7 +238,7 @@ function updateFoe(e, dt) {
     const sp = D.speed * fast * (e.st === 'charge' ? 0.2 : 1);
     e.x += mx * sp * dt; e.y += my * sp * dt; inArena(e, e.r);
     e.t -= dt;
-    if (e.st === 'idle' && e.t <= 0 && dp < 520 && !p.dead) { e.st = 'charge'; e.t = D.charge; e.predict = null; SFX.charge(); }
+    if (e.st === 'idle' && e.t <= 0 && dp < 520 && !p.dead) { e.st = 'charge'; e.t = D.charge; e.predict = null; e.eyeF = FOE.eyeFlash; SFX.charge(); }
     else if (e.st === 'charge') {
       if (e.t > 0.18) {
         // 回避先予測：動いている向きの先を狙う。回避した直後は、回避の行き先を狙う
@@ -247,9 +248,14 @@ function updateFoe(e, dt) {
       }
       if (e.t <= 0) {
         e.st = 'idle'; e.t = rr(...D.cool);
-        H.shots.push({ from: 'en', x: e.x + Math.cos(e.face) * 16, y: e.y + Math.sin(e.face) * 16, vx: Math.cos(e.face) * D.shotSpeed, vy: Math.sin(e.face) * D.shotSpeed, r: 7, t: 3, dmg: D.shotDmg });
-        SFX.shot();
+        // 3方向に撃つ。ときどき、続けて2発を追い撃ちする
+        for (const k of [-1, 0, 1]) droneShot(e, e.face + k * D.spread);
+        if (rnd() < D.burst) { e.burstN = 2; e.burstT = 0.16; }
       }
+    }
+    if (e.burstN > 0 && e.st === 'idle') {
+      e.burstT -= dt;
+      if (e.burstT <= 0) { e.burstN--; e.burstT = 0.16; droneShot(e, angTo(e, p)); }
     }
   } else {
     if (e.st === 'walk' || e.st === 'recover') {
@@ -260,18 +266,34 @@ function updateFoe(e, dt) {
       else if (dp > D.reach - 6) { e.x += Math.cos(ang) * D.speed * fast * dt; e.y += Math.sin(ang) * D.speed * fast * dt; }
       inArena(e, e.r);
       if (e.t <= 0 && e.st === 'recover') { e.st = 'walk'; e.t = rr(...D.cool); }
-      else if (e.t <= 0 && dp < D.reach + 26 && !p.dead) { e.st = 'windup'; e.t = D.windup; e.counter = false; }
+      // 少し離れていても、踏み込み斬りで届く
+      else if (e.t <= 0 && dp < D.reach + D.lunge && !p.dead) { e.st = 'windup'; e.t = D.windup; e.counter = false; e.combo = 0; e.eyeF = FOE.eyeFlash; }
     } else if (e.st === 'windup') {
       e.t -= dt; if (e.t > 0.12) e.face = ang;
       if (e.t <= 0) {
+        // 踏み込み：届かない分だけ前へ跳ぶ
+        const step = clamp(dp - D.reach * 0.7, 0, D.lunge);
+        e.x += Math.cos(e.face) * step; e.y += Math.sin(e.face) * step; inArena(e, e.r);
+        if (step > 8) H.fx.push({ k: 'ring', x: e.x, y: e.y, r: 24, t: 0.2, life: 0.2 });
+        const d2 = Math.hypot(p.x - e.x, p.y - e.y);
         e.st = 'strike'; e.t = 0.12;
         H.fx.push({ k: 'arc', x: e.x, y: e.y, a: e.face, t: 0.18, life: 0.18 });
-        if (dp < D.reach + p.r && Math.abs(angDiff(e.face, ang)) < 1.0) hitPl(D.dmg, e.face);
+        if (d2 < D.reach + p.r && Math.abs(angDiff(e.face, angTo(e, p))) < 1.0) hitPl(D.dmg, e.face);
       }
     } else if (e.st === 'strike') {
-      e.t -= dt; if (e.t <= 0) { e.st = 'recover'; e.t = 0.6; }
+      e.t -= dt;
+      if (e.t <= 0) {
+        // 二段斬り：ときどき、すぐもう一度斬る
+        if (e.combo === 0 && !e.counter && rnd() < D.combo) { e.combo = 1; e.st = 'windup'; e.t = 0.26; e.eyeF = FOE.eyeFlash * 0.8; }
+        else { e.st = 'recover'; e.t = 0.6; }
+      }
     }
   }
+}
+function droneShot(e, a) {
+  const D = FOE.drone;
+  H.shots.push({ from: 'en', x: e.x + Math.cos(a) * 16, y: e.y + Math.sin(a) * 16, vx: Math.cos(a) * D.shotSpeed, vy: Math.sin(a) * D.shotSpeed, r: 7, t: 3, dmg: D.shotDmg });
+  SFX.shot();
 }
 function updateShots(dt) {
   const p = H.pl;

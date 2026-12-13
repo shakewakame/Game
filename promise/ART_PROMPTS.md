@@ -60,7 +60,7 @@ A quiet, warm moment on a ruined white futuristic street at night. A tiny round 
 Inside a dim, destroyed police station office lit by red emergency lights. A tiny round white robot, whose eyes have turned crimson red, gently raises a thin laser emitter toward a small chibi boy in a long blue security coat. A broken teacup and spilled cold tea on the floor between them. Heartbreaking, quiet, tense. [STYLE]
 ```
 
-## 3. ドット絵（戦闘用）
+## 3. ドット絵（戦闘用・今は使わない。2.5D の絵は「5」）
 
 画像生成AIは、同じキャラの動きのコマをそろえるのが苦手です。まずは「この絵柄でいけそうか」を見る目的で作り、そろわない部分はあとで整えます。
 
@@ -110,3 +110,44 @@ The boy in the blue coat from the attached image looks up in shock, eyes trembli
 Red-eyed white security robots advance toward fleeing people on the white street. The boy in the blue coat steps forward and ignites his police light baton, a blade of cyan light segments extending from the grip, the small round white robot right behind him. Dramatic low angle. Delicate and cute chibi style with soft thin linework and gentle watercolor-like shading, cold white futuristic city, soft pastel palette with crimson red and cyan light accents, melancholic sci-fi fairy tale mood. Single manga panel illustration, no speech bubbles, no text, no watermark.
 ```
 
+
+## 5. ゲーム内のキャラの絵（2.5D・正方形 1:1）
+
+戦闘画面に置く、小さなキャラの絵です。上の設定画を参考画像として添付し、「同じキャラクターで」と頼みます。
+
+**決まり（全部の絵で同じにする）**
+- 背景は透明（できなければ真っ白。あとで背景を消す。remove.bg などの無料ツールで消せる）。
+- カメラは**斜め上から見下ろす**角度（約55度）。真横や真上にしない。
+- 全身が入り、**足もとが絵の下のまん中**に来る。上下の余白は少なく。
+- 影は描かない（ゲームで影を描く）。
+- 向きは5枚：**正面**（f）、**ななめ前・右向き**（fs）、**右向き**（s）、**ななめ後ろ・右向き**（bs）、**後ろ**（b）。左向きはゲームが左右反転する。
+- 1枚目が気に入ったら、それを添付して「同じキャラ、同じ大きさ、同じカメラで、向きだけ変えて」と頼む。
+
+**入れ方**：できた絵をチャットに送ってください。`promise/art/sprites/leo/f.png` のような名前で置き、`promise/js/oh_sprites.js` の一覧に書き足します。まず正面の1枚だけでも動きます（ない向きは正面の絵を使う）。
+
+[SPRITE]（共通の決まり。毎回入れる）
+```
+single game sprite, full body, high-angle three-quarter top-down view from about 55 degrees above, the whole character visible with feet at the bottom center of the image, no cast shadow, transparent background, clean readable silhouette at small size, consistent scale
+```
+
+### レオ（3頭身）
+```
+Leo, the boy from the attached image, as a chibi game sprite exactly 3 heads tall (the head is one third of the total height). Messy spiky black hair, big earnest dark blue eyes, long blue security coat with thin gold trim, black boots, holding a short white and blue baton that projects a cyan blade of layered light segments in his right hand. Standing in a ready stance, facing the camera. [SPRITE] [STYLE]
+```
+向きを変えるとき：最後の `facing the camera` を、`facing front-right (three-quarter view)`、`facing right (side view)`、`facing back-right (three-quarter back view)`、`facing away from the camera (back view)` に変える。
+
+### ドローン（不気味な眼球）
+```
+A creepy floating surveillance drone shaped like a giant eyeball, about the size of a human head. Glossy off-white sclera with thin red veins, a large blood-red iris with a narrow black slit pupil staring at the viewer. The eyeball is half-enclosed by a cracked white ceramic shell like eyelids, small black thrusters on both sides, a few thin black cables dangling below it like tendrils. Unsettling, uncanny, but clean and minimal design that matches the cute chibi world. [SPRITE] [STYLE]
+```
+ドローンは丸いので、正面（f）と横（s）の2枚でも足ります。
+
+### ドロイド（不気味なマネキン）
+```
+A creepy tall, gaunt humanoid security droid that looks like a white mannequin: unnaturally long thin limbs with black ball joints, narrow ribbed torso with a thin waist, a long thin neck, and an egg-shaped blank white mask face with a single narrow glowing crimson slit eye and a few hairline cracks. The head is tilted sideways at an unnatural angle. One forearm is a long thin black blade, the other arm hangs limply. About twice as tall as the chibi boy. Unsettling, uncanny valley, quiet horror, but clean and minimal design. [SPRITE] [STYLE]
+```
+
+**うまくいかないとき**
+- 可愛くなりすぎる → `unsettling, uncanny, eerie` を前に出す。怖くなりすぎる → `minimal, clean, not gory` を足す。
+- 斜め上からにならない → `seen from above at a 55 degree angle, like an isometric game` を足す。
+- 背景が透明にならない → `plain pure white background` にして、あとで背景を消す。
