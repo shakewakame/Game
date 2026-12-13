@@ -45,6 +45,15 @@ function ovClose(id) {
   const el = $(id); el.classList.remove('open'); clearTimeout(el._t); el._t = setTimeout(() => { el.hidden = true; }, 220);
 }
 const DIAMOND = '<svg class="dmd" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="50,1.5 98.5,50 50,98.5 1.5,50"/></svg>';
+// ひし形のボタンの枠：細い二重線。外側の線は右上と左下に切れ目を入れ、上下の角に小さなひし形、左右の角に短い線を添える
+//   fill：黒に近い半透明の面 / o：外側の線（切れ目あり）/ i：内側の線（細く、薄く）/ acc：角の飾り
+const DIAMOND2 = `<svg class="dmd2" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+  <polygon class="fill" points="50,4 96,50 50,96 4,50"/>
+  <path class="o" d="M50 3L74 27M80 33L97 50L50 97L26 73M20 67L3 50L50 3"/>
+  <polygon class="i" points="50,12 88,50 50,88 12,50"/>
+  <path class="acc" d="M-9 50H-2M102 50H109"/>
+  <polygon class="orn" points="50,-9 53,-6 50,-3 47,-6"/><polygon class="orn" points="50,103 53,106 50,109 47,106"/>
+</svg>`;
 const svg = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24">${ICON[k]}</svg>`;
 const TABS = [['home', 'ホーム'], ['box', '装備'], ['battle', '出撃'], ['gacha', '整備室'], ['opt', 'オプション']];
 let tab = 'home', boxFilter = 'all';
@@ -104,7 +113,7 @@ function pageHome() {
   return `<div class="home">
   <img class="homeArt" src="art/concept/leo.jpg" alt="">
   <div class="homeTop">
-    <div class="plv">${DIAMOND}<span><small>Lv</small><b>${L.lv}</b></span></div>
+    <div class="plv">${DIAMOND2}<span><small>Lv</small><b>${L.lv}</b></span></div>
     <i class="vline"></i>
     <span class="pname">${SAVE.name}</span>
     ${curBox('cr')}${curBox('dia')}
@@ -116,7 +125,7 @@ function pageHome() {
       <div class="bnDots">${Array.from({ length: BANNERS }, (_, k) => `<button class="bdot ${k === bannerI ? 'on' : ''}" data-bdot="${k}" aria-label="${k + 1}"></button>`).join('')}</div>
       <button class="mq" data-tab="battle">${lnsvg('quest', 'mqi')}<span><small>${tr('メインクエスト')}</small><b>${quest}</b></span>${lnsvg('next', 'mqa')}</button>
     </div>
-    <div class="homeR">${HOME_BTNS.map(([k, n]) => `<button class="hbtn" data-soon="${n}">${DIAMOND}${lnsvg(k)}<span>${tr(n)}</span></button>`).join('')}</div>
+    <div class="homeR">${HOME_BTNS.map(([k, n]) => `<button class="hbtn" data-home="${k}" data-soon="${n}"><span class="dw">${DIAMOND2}${lnsvg(k)}</span><span class="hl">${tr(n)}</span></button>`).join('')}</div>
   </div>
 </div>`;
 }
@@ -284,6 +293,7 @@ document.addEventListener('click', e => {
   if (d.tab) { unlockAudio(); applyVolume(); menuShow(d.tab, true); return; }
   if (d.bnext !== undefined) { bannerGo(bannerI + 1); return; }
   if (d.bdot) { bannerGo(+d.bdot); return; }
+  if (d.home) { document.querySelectorAll('.hbtn').forEach(x => x.classList.toggle('sel', x === b)); }
   if (d.soon) { toast(tr('{0}は準備中です', tr(d.soon))); return; }
   if (d.filter) { boxFilter = d.filter; boxRefresh(); return; }
   if (d.sort) { boxSort = d.sort; boxRefresh(); return; }

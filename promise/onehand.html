@@ -186,9 +186,9 @@ h1{font-family:var(--ft);font-weight:var(--w1);font-size:clamp(22px,7vw,30px);ma
 .dmd{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .dmd polygon{fill:var(--glass);stroke:#fff;stroke-width:1.2;vector-effect:non-scaling-stroke}
 .homeTop{display:flex;align-items:center;gap:6px;padding:max(var(--s3),env(safe-area-inset-top)) var(--s4) var(--s2)}
-.plv{position:relative;width:50px;height:50px;flex:none;display:grid;place-items:center}
+.plv{position:relative;width:50px;height:50px;margin:0 4px;flex:none;display:grid;place-items:center}
 .plv span{position:relative;display:flex;flex-direction:column;align-items:center;line-height:1}
-.plv small{font-size:var(--f0);letter-spacing:.1em;color:#cfd6e4}.plv b{font-family:var(--ft);font-weight:var(--w1);font-size:var(--f4);letter-spacing:0;margin-top:2px}
+.plv small{font-size:8px;letter-spacing:.1em;color:#cfd6e4}.plv b{font-family:var(--ft);font-weight:var(--w1);font-size:17px;letter-spacing:0;margin-top:1px}
 .vline{width:1px;height:32px;background:rgba(255,255,255,.55);flex:none}
 .pname{font-family:var(--ft);font-weight:var(--w1);font-size:var(--f2);letter-spacing:var(--ls2);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 0 6px rgba(0,0,0,.6)}
 .cur{position:relative;display:flex;align-items:center;background:var(--glass);border:1px solid rgba(255,255,255,.18);border-right:0;height:24px;min-width:62px;margin-left:12px;padding-left:14px;flex:none}
@@ -215,11 +215,26 @@ h1{font-family:var(--ft);font-weight:var(--w1);font-size:clamp(22px,7vw,30px);ma
 .mq>span{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.45}
 .mq small{font-size:var(--f0);color:#cfd6e4;letter-spacing:var(--ls2)}.mq b{font-size:var(--f0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mqi{width:20px;height:20px;flex:none}.mqa{width:12px;height:12px;flex:none;opacity:.7}
-.homeR{display:flex;flex-direction:column;align-items:center;gap:var(--s2);width:52px;flex:none}
-.hbtn{position:relative;width:52px;display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:0;color:#fff;cursor:pointer}
-.hbtn .dmd{position:absolute;left:8px;top:0;width:36px;height:36px}
-.hbtn .ic{position:relative;width:15px;height:15px;margin-top:10.5px;margin-bottom:10.5px}
-.hbtn span{font-size:9px;letter-spacing:.08em;margin-top:2px;white-space:nowrap;text-shadow:0 0 4px #000,0 0 2px #000}
+.homeR{display:flex;flex-direction:column;align-items:center;gap:var(--s2);width:60px;flex:none}
+.hbtn{position:relative;width:60px;display:flex;flex-direction:column;align-items:center;gap:var(--s2);background:none;border:0;padding:6px 0 0;color:#fff;cursor:pointer}
+.dw{position:relative;width:40px;height:40px;display:grid;place-items:center;transition:transform .12s ease-out}
+.dw .ic{position:relative;width:14px;height:14px;stroke-width:1.2;color:rgba(255,255,255,.92);transition:color .15s}
+.hl{font-size:9px;letter-spacing:.1em;white-space:nowrap;color:rgba(255,255,255,.85);text-shadow:0 0 4px #000,0 0 2px #000;transition:color .15s}
+/* ひし形の枠（二重線・切れ目・角の飾り） */
+.dmd2{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.dmd2 *{vector-effect:non-scaling-stroke;transition:fill .15s,stroke .15s,stroke-opacity .15s}
+.dmd2 .fill{fill:rgba(6,8,12,.62)}
+.dmd2 .o{fill:none;stroke:#fff;stroke-opacity:.85;stroke-width:1}
+.dmd2 .i{fill:none;stroke:#fff;stroke-opacity:.32;stroke-width:.8}
+.dmd2 .acc{fill:none;stroke:#fff;stroke-opacity:.6;stroke-width:1}
+.dmd2 .orn{fill:#fff;fill-opacity:.75}
+/* 選択時：線と飾りが淡い青に。面も少しだけ青みに */
+.hbtn.sel .dmd2 .o{stroke:#bff3ff;stroke-opacity:1}.hbtn.sel .dmd2 .i{stroke:#6fd8ff;stroke-opacity:.85}
+.hbtn.sel .dmd2 .acc,.hbtn.sel .dmd2 .orn{stroke:#6fd8ff;fill:#6fd8ff;stroke-opacity:1;fill-opacity:1}
+.hbtn.sel .dmd2 .fill{fill:rgba(14,34,48,.72)}.hbtn.sel .dw .ic,.hbtn.sel .hl{color:#dff8ff}
+/* 押下時：少し沈んで、面が明るくなる */
+.hbtn:active .dw{transform:scale(.92)}
+.hbtn:active .dmd2 .fill{fill:rgba(255,255,255,.18)}.hbtn:active .dmd2 .i{stroke-opacity:.7}
 #toast{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);background:rgba(8,10,16,.9);border:1px solid var(--line2);padding:var(--s2) var(--s4);font-size:var(--f1);letter-spacing:var(--ls);opacity:0;pointer-events:none;transition:opacity .25s;z-index:8;white-space:nowrap}
 #toast.on{opacity:1}
 /* ===== 装備：上に絵と今の装備（右）、下に持っている装備（ここだけスクロール） ===== */
