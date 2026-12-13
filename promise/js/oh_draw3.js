@@ -77,6 +77,7 @@ function ohDraw3() {
     c.fillStyle = '#7fc89a'; c.beginPath(); c.ellipse(q.x, q.y - 2 * q.s, 5 * q.s, 2.5 * q.s, 0, 0, 7); c.fill(); c.globalAlpha = 1;
   }
   for (const e of H.enemies) {
+    if (e.kind === 'boss') { bossGround3(c, e); continue; }
     if (e.kind === 'droid' && e.st === 'windup') {
       const k = 1 - e.t / (e.counter ? FOE.droid.counter : FOE.droid.windup);
       // 踏み込む先の位置に、斬られる範囲を出す
@@ -106,7 +107,7 @@ function ohDraw3() {
   // 立っているもの：奥から順に描く
   const ents = [];
   for (let gx = 200; gx < ARENA.w; gx += 400) for (let gy = 240; gy < ARENA.h; gy += 480) if (gy > yA - 50 && gy < yB + 50 && gx > xA - 50 && gx < xB + 50) ents.push({ y: gy, d: () => drawPlanter(c, gx, gy) });
-  for (const e of H.enemies) ents.push({ y: e.y, d: () => e.kind === 'drone' ? drone3(c, e) : droid3(c, e) });
+  for (const e of H.enemies) ents.push({ y: e.y, d: () => e.kind === 'boss' ? boss3(c, e) : e.kind === 'drone' ? drone3(c, e) : droid3(c, e) });
   for (const f of H.fx) if (f.k === 'ghost') ents.push({ y: f.y, d: () => { const a = f.t / f.life * 0.35, b = P3(f.x, f.y, 2), t = P3(f.x, f.y, 46); c.globalAlpha = a; c.fillStyle = '#6fd8ff'; c.beginPath(); c.ellipse(b.x, (b.y + t.y) / 2, 12 * b.s, (b.y - t.y) / 2 + 6 * b.s, 0, 0, 7); c.fill(); c.globalAlpha = 1; } });
   if (!p.dead) ents.push({ y: p.y, d: () => leo3(c, p) });
   ents.sort((a, b) => a.y - b.y);
@@ -131,6 +132,9 @@ function ohDraw3() {
       c.globalAlpha = a; c.strokeStyle = '#bff6ff'; c.shadowColor = '#5fe0ff'; c.shadowBlur = 14; c.lineWidth = (7 * a + 2) * P3(f.x, f.y).s;
       const A = WEAPON.blade.arc;
       pathCircle(c, f.x, f.y, 16, WEAPON.blade.range - 18, f.a - A, f.a - A + A * 2 * Math.min(1, (1 - a) * 1.6 + 0.2)); c.stroke(); c.shadowBlur = 0;
+    } else if (f.k === 'bossArc') {
+      c.globalAlpha = a; c.strokeStyle = '#ff3b4e'; c.shadowColor = '#ff2240'; c.shadowBlur = 16; c.lineWidth = 10 * a + 2;
+      pathCircle(c, f.x, f.y, 30, BOSS.sweep.reach, f.a - BOSS.sweep.arc, f.a + BOSS.sweep.arc); c.stroke(); c.shadowBlur = 0;
     } else if (f.k === 'arc') {
       c.globalAlpha = a; c.strokeStyle = '#ff4b5a'; c.lineWidth = 6; pathCircle(c, f.x, f.y, 18, FOE.droid.reach, f.a - 1, f.a + 1); c.stroke();
     }
@@ -140,7 +144,7 @@ function ohDraw3() {
   const T = OH_TYPES[OEDEN.state];
   c.textAlign = 'center';
   for (const e of H.enemies) {
-    if (e.spawnT > 0) continue;
+    if (e.spawnT > 0 || e.kind === 'boss') continue;   // ボスの体力は画面の上の棒
     const top = e.kind === 'drone' ? 52 : 78, q = P3(e.x, e.y, top);
     if (e.hp < e.maxhp) { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(q.x - 15, q.y, 30, 4); c.fillStyle = '#ff5a6a'; c.fillRect(q.x - 15, q.y, 30 * Math.max(0, e.hp / e.maxhp), 4); }
     if (e.kind === 'droid' && e.st === 'windup') { c.font = '900 16px sans-serif'; c.fillStyle = '#ffd23b'; c.fillText('!', q.x, q.y - 18); }
@@ -390,4 +394,128 @@ function droidProc(c, e) {
   }
   c.restore();
   if (fy >= 0) arm();
+}
+
+// ---------- ボス：重装の警備メカ ----------
+// 4本の太い脚で這う、白い装甲の胴。前に沈んだ頭には、ひび割れた仮面と巨大な一つ目。右腕は大きな刃、左腕は盾
+// 第2段階では装甲が外れ、黒い骨組みと赤く光る芯がむき出しになる
+function boss3(c, e) {
+  const f = e.face, fx = Math.cos(f), fy = Math.sin(f), P2 = e.phase === 2;
+  const jit = e.st === 'stun' ? Math.sin(H.t * 50) * 2 : 0, x = e.x + jit, y = e.y;
+  shadow(c, x, y, 44, 0.3);
+  const white = e.hurt > 0 ? '#ffffff' : '#eef1f6', side = e.hurt > 0 ? '#f4f4f4' : '#b9c0cc', dark = '#1a1d25';
+  // 脚（後ろ側から描く）
+  const legs = [f + 0.8, f - 0.8, f + 2.3, f - 2.3].map((a, i) => ({ a, i, y: Math.sin(a) }));
+  legs.sort((a, b) => a.y - b.y);
+  const legDraw = L => {
+    const lift = e.st === 'walk' ? Math.max(0, Math.sin(e.bob * 3 + L.i * 1.6)) * 6 : 0;
+    const hip = [x + Math.cos(L.a) * 18, y + Math.sin(L.a) * 18, 30], knee = [x + Math.cos(L.a) * 38, y + Math.sin(L.a) * 38, 40 + lift], foot = [x + Math.cos(L.a) * 50, y + Math.sin(L.a) * 50, lift];
+    const s = P3(...hip).s;
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    for (const [col, w] of [[dark, 9], [P2 ? '#4a505e' : '#dfe3ea', 6]]) { c.strokeStyle = col; c.lineWidth = w * s; c.beginPath(); const a = P3(...hip), b = P3(...knee), d = P3(...foot); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(d.x, d.y); c.stroke(); }
+    const k = P3(...knee); c.fillStyle = '#ff2240'; c.beginPath(); c.arc(k.x, k.y, 2 * s, 0, 7); c.fill();
+  };
+  for (const L of legs) if (L.y < 0) legDraw(L);
+  // 腕
+  const sh = a => [x + Math.cos(a) * 30, y + Math.sin(a) * 30, 54];
+  const bladeA = e.st === 'sweep' ? f + 1.7 : e.st === 'sweepHit' ? f - 1.3 : f + 0.5;
+  const hot = e.st === 'sweep' || e.st === 'sweepHit';
+  const bladeArm = () => {
+    const s0 = sh(f + 1.4), el = [s0[0] + Math.cos(bladeA) * 16, s0[1] + Math.sin(bladeA) * 16, 46];
+    const tip = [el[0] + Math.cos(bladeA) * 70, el[1] + Math.sin(bladeA) * 70, 40], s = P3(...s0).s;
+    c.save(); c.lineCap = 'round';
+    c.strokeStyle = dark; c.lineWidth = 9 * s; line3(c, s0, el);
+    c.strokeStyle = P2 ? '#4a505e' : '#dfe3ea'; c.lineWidth = 6 * s; line3(c, s0, el);
+    if (hot) { c.shadowColor = '#ff2240'; c.shadowBlur = 16; }
+    c.strokeStyle = hot ? '#ff3b4e' : '#2a2d36'; c.lineWidth = 6 * s; line3(c, el, tip);
+    c.strokeStyle = hot ? '#ffd0d4' : '#8b919e'; c.lineWidth = 1.6 * s; line3(c, el, tip);
+    c.restore();
+  };
+  const shieldArm = () => {
+    const s0 = sh(f - 1.4), s = P3(...s0).s, guard = OEDEN.is('laser');
+    const a = guard ? f - 0.25 : f - 1.2, cx = x + Math.cos(a) * 44, cy = y + Math.sin(a) * 44;
+    c.strokeStyle = dark; c.lineWidth = 7 * s; line3(c, s0, [cx, cy, 44]);
+    // 盾の板（縦に3段）
+    for (const z of [26, 40, 54]) {
+      c.strokeStyle = guard ? 'rgba(170,225,255,.95)' : (P2 ? '#5a606e' : '#cfd5df'); c.lineWidth = 6 * s;
+      pathCircle(c, x, y, z, 44, a - 0.45, a + 0.45); c.stroke();
+    }
+  };
+  const back = fy < 0;   // 奥を向いている
+  if (!back) { if (Math.sin(f + 1.4) < 0) bladeArm(); if (Math.sin(f - 1.4) < 0) shieldArm(); }
+  else { bladeArm(); shieldArm(); }
+  // 胴
+  const b0 = P3(x, y, 24), b1 = P3(x, y, 62), s = b0.s, R0 = 30 * s, R1 = 26 * s;
+  c.fillStyle = P2 ? '#2c3039' : side;
+  c.beginPath(); c.ellipse(b0.x, b0.y, R0, R0 * CAM.sin, 0, 0, Math.PI); c.lineTo(b1.x - R1, b1.y); c.lineTo(b1.x + R1, b1.y); c.closePath(); c.fill();
+  c.fillStyle = P2 ? '#3a3f4c' : white; c.strokeStyle = dark; c.lineWidth = 1.2;
+  c.beginPath(); c.ellipse(b1.x, b1.y, R1, R1 * CAM.sin, 0, 0, 7); c.fill(); c.stroke();
+  if (!P2) {
+    // 装甲の継ぎ目
+    c.strokeStyle = 'rgba(30,34,44,.35)'; c.lineWidth = 1;
+    for (const z of [36, 48]) { pathCircle(c, x, y, z, 29, 0, Math.PI); c.stroke(); }
+    c.fillStyle = '#ff2240'; for (const z of [32, 44]) { const q = P3(x + 29, y + 4, z); c.fillRect(q.x - 3 * s, q.y, 4 * s, 1.5 * s); }
+  } else {
+    // むき出しの芯と配線
+    const core = P3(x, y, 46), g = c.createRadialGradient(core.x, core.y, 0, core.x, core.y, 20 * s);
+    g.addColorStop(0, 'rgba(255,220,220,1)'); g.addColorStop(0.3, 'rgba(255,40,70,.9)'); g.addColorStop(1, 'rgba(255,0,40,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(core.x, core.y, (16 + Math.sin(H.t * 8) * 3) * s, 0, 7); c.fill();
+    c.strokeStyle = '#15171d'; c.lineWidth = 1.5 * s;
+    for (let i = 0; i < 5; i++) { const a = i * 1.25 + H.t * 0.3, q = P3(x + Math.cos(a) * 26, y + Math.sin(a) * 26, 30); c.beginPath(); c.moveTo(core.x, core.y); c.quadraticCurveTo((core.x + q.x) / 2 + Math.sin(H.t * 3 + i) * 4 * s, q.y + 8 * s, q.x, q.y); c.stroke(); }
+  }
+  // 頭：胴の前に沈んだ仮面と、巨大な一つ目
+  const hx = x + fx * 16, hy = y + fy * 16, h = P3(hx, hy, 66), hr = 15 * h.s;
+  const head = () => {
+    c.fillStyle = e.hurt > 0 ? '#fff' : '#f3f5f8'; c.strokeStyle = dark; c.lineWidth = 1.2;
+    c.beginPath(); c.ellipse(h.x, h.y, hr, hr * 0.9, 0, 0, 7); c.fill(); c.stroke();
+    if (back) {   // 後ろ：排気口
+      c.fillStyle = '#2a2d36'; for (const o of [-0.35, 0, 0.35]) c.fillRect(h.x + o * hr - 1.5 * h.s, h.y - hr * 0.4, 3 * h.s, hr * 0.8);
+      return;
+    }
+    c.strokeStyle = 'rgba(40,40,50,.5)'; c.lineWidth = 0.9 * h.s;   // ひび
+    c.beginPath(); c.moveTo(h.x - hr * 0.6, h.y - hr * 0.7); c.lineTo(h.x - hr * 0.2, h.y - hr * 0.3); c.lineTo(h.x - hr * 0.45, h.y + hr * 0.1); c.stroke();
+    // 目：レオを追う。動けないときは、ちらつく
+    const p = H.pl, la = Math.atan2(p.y - hy, p.x - hx), ex = h.x + Math.cos(la) * hr * 0.25, ey = h.y + Math.sin(la) * hr * 0.15 + hr * 0.05;
+    const dim = e.st === 'stun' && Math.floor(H.t * 12) % 2;
+    c.fillStyle = '#fbf6ee'; c.beginPath(); c.ellipse(ex, ey, hr * 0.62, hr * 0.48, 0, 0, 7); c.fill();
+    c.save(); c.fillStyle = dim ? '#5a1018' : '#c0101f'; c.shadowColor = '#ff2240'; c.shadowBlur = dim ? 0 : 12;
+    c.beginPath(); c.arc(ex + Math.cos(la) * hr * 0.12, ey, hr * 0.36, 0, 7); c.fill(); c.restore();
+    c.fillStyle = '#0b0b0f'; c.beginPath(); c.ellipse(ex + Math.cos(la) * hr * 0.14, ey, hr * (e.st === 'aim' ? 0.06 : 0.14), hr * 0.3, 0, 0, 7); c.fill();
+    eyeGlint(c, ex, ey, h.s * 1.6, e);
+  };
+  head();
+  for (const L of legs) if (L.y >= 0) legDraw(L);
+  if (!back) { if (Math.sin(f + 1.4) >= 0) bladeArm(); if (Math.sin(f - 1.4) >= 0) shieldArm(); }
+  if (e.st === 'stun') {   // 頭の上で回る火花
+    const q = P3(x, y, 90);
+    c.fillStyle = '#ffd36b'; for (let i = 0; i < 3; i++) { const a = H.t * 6 + i * 2.1; c.beginPath(); c.arc(q.x + Math.cos(a) * 16, q.y + Math.sin(a) * 5, 2.5, 0, 7); c.fill(); }
+  }
+}
+// ボスの攻撃の予告（地面に描く）
+function bossGround3(c, e) {
+  const K = bossK(e);
+  if (e.st === 'sweep') {
+    const k = 1 - e.t / (BOSS.sweep.windup * K);
+    c.fillStyle = `rgba(255,40,60,${0.15 + k * 0.3})`;
+    pathCircle(c, e.x, e.y, 0, BOSS.sweep.reach + 10, e.face - BOSS.sweep.arc, e.face + BOSS.sweep.arc, true); c.fill();
+  }
+  if (e.st === 'aim' || e.st === 'dash') {
+    const k = e.st === 'aim' ? 1 - e.t / (BOSS.dash.aim * K) : 1, L = BOSS.dash.speed * BOSS.dash.time;
+    const fx = Math.cos(e.face), fy = Math.sin(e.face), w = e.r + 6;
+    const pts = [[e.x - fy * w, e.y + fx * w], [e.x + fx * L - fy * w, e.y + fy * L + fx * w], [e.x + fx * L + fy * w, e.y + fy * L - fx * w], [e.x + fy * w, e.y - fx * w]].map(([a, b]) => P3(a, b, 0));
+    c.fillStyle = `rgba(255,40,60,${e.st === 'dash' ? 0.12 : 0.1 + k * 0.25})`;
+    c.beginPath(); pts.forEach((q, i) => i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y)); c.closePath(); c.fill();
+    c.strokeStyle = `rgba(255,40,60,${0.3 + k * 0.5})`; c.lineWidth = 2; c.stroke();
+  }
+  if (e.st === 'ring') {
+    c.strokeStyle = 'rgba(255,40,60,.45)'; c.lineWidth = 2; c.setLineDash([6, 6]);
+    for (let i = 0; i < BOSS.ring.n; i++) { const a = i * Math.PI * 2 / BOSS.ring.n + (e.waves % 2 ? Math.PI / BOSS.ring.n : 0); line3(c, [e.x + Math.cos(a) * 40, e.y + Math.sin(a) * 40, 0], [e.x + Math.cos(a) * 110, e.y + Math.sin(a) * 110, 0]); }
+    c.setLineDash([]);
+  }
+  for (const s of e.stomps) {
+    if (s.done) continue;
+    const k = 1 - Math.max(0, s.t) / s.life;
+    c.fillStyle = `rgba(255,40,60,${0.12 + k * 0.25})`; pathCircle(c, s.x, s.y, 0, BOSS.stomp.r * k); c.fill();
+    c.strokeStyle = 'rgba(255,40,60,.8)'; c.lineWidth = 2; pathCircle(c, s.x, s.y, 0, BOSS.stomp.r); c.stroke();
+  }
 }

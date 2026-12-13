@@ -82,7 +82,7 @@ const OEDEN = {
 let H;
 function ohNew() {
   H = {
-    t: 0, rush: 0, rushHits: 0, tapCd: 0, shake: 0, flash: 0, over: false, spawnT: 1.2,
+    t: 0, mode: 'survive', bossDown: 0, rush: 0, rushHits: 0, tapCd: 0, shake: 0, flash: 0, over: false, spawnT: 1.2,
     pl: { x: ARENA.w / 2, y: ARENA.h / 2, r: OP.r, vx: 0, vy: 0, face: -Math.PI / 2, hp: OP.hp, weapon: 'blade', cd: 0, lastAtk: -9,
           dodge: 0, dodgeCd: 0, lag: 0, dodgeAt: -9, dx: 0, dy: -1, inv: 0, justDone: false, swing: 0, swingFace: 0, swapT: 0, dead: false },
     enemies: [], shots: [], fx: [], pops: [], dmgs: [],
@@ -127,7 +127,8 @@ function ohUpdate(rdt) {
   for (const d of H.dmgs) { d.t -= rdt; d.x += d.vx * rdt; }
   H.dmgs = H.dmgs.filter(d => d.t > 0);
   H.shake = Math.max(0, H.shake - rdt * 30); H.flash = Math.max(0, H.flash - rdt * 3);
-  if (H.t >= OP.time) { H.over = 'clear'; }
+  if (H.bossDown > 0) { H.bossDown -= rdt; if (H.bossDown <= 0) H.over = 'clear'; }
+  if (H.mode !== 'boss' && H.t >= OP.time) { H.over = 'clear'; }
 }
 
 function updatePl(dt) {
@@ -183,7 +184,7 @@ function updatePl(dt) {
           if (e.spawnT > 0) continue;
           if (Math.hypot(e.x - p.x, e.y - p.y) - e.r < W.range && Math.abs(angDiff(p.face, angTo(p, e))) < W.arc) {
             hurtFoe(e, W.dmg, angTo(p, e), 'blade');
-            e.x += Math.cos(p.face) * W.push; e.y += Math.sin(p.face) * W.push;
+            if (e.kind !== 'boss') { e.x += Math.cos(p.face) * W.push; e.y += Math.sin(p.face) * W.push; }
           }
         }
       } else {
@@ -202,13 +203,16 @@ function hurtFoe(e, dmg, ang, weapon) {
   let k = 1, label = null;
   if (weapon === 'blade' && OEDEN.is('blade') && e.kind === 'droid' && front && e.st !== 'strike') { k = 0.6; label = tr('受け流し'); }
   if (weapon === 'laser' && OEDEN.is('laser') && e.kind === 'droid' && front) { k = 0.5; label = tr('障壁'); }
+  if (e.kind === 'boss') [k, label] = bossDmgK(e, ang, weapon);
   e.hp -= dmg * k; e.hurt = 0.1; H.stats[weapon]++;
   dmgPop(e.x, e.y, dmg * k, weapon, k < 1);
+  if (k > 1) H.dmgs[H.dmgs.length - 1].big = true;
   ohSpark(e.x, e.y, k < 1 ? 3 : 6, k < 1 ? '#9fd8ff' : '#ffffff');
   if (label && (e.labelT || 0) < H.t) { e.labelT = H.t + 0.8; ohPop(e.x, e.y - 26, label, '#9fd8ff', 0.7); }
   SFX.hit();
   if (e.hp <= 0) {
     H.stats.kills++; SFX.boom(); H.shake = Math.max(H.shake, 5);
+    if (e.kind === 'boss') { bossDown(e); return; }
     ohSpark(e.x, e.y, 18, '#ff8a6a'); H.fx.push({ k: 'ring', x: e.x, y: e.y, r: 50, t: 0.35, life: 0.35 });
     if (rnd() < 0.06) H.fx.push({ k: 'tea', x: e.x, y: e.y, t: 12, life: 12 });   // お茶：拾うと回復
     return;
@@ -223,6 +227,7 @@ function hurtFoe(e, dmg, ang, weapon) {
 function spawnFoes(dt) {
   H.spawnT -= dt;
   // 設定画面：foeMax＝同時に出る最大の数、foeGap＝出てくる間隔（秒。時間がたつと最後は4割まで短くなる）
+  if (H.mode === 'boss') return;   // ボス戦では、ボスが呼ぶ分だけ
   const max = Math.round(GCFG.foeMax || 6);
   if (H.spawnT > 0 || H.enemies.length >= max) return;
   const prog = H.t / OP.time;
@@ -239,6 +244,7 @@ function spawnFoes(dt) {
   }
 }
 function updateFoe(e, dt) {
+  if (e.kind === 'boss') return updateBoss(e, dt);   // oh_boss.js
   const p = H.pl, D = FOE[e.kind];
   e.hurt = Math.max(0, e.hurt - dt); e.eyeF = Math.max(0, (e.eyeF || 0) - dt); e.bob += dt * 3; e.sideCd = Math.max(0, e.sideCd - dt);
   if (e.spawnT > 0) { e.spawnT -= dt; return; }
@@ -323,7 +329,7 @@ function updateShots(dt) {
         if (e.hp <= 0 || e.spawnT > 0) continue;
         const d = Math.hypot(s.x - e.x, s.y - e.y);
         // 射撃対策：向かってくるレーザーを、横へステップしてかわす
-        if (OEDEN.is('laser') && d < 110 && d > e.r + 8 && e.sideCd <= 0 && !e.side && e.st !== 'strike' && e.st !== 'windup') {
+        if (OEDEN.is('laser') && e.kind !== 'boss' && d < 110 && d > e.r + 8 && e.sideCd <= 0 && !e.side && e.st !== 'strike' && e.st !== 'windup') {
           e.sideCd = 1.4;
           if (rnd() < 0.45) { const a = Math.atan2(s.vy, s.vx) + (rnd() < 0.5 ? 1 : -1) * Math.PI / 2; e.sx = Math.cos(a); e.sy = Math.sin(a); e.side = 0.16; ohPop(e.x, e.y - 26, tr('回避'), '#ffd36b', 0.6); }
         }
@@ -349,6 +355,7 @@ function justNear(p) {
   }
   for (const e of H.enemies) {
     if (e.spawnT > 0) continue;
+    if (e.kind === 'boss') { if (bossJust(e, p, T)) return true; continue; }
     const d = Math.hypot(p.x - e.x, p.y - e.y), ad = Math.abs(angDiff(e.face, angTo(e, p)));
     // ドロイド：斬る直前で、レオが斬られる範囲（踏み込みを含む）にいる
     if (e.kind === 'droid' && e.st === 'windup' && e.t < T && d < FOE.droid.reach + FOE.droid.lunge + OP.r && ad < 1.1) return true;

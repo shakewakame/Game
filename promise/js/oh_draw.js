@@ -70,7 +70,7 @@ function ohDraw() {
   c.fillStyle = 'rgba(20,26,40,.22)';
   for (const o of ents) { c.beginPath(); c.ellipse(o.x + 3, o.y + 6, (o.r || OP.r) * 1.05, (o.r || OP.r) * 0.6, 0, 0, 7); c.fill(); }
   // 敵
-  for (const e of H.enemies) e.kind === 'drone' ? drawDroneTop(c, e) : drawDroidTop(c, e);
+  for (const e of H.enemies) e.kind === 'boss' ? drawBossTop(c, e) : e.kind === 'drone' ? drawDroneTop(c, e) : drawDroidTop(c, e);
   // レオ
   if (!p.dead) drawLeoTop(c, p);
   // 弾
@@ -89,6 +89,7 @@ function ohDraw() {
     else if (f.k === 'slash') {
       c.globalAlpha = a; c.strokeStyle = '#bff6ff'; c.shadowColor = '#5fe0ff'; c.shadowBlur = 14; c.lineWidth = 7 * a + 2;
       c.beginPath(); c.arc(f.x, f.y, WEAPON.blade.range - 18, f.a - WEAPON.blade.arc, f.a - WEAPON.blade.arc + (WEAPON.blade.arc * 2) * Math.min(1, (1 - a) * 1.6 + 0.2)); c.stroke(); c.shadowBlur = 0;
+    } else if (f.k === 'bossArc') { c.globalAlpha = a; c.strokeStyle = '#ff3b4e'; c.lineWidth = 10 * a + 2; c.beginPath(); c.arc(f.x, f.y, BOSS.sweep.reach, f.a - BOSS.sweep.arc, f.a + BOSS.sweep.arc); c.stroke();
     } else if (f.k === 'arc') { c.globalAlpha = a; c.strokeStyle = '#ff4b5a'; c.lineWidth = 6; c.beginPath(); c.arc(f.x, f.y, FOE.droid.reach, f.a - 1, f.a + 1); c.stroke(); }
     c.globalAlpha = 1;
   }
@@ -197,6 +198,28 @@ function drawDroidTop(c, e) {
   if (typeof eyeGlint === 'function') eyeGlint(c, e.x + Math.cos(f) * (e.r - 4), e.y + Math.sin(f) * (e.r - 4), 1, e);
   if (e.st === 'windup') { c.font = '900 16px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ffd23b'; c.fillText('!', e.x, e.y - e.r - 24); }
   ohBar(c, e);
+}
+function drawBossTop(c, e) {
+  const K = bossK(e);
+  c.save();
+  if (e.st === 'sweep') { const k = 1 - e.t / (BOSS.sweep.windup * K); c.fillStyle = `rgba(255,40,60,${0.12 + k * 0.28})`; c.beginPath(); c.moveTo(e.x, e.y); c.arc(e.x, e.y, BOSS.sweep.reach + 10, e.face - BOSS.sweep.arc, e.face + BOSS.sweep.arc); c.closePath(); c.fill(); }
+  if (e.st === 'aim' || e.st === 'dash') {
+    const fx = Math.cos(e.face), fy = Math.sin(e.face), w = e.r + 6, L = BOSS.dash.speed * BOSS.dash.time;
+    c.fillStyle = 'rgba(255,40,60,.2)'; c.beginPath(); c.moveTo(e.x - fy * w, e.y + fx * w); c.lineTo(e.x + fx * L - fy * w, e.y + fy * L + fx * w);
+    c.lineTo(e.x + fx * L + fy * w, e.y + fy * L - fx * w); c.lineTo(e.x + fy * w, e.y - fx * w); c.closePath(); c.fill();
+  }
+  for (const s of e.stomps) if (!s.done) { const k = 1 - Math.max(0, s.t) / s.life; c.fillStyle = `rgba(255,40,60,${0.12 + k * 0.25})`; c.beginPath(); c.arc(s.x, s.y, BOSS.stomp.r * k, 0, 7); c.fill(); c.strokeStyle = 'rgba(255,40,60,.8)'; c.lineWidth = 2; c.beginPath(); c.arc(s.x, s.y, BOSS.stomp.r, 0, 7); c.stroke(); }
+  c.restore();
+  c.save(); c.translate(e.x, e.y);
+  c.fillStyle = e.hurt > 0 ? '#fff' : e.phase === 2 ? '#3a3f4c' : '#eef1f6'; c.strokeStyle = '#1a1d25'; c.lineWidth = 2;
+  c.beginPath(); c.arc(0, 0, e.r, 0, 7); c.fill(); c.stroke();
+  const hot = e.st === 'sweep' || e.st === 'sweepHit', ba = e.face + (e.st === 'sweep' ? 1.7 : e.st === 'sweepHit' ? -1.3 : 0.5);
+  c.strokeStyle = hot ? '#ff3b4e' : '#2a2d36'; c.lineWidth = 6; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(Math.cos(ba) * e.r, Math.sin(ba) * e.r); c.lineTo(Math.cos(ba) * (e.r + 70), Math.sin(ba) * (e.r + 70)); c.stroke();
+  c.fillStyle = e.st === 'stun' ? '#5a1018' : '#ff2240'; c.shadowColor = '#ff2240'; c.shadowBlur = 12;
+  c.beginPath(); c.arc(Math.cos(e.face) * 16, Math.sin(e.face) * 16, 8, 0, 7); c.fill();
+  c.restore();
+  eyeGlint(c, e.x + Math.cos(e.face) * 16, e.y + Math.sin(e.face) * 16, 1.6, e);
 }
 function ohBar(c, e) {
   if (e.hp >= e.maxhp) return;
