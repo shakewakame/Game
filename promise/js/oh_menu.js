@@ -24,6 +24,8 @@ const ICON = {
   quest: '<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M12 7.5l1.3 2.7 3 .4-2.2 2 .6 2.9-2.7-1.5-2.7 1.5.6-2.9-2.2-2 3-.4z"/>',
   next: '<path d="M9 5l7 7-7 7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  play: '<path d="M3 5h18v14H3z"/><path d="M10 9v6l5-3z"/>',
+  rate: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   // 通貨：クレジット（カード）と装備パーツ（六角ナット）
   credit: '<path d="M3.5 7h17v10h-17z"/><path d="M3.5 10h17M6.5 14h4"/>',
   epart: '<path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/><circle cx="12" cy="12" r="3.2"/>',
@@ -37,6 +39,9 @@ const curBox = k => `<span class="cur" title="${tr(CUR[k][2])}"><span class="cur
 const cIc = k => lnsvg(CUR[k][0], 'sm');
 // 上の段に出す通貨（ホームは自分で出す）
 const TOP_CUR = { box: ['cr'], gacha: ['cr', 'dia'] };
+// ホーム以外のタブの左上に出すタイトル（どのタブも同じデザイン）
+const TITLE_EN = { box: 'EQUIPMENT', battle: 'SORTIE', gacha: 'WORKSHOP', opt: 'OPTIONS' };
+const pageTitle = t => `<div class="ptitle"><b>${tr(TABS.find(x => x[0] === t)[1])}</b><small>${TITLE_EN[t]}</small></div>`;
 // 重ねて出す画面：下からすっと出す・消す
 function ovOpen(id) {
   const el = $(id); clearTimeout(el._t); el.hidden = false; void el.offsetWidth; el.classList.add('open');
@@ -69,8 +74,8 @@ function menuShow(t = tab, anim = false) {
   const pg = $('page'), seq = ++tabSeq;
   const fill = () => {
     $('menu').classList.toggle('isHome', tab === 'home');
-    $('menu').classList.toggle('noTop', !(TOP_CUR[tab] || []).length);
-    $('mtop').innerHTML = (TOP_CUR[tab] || []).map(curBox).join('');
+    $('menu').classList.toggle('isGacha', tab === 'gacha');
+    $('mtop').innerHTML = tab === 'home' ? '' : pageTitle(tab) + `<span class="tcur">${(TOP_CUR[tab] || []).map(curBox).join('')}</span>`;
     $('menu').classList.toggle('isBox', tab === 'box');
     pg.innerHTML = ({ home: pageHome, box: pageBox, battle: pageBattle, gacha: pageGacha, opt: pageOpt })[tab]();
     pg.scrollTop = 0;
@@ -221,34 +226,73 @@ function pageBattle() {
 }
 
 // ---------- 4. ガチャ ----------
+// 上に限定合成・通常合成のタブ → その下に「詳細」「提供割合」→ まん中にイラスト（予定）→ 下に1回合成・10回合成
+let gTab = 'lim';
+const GTABS = [['lim', '限定合成'], ['nor', '通常合成']];
+function gButtons(kind) {
+  const cur = kind === 'lim' ? 'dia' : 'cr', c1 = kind === 'lim' ? GACHA.cost : GACHA.cr, c10 = kind === 'lim' ? GACHA.cost10 : GACHA.cr10;
+  const have = (kind === 'lim' ? SAVE.dia : SAVE.cr) || 0, st = oneState(kind);
+  const one = st === 'free' ? `<span class="gcost free">${tr('1日1回 無料')}</span>`
+    : st === 'ad' ? `<span class="gcost free">${lnsvg('play', 'sm')}${tr('広告を見て 無料')}</span>`
+    : `<span class="gcost">${cIc(cur)}${c1.toLocaleString('en-US')}</span>`;
+  const okOne = st !== 'one' || have >= c1, okTen = have >= c10;
+  return `<button class="gbtn ${st !== 'one' ? 'isFree' : ''}" data-gpull="${kind}:${st}" ${okOne ? '' : 'disabled'}><b>${tr('1回合成')}</b>${one}</button>
+    <button class="gbtn" data-gpull="${kind}:ten" ${okTen ? '' : 'disabled'}><b>${tr('10回合成')}</b><span class="gcost">${cIc(cur)}${c10.toLocaleString('en-US')}</span></button>`;
+}
+function gBody(kind) {
+  return `<div class="gInfo"><button class="ginfo" data-ginfo="detail">${lnsvg('mission', 'sm')}${tr('ガチャの詳細')}</button><button class="ginfo" data-ginfo="rate">${lnsvg('rate', 'sm')}${tr('提供割合')}</button></div>
+  <div class="gArt" aria-hidden="true"><span>${kind === 'lim' ? tr('限定合成') : tr('通常合成')}</span><small>${tr('イラスト予定')}</small></div>
+  <div class="gPull">${gButtons(kind)}</div>`;
+}
 function pageGacha() {
-  const fr = canFree(), ad = canAd(), D = SAVE.dia || 0, C = SAVE.cr || 0;
-  const rates = Object.entries(RARITY).map(([k, R]) => `<span style="color:${R.col}">${k} ${R.rate}%</span>`).join('　');
-  const crRates = Object.entries(CR_RATE).filter(([, v]) => v).map(([k, v]) => `<span style="color:${RARITY[k].col}">${k} ${v}%</span>`).join('　');
-  return `<div class="gbanner"><div class="gtitle">${tr('整備室')}</div><div class="gsub">${tr('倒したロボットから回収したパーツで、装備を組み立てる')}</div>
-    <svg class="capsule bench" viewBox="0 0 100 100"><g class="spin"><path d="M50 14l6 1 2 9 7 3 8-5 8 8-5 8 3 7 9 2v12l-9 2-3 7 5 8-8 8-8-5-7 3-2 9H44l-2-9-7-3-8 5-8-8 5-8-3-7-9-2V44l9-2 3-7-5-8 8-8 8 5 7-3 2-9z" fill="none" stroke="#6fd8ff" stroke-width="3"/></g>
-      <path d="M50 34l14 8v16l-14 8-14-8V42z" fill="#eef1f6" stroke="#1a1d25" stroke-width="2"/><circle cx="50" cy="50" r="6" fill="#6fd8ff"/></svg></div>
-  <div class="gsec"><h4>${tr('装備パーツで組み立てる')}</h4>
-    <div class="gbtns">
-    <button class="go small gfree" data-pull="free" ${fr ? '' : 'disabled'}>${fr ? tr('今日の支給品を受け取る（無料）') : tr('支給品は また明日')}</button>
-    <button class="go small gad" data-pull="ad" ${ad ? '' : 'disabled'}>${ad ? tr('広告を見て もう1回') : fr ? tr('支給品のあとで、広告でもう1回') : tr('広告の1回は また明日')}</button>
-    <div class="btnrow"><button class="go small" data-pull="dia" ${D >= GACHA.cost ? '' : 'disabled'}>${tr('1回')} ${cIc('dia')}${GACHA.cost}</button>
-    <button class="go small" data-pull="dia10" ${D >= GACHA.cost10 ? '' : 'disabled'}>${tr('10回')} ${cIc('dia')}${GACHA.cost10}</button></div>
-    <p class="note">${tr('10回は SR以上が1つ確定。装備パーツは敵を倒すと落ちるほか、ストーリーとサバイバーのクリアで手に入ります。')}</p>
-    <p class="note rates">${tr('出る確率')}：${rates}</p></div></div>
-  <div class="gsec"><h4>${tr('クレジットで支給品を申請する')}</h4>
-    <div class="gbtns">
-    <div class="btnrow"><button class="go small" data-pull="cr" ${C >= GACHA.cr ? '' : 'disabled'}>${tr('1回')} ${cIc('cr')}${GACHA.cr}</button>
-    <button class="go small" data-pull="cr10" ${C >= GACHA.cr10 ? '' : 'disabled'}>${tr('10回')} ${cIc('cr')}${GACHA.cr10.toLocaleString('en-US')}</button></div>
-    <p class="note">${tr('装備パーツより弱い装備が出やすい。10回は R以上が1つ確定。')}</p>
-    <p class="note rates">${tr('出る確率')}：${crRates}</p></div></div>`;
+  return `<div class="gachaP">
+  <div class="gTabs">${GTABS.map(([k, n]) => `<button class="${k === gTab ? 'on' : ''}" data-gtab="${k}">${tr(n)}</button>`).join('')}</div>
+  <div class="gBody" id="gBody">${gBody(gTab)}</div>
+</div>`;
 }
-function gachaPull(how) {
-  if (how === 'ad') return showAd(() => gachaPull2('ad'));
-  gachaPull2(how);
+// 限定・通常の切り替えもフェードで
+let gSeq = 0;
+function gTabGo(k) {
+  if (k === gTab) return; gTab = k;
+  document.querySelectorAll('.gTabs button').forEach(b => b.classList.toggle('on', b.dataset.gtab === k));
+  const body = $('gBody'), seq = ++gSeq; body.classList.add('fo');
+  setTimeout(() => { if (seq !== gSeq) return; body.innerHTML = gBody(k); body.classList.add('fi'); requestAnimationFrame(() => requestAnimationFrame(() => body.classList.remove('fo', 'fi'))); }, TAB_FX.out);
 }
-function gachaPull2(how) {
-  const res = pull(how); if (!res) return;
+// 詳細・提供割合のシート
+function gInfo(what) {
+  const lim = gTab === 'lim', rates = lim ? Object.fromEntries(Object.entries(RARITY).map(([k, R]) => [k, R.rate])) : CR_RATE;
+  const cur = lim ? tr('装備パーツ') : tr('クレジット'), c1 = lim ? GACHA.cost : GACHA.cr, c10 = lim ? GACHA.cost10 : GACHA.cr10;
+  let body;
+  if (what === 'detail') {
+    body = `<h3 class="shTitle">${tr(lim ? '限定合成' : '通常合成')}　${tr('ガチャの詳細')}</h3>
+    <div class="fx">
+      <div><span>${tr('1回合成')}</span><b>${tr('1日1回 無料')} → ${tr('広告を見て 無料')} → ${cur} ${c1.toLocaleString('en-US')}</b></div>
+      <div><span>${tr('10回合成')}</span><b>${cur} ${c10.toLocaleString('en-US')}</b></div>
+      <div><span>${tr('10回合成の確定')}</span><b>${lim ? tr('SR以上 1つ') : tr('R以上 1つ')}</b></div>
+    </div>
+    <p class="note">${lim ? tr('装備パーツで組み立てる、強い装備が出やすい合成です。') : tr('クレジットで組み立てる合成です。限定合成より弱い装備が出やすくなります。')}</p>
+    <p class="note">${tr('同じ装備が出ると、その装備の強化の上限が {0} 上がります（最大 Lv{1}）。上限が最大のときは装備パーツに変わります。', LV.capStep, LV.capMax)}</p>
+    <p class="note">${tr('無料の回数は、毎日0時に戻ります。')}</p>`;
+  } else {
+    const rows = Object.entries(rates).filter(([, v]) => v > 0).map(([r, v]) => {
+      const pool = ITEMS.filter(i => i.r === r && !i.start), each = v / pool.length;
+      return `<div class="rhd" style="--rc:${RARITY[r].col}"><span class="rar">${r}</span><b>${v}%</b></div>` +
+        pool.map(i => `<div class="rit"><span>${svg(i.slot)}${tr(i.name)}</span><b>${(Math.round(each * 100) / 100).toFixed(2)}%</b></div>`).join('');
+    }).join('');
+    const none = Object.entries(rates).filter(([, v]) => !v).map(([r]) => r);
+    body = `<h3 class="shTitle">${tr(lim ? '限定合成' : '通常合成')}　${tr('提供割合')}</h3>
+    <div class="rtable">${rows}</div>${none.length ? `<p class="note">${tr('{0} は出ません。', none.join('・'))}</p>` : ''}`;
+  }
+  $('sheetBody').innerHTML = body + `<div class="btnrow"><button class="go small ghost" data-close>${tr('閉じる')}</button></div>`;
+  ovOpen('sheet');
+}
+function gachaPull(spec) {
+  const [kind, how] = spec.split(':');
+  if (how === 'ad') return showAd(() => gachaPull2(kind, 'ad'));
+  gachaPull2(kind, how);
+}
+function gachaPull2(kind, how) {
+  const res = pull(kind, how); if (!res) return;
   SFX.just(); buzz(20);
   $('gresList').innerHTML = res.map((r, i) => {
     const R = RARITY[r.it.r];
@@ -303,7 +347,9 @@ document.addEventListener('click', e => {
   if (d.unequip) { unequip(d.unequip); ovClose('sheet'); menuShow(); return; }
   if (d.up) { if (upgrade(d.up)) { unlockAudio(); applyVolume(); SFX.just(); buzz(15); itemSheet(d.up, true); menuShow(); } return; }
   if (d.close !== undefined) { ovClose('sheet'); return; }
-  if (d.pull) { unlockAudio(); applyVolume(); gachaPull(d.pull); return; }
+  if (d.gpull) { unlockAudio(); applyVolume(); gachaPull(d.gpull); return; }
+  if (d.gtab) { gTabGo(d.gtab); return; }
+  if (d.ginfo) { gInfo(d.ginfo); return; }
   if (d.gclose !== undefined) { ovClose('gres'); return; }
   if (d.stage !== undefined) { startRun({ kind: 'stage', stage: STAGES[+d.stage] }); return; }
   if (d.surv !== undefined) { startRun({ kind: 'survivor' }); return; }
@@ -317,6 +363,14 @@ Object.assign(EN, {
   '装備パーツで組み立てる': 'Build with gear parts', 'クレジットで支給品を申請する': 'Request supplies with credits',
   '10回は SR以上が1つ確定。装備パーツは敵を倒すと落ちるほか、ストーリーとサバイバーのクリアで手に入ります。': '×10 guarantees one SR or better. Enemies drop gear parts; you also get them by clearing Story and Survivor.',
   '装備パーツより弱い装備が出やすい。10回は R以上が1つ確定。': 'Mostly weaker gear than with gear parts. ×10 guarantees one R or better.',
+  '限定合成': 'Limited build', '通常合成': 'Standard build', 'ガチャの詳細': 'Details', '提供割合': 'Rates', 'イラスト予定': 'Illustration coming',
+  '1回合成': 'Build ×1', '10回合成': 'Build ×10', '1日1回 無料': 'Free once a day', '広告を見て 無料': 'Free with an ad', '10回合成の確定': '×10 guarantee',
+  'SR以上 1つ': 'One SR or better', 'R以上 1つ': 'One R or better',
+  '装備パーツで組み立てる、強い装備が出やすい合成です。': 'Built with gear parts. Strong gear is more likely.',
+  'クレジットで組み立てる合成です。限定合成より弱い装備が出やすくなります。': 'Built with credits. Weaker gear is more likely than in the limited build.',
+  '同じ装備が出ると、その装備の強化の上限が {0} 上がります（最大 Lv{1}）。上限が最大のときは装備パーツに変わります。': 'A duplicate raises that item\'s upgrade cap by {0} (max Lv{1}). At the max cap it turns into gear parts.',
+  '無料の回数は、毎日0時に戻ります。': 'Free pulls reset at midnight.', '{0} は出ません。': '{0}: not included.',
+  'EQUIPMENT': 'EQUIPMENT',
   '入手順': 'Newest', 'レア度順': 'Rarity', 'この種類の装備は、まだ持っていません。': 'No gear of this type yet.',
   'イベントバナー': 'Event banner', 'メインクエスト': 'Main quest', '1章': 'Ch.1', '続きは制作中': 'More coming soon',
   'お知らせ': 'News', 'ミッション': 'Missions', 'プレゼント': 'Gifts', 'ショップ': 'Shop', '{0}は準備中です': '{0}: coming soon',

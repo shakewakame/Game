@@ -79,14 +79,16 @@ const STAGES = [
 const SURVIVOR = { time: 180, perKills: 5, clear: 40, max: 120 };
 
 // ---------- ガチャ（整備室で装備を組み立てる） ----------
-// 装備パーツ（SAVE.dia）：1回 100・10回 900（SR以上1つ確定）。クレジット：1回 500・10回 4500（R以上1つ確定）
-const GACHA = { cost: 100, cost10: 900, cr: 500, cr10: 4500 };
+// 限定合成（装備パーツ＝SAVE.dia）：1回 300・10回 2700（SR以上1つ確定）
+// 通常合成（クレジット）：1回 500・10回 4500（R以上1つ確定。弱い装備が出やすい）
+// どちらも1回合成は、1日1回無料 → 広告で1回無料 → そのあとは払って引く
+const GACHA = { cost: 300, cost10: 2700, cr: 500, cr10: 4500 };
 
 // ---------- セーブ ----------
 const SAVE_KEY = 'promise.save';
 const SAVE_NEW = () => ({
   v: 1, name: 'しゃけ', exp: 0, cr: 1000, dia: 300, parts: 0, inv: { b0: { lv: 1 }, g0: { lv: 1 }, c0: { lv: 1 } }, eq: { blade: 'b0', gun: 'g0', coat: 'c0', charm: null },
-  cleared: {}, best: { survive: 0 }, gacha: { freeDay: '', adDay: '' },
+  cleared: {}, best: { survive: 0 }, gacha: { freeDay: '', adDay: '', crFreeDay: '', crAdDay: '' },
   opt: { vol: 0.5, vib: 1 },
 });
 let SAVE;
@@ -149,16 +151,21 @@ function gain(it) {
   const d = { N: 10, R: 20, SR: 50, SSR: 150 }[it.r]; SAVE.dia += d;
   return { it, kind: 'dia', dia: d };
 }
-// how：'free' | 'ad' | 'dia' | 'dia10'（装備パーツ）| 'cr' | 'cr10'（クレジット）。引けないときは null
-function pull(how) {
-  const G = SAVE.gacha, t = today();
-  if (how === 'free') { if (G.freeDay === t) return null; G.freeDay = t; }
-  else if (how === 'ad') { if (G.freeDay !== t || G.adDay === t) return null; G.adDay = t; }
-  else if (how === 'dia') { if (SAVE.dia < GACHA.cost) return null; SAVE.dia -= GACHA.cost; }
-  else if (how === 'dia10') { if (SAVE.dia < GACHA.cost10) return null; SAVE.dia -= GACHA.cost10; }
-  else if (how === 'cr') { if (SAVE.cr < GACHA.cr) return null; SAVE.cr -= GACHA.cr; }
-  else if (how === 'cr10') { if (SAVE.cr < GACHA.cr10) return null; SAVE.cr -= GACHA.cr10; }
-  const n = how === 'dia10' || how === 'cr10' ? 10 : 1, items = [], weak = how === 'cr' || how === 'cr10';
+// kind：'lim'（限定合成・装備パーツ）| 'nor'（通常合成・クレジット）
+// how：'free' | 'ad' | 'one'（払って1回）| 'ten'（払って10回）。引けないときは null
+const GKEY = { lim: ['freeDay', 'adDay', 'dia', 'cost', 'cost10'], nor: ['crFreeDay', 'crAdDay', 'cr', 'cr', 'cr10'] };
+const canFree = (kind = 'lim') => SAVE.gacha[GKEY[kind][0]] !== today();
+const canAd = (kind = 'lim') => !canFree(kind) && SAVE.gacha[GKEY[kind][1]] !== today();
+// 1回合成のボタンが今どの状態か：'free' → 'ad' → 'one'
+const oneState = kind => canFree(kind) ? 'free' : canAd(kind) ? 'ad' : 'one';
+function pull(kind, how) {
+  const G = SAVE.gacha, t = today(), [fk, ak, cur, c1, c10] = GKEY[kind];
+  if (how === 'free') { if (!canFree(kind)) return null; G[fk] = t; }
+  else if (how === 'ad') { if (!canAd(kind)) return null; G[ak] = t; }
+  else if (how === 'one') { if ((SAVE[cur] || 0) < GACHA[c1]) return null; SAVE[cur] -= GACHA[c1]; }
+  else if (how === 'ten') { if ((SAVE[cur] || 0) < GACHA[c10]) return null; SAVE[cur] -= GACHA[c10]; }
+  else return null;
+  const n = how === 'ten' ? 10 : 1, items = [], weak = kind === 'nor';
   for (let i = 0; i < n; i++) items.push(weak ? rollCr(false) : rollItem(false));
   if (n === 10 && weak && !items.some(i => i.r !== 'N')) items[9] = rollCr(true);
   if (n === 10 && !weak && !items.some(i => i.r === 'SR' || i.r === 'SSR')) items[9] = rollItem(true);
@@ -166,8 +173,6 @@ function pull(how) {
   saveGame();
   return res;
 }
-const canFree = () => SAVE.gacha.freeDay !== today();
-const canAd = () => SAVE.gacha.freeDay === today() && SAVE.gacha.adDay !== today();
 
 // ---------- 報酬 ----------
 // 戦いが終わったときに呼ぶ。手に入れた装備パーツ（dia）と、その内訳を返す

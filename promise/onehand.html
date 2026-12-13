@@ -92,8 +92,7 @@ h1{font-family:var(--ft);font-weight:var(--w1);font-size:clamp(22px,7vw,30px);ma
 /* ===== メニュー（下のタブ） ===== */
 #menu{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg);z-index:5}
 #menu[hidden]{display:none}
-.mtop{display:flex;justify-content:flex-end;align-items:center;gap:var(--s2);padding:max(var(--s3),env(safe-area-inset-top)) var(--s4) var(--s3)}
-#menu.noTop .mtop{display:none}#menu.noTop #page{padding-top:max(var(--s4),env(safe-area-inset-top))}
+.mtop{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);min-height:64px;padding:max(var(--s3),env(safe-area-inset-top)) var(--s4) var(--s3)}
 .ic{width:24px;height:24px;fill:currentColor;stroke:currentColor;stroke-width:0}.ic.sm{width:14px;height:14px;vertical-align:-2px;color:#8fe6ff}
 #page{flex:1;overflow-y:auto;padding:var(--s4);touch-action:pan-y;display:flex;flex-direction:column;gap:var(--s3)}
 #page{transition:opacity .17s ease-out,filter .17s ease-out,transform .17s ease-out}
@@ -155,17 +154,6 @@ h1{font-family:var(--ft);font-weight:var(--w1);font-size:clamp(22px,7vw,30px);ma
 .stage em{font-style:normal;font-size:var(--f0);border:1px solid #ff4b5a;color:#ff8a96;padding:0 var(--s1);margin-left:var(--s1);letter-spacing:.08em}
 .stage.boss{border-left:2px solid #ff4b5a}.stage.lock{opacity:.4;cursor:default}.stage.done .stag{color:#9fffc0}
 /* 整備室（ガチャ） */
-.gbanner{position:relative;padding:var(--s4);background:var(--panel);border:1px solid var(--line);border-top:1px solid var(--gold);overflow:hidden;min-height:170px}
-.gsub{color:#cfd6e4;font-size:var(--f1)}
-.capsule{position:absolute;right:var(--s3);bottom:var(--s2);width:130px;height:130px;animation:bob 2.4s ease-in-out infinite}
-@keyframes bob{50%{transform:translateY(-8px) rotate(-6deg)}}
-.gbtns{display:flex;flex-direction:column;align-items:center;gap:var(--s2)}
-.gbtns .go{width:min(300px,100%)}
-.gbtns .btnrow{width:min(300px,100%);flex-wrap:nowrap}.gbtns .btnrow .go{width:auto;flex:1;min-width:0;padding-left:var(--s2);padding-right:var(--s2);white-space:nowrap;letter-spacing:var(--ls);text-indent:var(--ls)}
-.gpart{border-color:var(--blue);background:rgba(111,216,255,.08)}
-.capsule.bench .spin{transform-origin:50px 50px;animation:spin 8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
-.capsule.bench{animation:none;width:104px;height:104px;right:var(--s3);bottom:var(--s3)}.gbanner .gsub{max-width:62%}
-.gfree{border-color:var(--gold);color:#ffe9a0;background:rgba(255,211,107,.08)}
 .rates{text-align:center;font-size:var(--f0)}
 #gresList{display:grid;grid-template-columns:1fr;gap:var(--s3) var(--s2)}.gres.ten #gresList,#gres.ten #gresList{grid-template-columns:1fr 1fr}
 .gcard{position:relative;display:flex;align-items:center;gap:var(--s2);padding:var(--s3) var(--s2);background:var(--panel2);border:1px solid var(--line);border-left:2px solid var(--rc);
@@ -269,6 +257,41 @@ h1{font-family:var(--ft);font-weight:var(--w1);font-size:clamp(22px,7vw,30px);ma
 .tile .tlv{position:absolute;right:3px;bottom:1px;font-size:9px;letter-spacing:.04em;color:#cfd6e4}
 .tile .eqm{position:absolute;right:0;top:0;font-size:8px;line-height:13px;padding:0 3px;background:#fff;color:#0b0f18;letter-spacing:.02em}
 .boxGrid .note{grid-column:1/-1}
+/* ===== ホーム以外のタブのタイトル（どのタブも同じ形）：左に縦線、日本語の見出し、英字の小さな添え書き、下に消えていく細線とひし形 ===== */
+.ptitle{position:relative;display:flex;flex-direction:column;padding:0 0 var(--s1) var(--s3);line-height:1.25;flex:none}
+.ptitle::before{content:"";position:absolute;left:0;top:3px;bottom:9px;width:1px;background:#fff}
+.ptitle::after{content:"";position:absolute;left:0;bottom:0;width:150px;height:1px;background:linear-gradient(90deg,rgba(255,255,255,.75),transparent)}
+.ptitle b{font-family:var(--ft);font-weight:var(--w1);font-size:var(--f4);letter-spacing:var(--ls3);white-space:nowrap}
+.ptitle small{font-size:8px;letter-spacing:.3em;color:var(--dim)}
+.tcur{display:flex;align-items:center;gap:var(--s2)}
+/* ===== 整備室：上に限定・通常のタブ、詳細と提供割合、まん中にイラスト、下に1回・10回 ===== */
+#menu.isGacha #page{padding:0;overflow:hidden}
+.gachaP{flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--s3);padding:var(--s2) var(--s4) var(--s4)}
+.gTabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}
+.gTabs button{position:relative;background:none;border:0;padding:var(--s2) 0 var(--s3);color:var(--dim);font:var(--w2) var(--f2) var(--fu);letter-spacing:var(--ls2);cursor:pointer;transition:color .2s,text-shadow .2s}
+.gTabs button+button{background:linear-gradient(var(--line2),var(--line2)) left 45%/1px 46% no-repeat}
+.gTabs button.on{color:#fff;text-shadow:0 0 6px rgba(255,255,255,.9),0 0 14px rgba(255,255,255,.45)}
+.gTabs button.on::after{content:"";position:absolute;left:14%;right:14%;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,#fff 22%,#fff 78%,transparent);box-shadow:0 0 6px rgba(255,255,255,.7)}
+.gTabs button.on::before{content:"";position:absolute;left:50%;bottom:-3px;width:5px;height:5px;margin-left:-2.5px;background:#fff;transform:rotate(45deg);box-shadow:0 0 6px rgba(255,255,255,.9)}
+.gBody{flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--s3);transition:opacity .17s ease-out,filter .17s ease-out}
+.gBody.fo{opacity:0;filter:blur(6px);transition:opacity .14s ease-in,filter .14s ease-in}.gBody.fi.fo{filter:none;transition:none}
+.gInfo{display:flex;justify-content:flex-end;gap:var(--s2)}
+.ginfo{display:flex;align-items:center;gap:var(--s1);background:var(--glass);border:1px solid var(--line2);color:#e9eef7;padding:var(--s1) var(--s3);font:var(--w2) var(--f0) var(--fu);letter-spacing:var(--ls);cursor:pointer}
+.ginfo:active{background:rgba(255,255,255,.16)}
+.gArt{flex:1;min-height:120px;border:1px dashed var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s1);color:var(--dim)}
+.gArt span{font-family:var(--ft);font-weight:var(--w1);font-size:var(--f4);letter-spacing:var(--ls3);color:rgba(255,255,255,.35)}.gArt small{font-size:var(--f0)}
+.gPull{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)}
+.gbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:64px;padding:var(--s2);background:var(--glass);border:1px solid #fff;color:#fff;font-family:var(--fu);letter-spacing:var(--ls2);cursor:pointer;transition:background .12s,transform .12s}
+.gbtn b{font-size:var(--f2)}.gcost{display:flex;align-items:center;gap:2px;font-size:var(--f1);color:#cfd6e4;letter-spacing:.06em;white-space:nowrap}.gcost.free{color:#ffe9a0}
+.gbtn.isFree{border-color:var(--gold)}
+.gbtn:active{background:rgba(255,255,255,.16);transform:scale(.98)}.gbtn[disabled]{opacity:.35;cursor:default;transform:none}
+/* 詳細・提供割合のシート */
+.shTitle{margin:0;font-family:var(--ft);font-weight:var(--w1);font-size:var(--f3);letter-spacing:var(--ls2)}
+.rtable{display:flex;flex-direction:column;border:1px solid var(--line);max-height:46vh;overflow-y:auto;touch-action:pan-y}
+.rhd{display:flex;justify-content:space-between;align-items:center;padding:var(--s1) var(--s3);background:rgba(255,255,255,.05);border-top:1px solid var(--line)}.rhd:first-child{border-top:0}
+.rhd .rar{background:var(--rc);color:#0b0f18;padding:0 var(--s1);font-size:var(--f0)}.rhd b{font-size:var(--f1)}
+.rit{display:flex;justify-content:space-between;align-items:center;padding:var(--s1) var(--s3);font-size:var(--f1)}.rit b{font-variant-numeric:tabular-nums;color:#cfd6e4}
+.rit .ic{width:14px;height:14px;margin-right:var(--s2);vertical-align:-2px;color:var(--dim)}
 /* 重ねて出す画面：暗幕はフェード、中身は下からすっと上がる */
 .ov{opacity:0;transition:opacity .2s ease}
 .ov.open{opacity:1}
@@ -283,7 +306,6 @@ h1{font-family:var(--ft);font-weight:var(--w1);font-size:clamp(22px,7vw,30px);ma
 .fx .nx{font-style:normal;color:#9fffc0;opacity:.7}
 .sheetHd .dimx{color:var(--dim)}
 /* 整備室の区切り */
-.gsec{display:flex;flex-direction:column;gap:var(--s2)}
 /* つまみとチェックも直角に */
 input[type=range]{-webkit-appearance:none;appearance:none;background:transparent}
 input[type=range]::-webkit-slider-runnable-track{height:1px;background:var(--line2)}
