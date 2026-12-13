@@ -74,7 +74,7 @@ const GACHA = { cost: 100, cost10: 900, parts: 30 };
 // ---------- セーブ ----------
 const SAVE_KEY = 'promise.save';
 const SAVE_NEW = () => ({
-  v: 1, name: 'しゃけ', exp: 0, dia: 300, parts: 0, inv: { b0: { lv: 1 }, g0: { lv: 1 }, c0: { lv: 1 } }, eq: { blade: 'b0', gun: 'g0', coat: 'c0', charm: null },
+  v: 1, name: 'しゃけ', exp: 0, cr: 1000, dia: 300, parts: 0, inv: { b0: { lv: 1 }, g0: { lv: 1 }, c0: { lv: 1 } }, eq: { blade: 'b0', gun: 'g0', coat: 'c0', charm: null },
   cleared: {}, best: { survive: 0 }, gacha: { freeDay: '', adDay: '' },
   opt: { vol: 0.5, vib: 1 },
 });
@@ -119,7 +119,7 @@ function rollItem(minSR) {
 // 1つ手に入れる。持っていればレベルが上がり、最大ならダイヤに変わる
 function gain(it) {
   const own = SAVE.inv[it.id];
-  if (!own) { SAVE.inv[it.id] = { lv: 1 }; return { it, kind: 'new' }; }
+  if (!own) { SAVE.inv[it.id] = { lv: 1, got: Date.now() }; return { it, kind: 'new' }; }
   if (own.lv < MAX_LV) { own.lv++; return { it, kind: 'lv', lv: own.lv }; }
   const d = { N: 10, R: 20, SR: 50, SSR: 150 }[it.r]; SAVE.dia += d;
   return { it, kind: 'dia', dia: d };
@@ -167,11 +167,15 @@ function battleReward(run) {
   if (H.over === 'clear') parts += H.fx.filter(f => f.k === 'part' && f.t > 0).length;
   if (parts) out.lines.push([tr('回収したパーツ'), parts, 'part']);
   out.parts = parts; SAVE.parts = (SAVE.parts || 0) + parts;
+  const cr = H.stats.kills * CREDIT.perKill + (H.over === 'clear' ? CREDIT.clear : 0);
+  if (cr) { SAVE.cr = (SAVE.cr || 0) + cr; out.lines.push([tr('クレジット'), cr, 'cr']); }
   const xp = H.stats.kills * XP.perKill + (H.over === 'clear' ? XP.clear : 0);
   if (xp) { const lv0 = playerLv().lv; SAVE.exp = (SAVE.exp || 0) + xp; out.lines.push([tr('経験値'), xp, 'xp']); const lv1 = playerLv().lv; if (lv1 > lv0) out.lines.push([tr('プレイヤーレベル'), `Lv${lv1}`, 'lv']); }
   SAVE.dia += out.dia; saveGame();
   return out;
 }
+// クレジット：ゲーム内通貨。装備の強化に使う予定。倒した数とクリアで手に入る
+const CREDIT = { perKill: 5, clear: 100 };
 // プレイヤーレベル：倒した数とクリアで経験値。次のレベルまで 40 + 20×今のレベル
 const XP = { perKill: 1, clear: 20 };
 function playerLv() {
@@ -187,7 +191,7 @@ function nextStage() {
 const stageOpen = i => i === 0 || !!SAVE.cleared[STAGES[i - 1].id];
 
 Object.assign(EN, {
-  '経験値': 'EXP', 'プレイヤーレベル': 'Player level',
+  'クレジット': 'Credits', '経験値': 'EXP', 'プレイヤーレベル': 'Player level',
   '光刃': 'Blade', '外套': 'Coat', 'お守り': 'Charm', '秒': 's',
   '支給品の光刃警棒': 'Standard light baton', '青光の警棒': 'Bluelight baton', '白銀の警棒': 'Silver baton', '双光刃': 'Twin light blade', '約束の光刃': 'Blade of the Promise',
   '支給品のレーザー銃': 'Standard laser gun', '速射レーザー': 'Rapid laser', '収束レーザー': 'Focused laser', '拡散レーザー': 'Spread laser', '蒼星の銃': 'Bluestar gun',

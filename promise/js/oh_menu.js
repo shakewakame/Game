@@ -24,6 +24,7 @@ const ICON = {
   quest: '<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M12 7.5l1.3 2.7 3 .4-2.2 2 .6 2.9-2.7-1.5-2.7 1.5.6-2.9-2.2-2 3-.4z"/>',
   next: '<path d="M9 5l7 7-7 7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  cr: '<path d="M3 3h18v18H3zM5 5v14h14V5z" fill-rule="evenodd"/><path d="M12 7l5 5-5 5-5-5z"/>',
 };
 const lnsvg = (k, cls = '') => `<svg class="ic ln ${cls}" viewBox="0 0 24 24">${ICON[k]}</svg>`;
 // ひし形の枠（白い線・黒っぽい面）
@@ -33,7 +34,7 @@ const TABS = [['home', 'ホーム'], ['box', '装備'], ['battle', '出撃'], ['
 let tab = 'home', boxFilter = 'all';
 
 // タブの切り替え：前のページがぼやけて消え → 何もない間 → 新しいページが静かに現れる（音は出さない）
-const TAB_FX = { out: 220, blank: 110, in: 260 };   // ミリ秒。onehand.html の #page の transition と合わせる
+const TAB_FX = { out: 140, blank: 60, in: 170 };   // ミリ秒。onehand.html の #page の transition と合わせる
 let tabSeq = 0;
 function menuShow(t = tab, anim = false) {
   const changed = t !== tab;
@@ -44,6 +45,7 @@ function menuShow(t = tab, anim = false) {
   const pg = $('page'), seq = ++tabSeq;
   const fill = () => {
     $('menu').classList.toggle('isHome', tab === 'home');
+    $('menu').classList.toggle('isBox', tab === 'box');
     pg.innerHTML = ({ home: pageHome, box: pageBox, battle: pageBattle, gacha: pageGacha, opt: pageOpt })[tab]();
     pg.scrollTop = 0;
     if (tab === 'opt') optBind();
@@ -88,7 +90,8 @@ function pageHome() {
     <div class="plv">${DIAMOND}<span><small>Lv</small><b>${L.lv}</b></span></div>
     <i class="vline"></i>
     <span class="pname">${SAVE.name}</span>
-    <span class="hpart">${svg('part', 'sm')}<b>${SAVE.parts || 0}</b><button class="hplus" data-tab="battle" aria-label="+">${lnsvg('plus')}</button></span>
+    <span class="hpart hcr">${svg('cr', 'sm')}<b>${(SAVE.cr || 0).toLocaleString('en-US')}</b><button class="hplus" data-soon="ショップ" aria-label="+">${lnsvg('plus')}</button></span>
+    <span class="hpart">${svg('part', 'sm')}<b>${(SAVE.parts || 0).toLocaleString('en-US')}</b><button class="hplus" data-tab="battle" aria-label="+">${lnsvg('plus')}</button></span>
   </div>
   <div class="homeBody">
     <div class="homeL">
@@ -106,6 +109,13 @@ function bannerGo(k) {
   const no = $('bnNo'); if (no) no.textContent = bannerI + 1;
   document.querySelectorAll('.bdot').forEach((d, n) => d.classList.toggle('on', n === bannerI));
 }
+// 装備ボックスの一覧だけ描き直す（スクロールの位置は先頭へ）
+function boxRefresh() {
+  const g = $('boxGrid'); if (!g) { menuShow('box'); return; }
+  const tmp = document.createElement('div'); tmp.innerHTML = pageBox();
+  document.querySelector('.boxBar').replaceWith(tmp.querySelector('.boxBar'));
+  g.replaceWith(tmp.querySelector('.boxGrid'));
+}
 // まだ作っていない機能を押したとき
 let toastT = 0;
 function toast(msg) {
@@ -114,13 +124,38 @@ function toast(msg) {
 }
 
 // ---------- 2. 装備ボックス ----------
+// 右に今の装備4つを四角で。下に持っている装備の一覧（ここだけスクロール）。入手順・レア度順で並び替え
+let boxSort = 'new';
+const RANK = { SSR: 0, SR: 1, R: 2, N: 3 };
+function boxList() {
+  const order = Object.keys(SAVE.inv);   // 入れた順（古いセーブ用）
+  const got = id => SAVE.inv[id].got || order.indexOf(id);
+  const ids = order.filter(id => ITEM[id] && (boxFilter === 'all' || ITEM[id].slot === boxFilter));
+  return boxSort === 'rare'
+    ? ids.sort((a, b) => RANK[ITEM[a].r] - RANK[ITEM[b].r] || SAVE.inv[b].lv - SAVE.inv[a].lv || got(b) - got(a))
+    : ids.sort((a, b) => got(b) - got(a));
+}
+function tile(id) {
+  const it = ITEM[id], R = RARITY[it.r], on = Object.values(SAVE.eq).includes(id);
+  return `<button class="tile ${on ? 'eqd' : ''}" data-item="${id}" style="--rc:${R.col}"><span class="rar">${R.name}</span>
+    <span class="art">${svg(it.slot)}</span><span class="tlv">Lv${SAVE.inv[id].lv}</span>${on ? `<span class="eqm">${tr('装備中')}</span>` : ''}</button>`;
+}
 function pageBox() {
-  const ids = ITEMS.filter(i => SAVE.inv[i.id] && (boxFilter === 'all' || i.slot === boxFilter))
-    .sort((a, b) => 'SSR,SR,R,N'.indexOf(a.r) - 'SSR,SR,R,N'.indexOf(b.r)).map(i => i.id);
   const total = ITEMS.length, have = Object.keys(SAVE.inv).length;
-  return `<div class="chips">${[['all', 'すべて'], ...Object.entries(SLOTS)].map(([k, n]) => `<button class="chip ${k === boxFilter ? 'on' : ''}" data-filter="${k}">${tr(n)}</button>`).join('')}</div>
-  <p class="note">${tr('集めた装備 {0} / {1}', have, total)}</p>
-  <div class="grid">${ids.map(id => itemCard(id)).join('')}</div>`;
+  const eq = Object.keys(SLOTS).map(s => {
+    const id = SAVE.eq[s], it = id && ITEM[id], R = it && RARITY[it.r];
+    return `<button class="eqs" data-slot="${s}" ${R ? `style="--rc:${R.col}"` : ''}><span class="eqImg ${it ? '' : 'none'}">${svg(s)}${R ? `<span class="rar">${R.name}</span>` : ''}</span>
+      <span class="eqTx"><small>${tr(SLOTS[s])}</small><b>${it ? tr(it.name) : tr('なし')}</b>${it ? `<small>Lv${SAVE.inv[id].lv}</small>` : ''}</span></button>`;
+  }).join('');
+  return `<div class="boxP">
+  <div class="boxTop"><img class="boxArt" src="art/concept/leo.jpg" alt=""><div class="eqList">${eq}</div></div>
+  <div class="boxBar">
+    <div class="chips">${[['all', 'すべて'], ...Object.entries(SLOTS)].map(([k, n]) => `<button class="chip ${k === boxFilter ? 'on' : ''}" data-filter="${k}">${tr(n)}</button>`).join('')}</div>
+    <div class="sortRow"><small>${tr('集めた装備 {0} / {1}', have, total)}</small>
+      <span class="seg">${[['new', '入手順'], ['rare', 'レア度順']].map(([k, n]) => `<button class="${k === boxSort ? 'on' : ''}" data-sort="${k}">${tr(n)}</button>`).join('')}</span></div>
+  </div>
+  <div class="boxGrid" id="boxGrid">${boxList().map(tile).join('') || `<p class="note">${tr('この種類の装備は、まだ持っていません。')}</p>`}</div>
+</div>`;
 }
 function itemSheet(id) {
   const it = ITEM[id], own = SAVE.inv[id], R = RARITY[it.r], lv = own ? own.lv : 1;
@@ -220,8 +255,9 @@ document.addEventListener('click', e => {
   if (d.bnext !== undefined) { bannerGo(bannerI + 1); return; }
   if (d.bdot) { bannerGo(+d.bdot); return; }
   if (d.soon) { toast(tr('{0}は準備中です', tr(d.soon))); return; }
-  if (d.filter) { boxFilter = d.filter; menuShow('box'); return; }
-  if (d.slot) { boxFilter = d.slot; menuShow('box'); return; }
+  if (d.filter) { boxFilter = d.filter; boxRefresh(); return; }
+  if (d.sort) { boxSort = d.sort; boxRefresh(); return; }
+  if (d.slot) { boxFilter = boxFilter === d.slot && tab === 'box' ? 'all' : d.slot; tab === 'box' ? boxRefresh() : menuShow('box', true); return; }
   if (d.item) { itemSheet(d.item); return; }
   if (d.equip) { equip(d.equip); $('sheet').hidden = true; SFX.alarm(); menuShow(); return; }
   if (d.unequip) { unequip(d.unequip); $('sheet').hidden = true; menuShow(); return; }
@@ -235,6 +271,7 @@ document.addEventListener('click', e => {
 });
 
 Object.assign(EN, {
+  '入手順': 'Newest', 'レア度順': 'Rarity', 'この種類の装備は、まだ持っていません。': 'No gear of this type yet.',
   'イベントバナー': 'Event banner', 'メインクエスト': 'Main quest', '1章': 'Ch.1', '続きは制作中': 'More coming soon',
   'お知らせ': 'News', 'ミッション': 'Missions', 'プレゼント': 'Gifts', 'ショップ': 'Shop', '{0}は準備中です': '{0}: coming soon',
   'ホーム': 'Home', '装備': 'Gear', '戦闘': 'Battle', 'ガチャ': 'Gacha', '整備室': 'Workshop',
