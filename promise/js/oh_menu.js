@@ -8,7 +8,8 @@ const ICON = {
   home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
   box: '<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8" fill="none"/>',
   battle: '<path d="M5 3l9 9-2 2-9-9V3zM19 3v2l-9 9-2-2 9-9zM5 19l4-4 2 2-4 4H5zM19 21l-4-4 2-2 4 4v2z"/>',
-  gacha: '<path d="M15.5 3.5a5 5 0 017 7l-5 5-7-7zM8.5 10.5l7 7-2 2a5 5 0 01-7-7z" fill-opacity=".55"/><path d="M15.5 3.5a5 5 0 017 7l-5 5-7-7z"/>',
+  gacha: '<path d="M21 6.5l-3.5 3.5-3-1-1-3L17 2.5a5.5 5.5 0 00-7 7L3 16.5a2.1 2.1 0 003 3l7-7a5.5 5.5 0 007-7z"/>',
+  part: '<path d="M12 2l8.7 5v10L12 22l-8.7-5V7z"/><circle cx="12" cy="12" r="3.5" fill="#0b0f18"/>',
   opt: '<path d="M12 8a4 4 0 100 8 4 4 0 000-8zM10.5 2h3l.5 3 2 1 2.6-1.7 2.1 2.1L19 9l1 2 3 .5v3l-3 .5-1 2 1.7 2.6-2.1 2.1L16 20l-2 1-.5 3h-3l-.5-3-2-1-2.6 1.7-2.1-2.1L5 17l-1-2-3-.5v-3l3-.5 1-2-1.7-2.6 2.1-2.1L8 5l2-1z" fill-rule="evenodd"/>',
   blade: '<path d="M15 2h3v3L9 14l-3-3zM6 12l3 3-2 2 2 2-2 2-2-2-2 2-1-1 2-2-2-2 2-2 2 2z"/>',
   gun: '<path d="M2 8h16l3 2v3H11l-1 2H7l-1 5H3l1-5H2z"/>',
@@ -17,7 +18,7 @@ const ICON = {
   dia: '<path d="M6 3h12l4 6-10 12L2 9z"/>',
 };
 const svg = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24">${ICON[k]}</svg>`;
-const TABS = [['home', 'ホーム'], ['box', '装備'], ['battle', '戦闘'], ['gacha', 'ガチャ'], ['opt', 'オプション']];
+const TABS = [['home', 'ホーム'], ['box', '装備'], ['battle', '戦闘'], ['gacha', '整備室'], ['opt', 'オプション']];
 let tab = 'home', boxFilter = 'all';
 
 function menuShow(t = tab) {
@@ -97,18 +98,18 @@ function pageBattle() {
 
 // ---------- 4. ガチャ ----------
 function pageGacha() {
-  const fr = canFree(), ad = canAd();
+  const fr = canFree(), ad = canAd(), P = SAVE.parts || 0, need = GACHA.parts;
   const rates = Object.entries(RARITY).map(([k, R]) => `<span style="color:${R.col}">${k} ${R.rate}%</span>`).join('　');
-  return `<div class="gbanner"><div class="gtitle">${tr('装備ガチャ')}</div><div class="gsub">${tr('光刃・レーザー銃・外套・お守り')}</div>
-    <svg class="capsule" viewBox="0 0 100 100"><g transform="rotate(-30 50 50)">
-      <rect x="30" y="8" width="40" height="84" rx="20" fill="#eef1f6" stroke="#1a1d25" stroke-width="2"/>
-      <path d="M30 50V28a20 20 0 0140 0v22z" fill="#6fd8ff" fill-opacity=".85"/>
-      <path d="M50 22l4 8 8 1-6 5 2 8-8-4-8 4 2-8-6-5 8-1z" fill="#fff"/>
-      <rect x="29" y="48" width="42" height="4" fill="#1a1d25"/>
-      <rect x="36" y="58" width="5" height="24" rx="2.5" fill="#fff" fill-opacity=".7"/></g></svg></div>
+  return `<div class="gbanner"><div class="gtitle">${tr('整備室')}</div><div class="gsub">${tr('倒したロボットから回収したパーツで、装備を組み立てる')}</div>
+    <svg class="capsule bench" viewBox="0 0 100 100"><g class="spin"><path d="M50 14l6 1 2 9 7 3 8-5 8 8-5 8 3 7 9 2v12l-9 2-3 7 5 8-8 8-8-5-7 3-2 9H44l-2-9-7-3-8 5-8-8 5-8-3-7-9-2V44l9-2 3-7-5-8 8-8 8 5 7-3 2-9z" fill="none" stroke="#6fd8ff" stroke-width="3"/></g>
+      <path d="M50 34l14 8v16l-14 8-14-8V42z" fill="#eef1f6" stroke="#1a1d25" stroke-width="2"/><circle cx="50" cy="50" r="6" fill="#6fd8ff"/></svg></div>
+  <div class="pbar"><div class="pbHd">${svg('part', 'sm')}<b>${tr('パーツ')}</b><span>${P} / ${need}</span></div><div class="bar"><i style="width:${Math.min(100, P / need * 100)}%"></i></div>
+    <small>${tr('敵を倒すと落ちます。近づくと拾えます。')}</small></div>
   <div class="gbtns">
-    <button class="go gfree" data-pull="free" ${fr ? '' : 'disabled'}>${fr ? tr('1日1回 無料で引く') : tr('無料は また明日')}</button>
-    <button class="go small gad" data-pull="ad" ${ad ? '' : 'disabled'}>${ad ? tr('広告を見て もう1回') : fr ? tr('無料のあとで、広告でもう1回') : tr('広告の1回は また明日')}</button>
+    <div class="btnrow"><button class="go gpart" data-pull="parts" ${P >= need ? '' : 'disabled'}>${tr('組み立てる')} ${svg('part', 'sm')}${need}</button>
+    <button class="go small" data-pull="parts10" ${P >= need * 10 ? '' : 'disabled'}>${tr('10回')} ${svg('part', 'sm')}${need * 10}</button></div>
+    <button class="go small gfree" data-pull="free" ${fr ? '' : 'disabled'}>${fr ? tr('今日の支給品を受け取る（無料）') : tr('支給品は また明日')}</button>
+    <button class="go small gad" data-pull="ad" ${ad ? '' : 'disabled'}>${ad ? tr('広告を見て もう1回') : fr ? tr('支給品のあとで、広告でもう1回') : tr('広告の1回は また明日')}</button>
     <div class="btnrow"><button class="go small" data-pull="dia" ${SAVE.dia >= GACHA.cost ? '' : 'disabled'}>${tr('1回')} ${svg('dia', 'sm')}${GACHA.cost}</button>
     <button class="go small" data-pull="dia10" ${SAVE.dia >= GACHA.cost10 ? '' : 'disabled'}>${tr('10回')} ${svg('dia', 'sm')}${GACHA.cost10}</button></div>
     <p class="note">${tr('10回は SR以上が1つ確定。ダイヤはストーリーとサバイバーで手に入ります。')}</p>
@@ -177,7 +178,10 @@ document.addEventListener('click', e => {
 });
 
 Object.assign(EN, {
-  'ホーム': 'Home', '装備': 'Gear', '戦闘': 'Battle', 'ガチャ': 'Gacha', 'オプション': 'Options',
+  'ホーム': 'Home', '装備': 'Gear', '戦闘': 'Battle', 'ガチャ': 'Gacha', '整備室': 'Workshop',
+  '倒したロボットから回収したパーツで、装備を組み立てる': 'Build gear from parts salvaged from the robots you destroyed', 'パーツ': 'Parts',
+  '敵を倒すと落ちます。近づくと拾えます。': 'Enemies drop them. Get close to pick them up.', '組み立てる': 'Build',
+  '今日の支給品を受け取る（無料）': "Collect today's supply (free)", '支給品は また明日': 'Next supply: tomorrow', '支給品のあとで、広告でもう1回': 'After the supply, watch an ad for one more', 'オプション': 'Options',
   'レオ': 'Leo', '市警察 警備課': 'City Police, Security Division', 'なし': 'None', '装備中': 'Equipped',
   '装備をタップすると、持っている装備から選べます。': 'Tap a slot to choose from your gear.',
   'すべて': 'All', '集めた装備 {0} / {1}': 'Collected {0} / {1}', '効果なし': 'No effect',

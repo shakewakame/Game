@@ -9,6 +9,11 @@ const WEAPON = {
 };
 const DODGE = { time: 0.17, speed: 720, inv: 0.24, lag: 0.12, cool: 0.55, just: 0.14, near: 0.4, nearR: 16 };
 // near：この秒数のうちに当たるはずだった攻撃を、フリックで避けたらジャスト回避。nearR：当たり判定に足す余裕（px）
+// パーツ：倒したロボットから落ちる。近づくと吸い寄せられて拾える。集めると整備室で装備を組み立てられる（oh_meta.js）
+const PART = { drop: { drone: 1, droid: 1, boss: 25 }, magnet: 90, pull: 520, life: 25 };
+function dropParts(x, y, n) {
+  for (let i = 0; i < n; i++) { const a = rr(0, 6.28), sp = rr(60, 200) * (n > 3 ? 1.8 : 1); H.fx.push({ k: 'part', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: PART.life, life: PART.life, spin: rr(0, 6) }); }
+}
 // 装備で変わる値（oh_meta.js の gearApply が、戦いの前に書きこむ）
 const GEAR = { hp: 0, bladeK: 1, laserK: 1, rushT: 0, tapK: 1, dodgeK: 1, justHeal: 0 };
 // ラッシュ：ぎりぎりで避けると、まわりがほぼ止まり、タップで攻撃を連打できる
@@ -84,7 +89,7 @@ const OEDEN = {
 let H;
 function ohNew() {
   H = {
-    t: 0, mode: 'survive', time: OP.time, foeMax: 0, foeGap: 0, bossDown: 0, rush: 0, rushHits: 0, tapCd: 0, shake: 0, flash: 0, over: false, spawnT: 1.2,
+    t: 0, parts: 0, mode: 'survive', time: OP.time, foeMax: 0, foeGap: 0, bossDown: 0, rush: 0, rushHits: 0, tapCd: 0, shake: 0, flash: 0, over: false, spawnT: 1.2,
     pl: { x: ARENA.w / 2, y: ARENA.h / 2, r: OP.r, vx: 0, vy: 0, face: -Math.PI / 2, hp: OP.hp + GEAR.hp, maxhp: OP.hp + GEAR.hp, weapon: 'blade', cd: 0, lastAtk: -9,
           dodge: 0, dodgeCd: 0, lag: 0, dodgeAt: -9, dx: 0, dy: -1, inv: 0, justDone: false, swing: 0, swingFace: 0, swapT: 0, dead: false },
     enemies: [], shots: [], fx: [], pops: [], dmgs: [],
@@ -217,6 +222,7 @@ function hurtFoe(e, dmg, ang, weapon) {
     if (e.kind === 'boss') { bossDown(e); return; }
     ohSpark(e.x, e.y, 18, '#ff8a6a'); H.fx.push({ k: 'ring', x: e.x, y: e.y, r: 50, t: 0.35, life: 0.35 });
     if (rnd() < 0.06) H.fx.push({ k: 'tea', x: e.x, y: e.y, t: 12, life: 12 });   // お茶：拾うと回復
+    dropParts(e.x, e.y, PART.drop[e.kind] || 1);
     return;
   }
   // 近接警戒：斬られたドロイドが、すばやく反撃する
@@ -340,6 +346,17 @@ function updateShots(dt) {
     }
   }
   H.shots = H.shots.filter(s => s.t > 0);
+  // パーツを拾う（近くのものは吸い寄せられる）
+  for (const f of H.fx) {
+    if (f.k !== 'part' || p.dead) continue;
+    const d = Math.hypot(p.x - f.x, p.y - f.y);
+    if (d < PART.magnet || f.mag) {
+      f.mag = true; f.vx = undefined;
+      const k = Math.min(1, PART.pull * dt / Math.max(1, d));
+      f.x += (p.x - f.x) * k; f.y += (p.y - f.y) * k;
+    }
+    if (d < 16) { f.t = 0; H.parts++; if (H.t - (H.partSnd || 0) > 0.05) { H.partSnd = H.t; tone('sine', 1500 + Math.min(H.parts, 40) * 15, 2200, 0.05, 0.04); } }
+  }
   // お茶を拾う
   for (const f of H.fx) if (f.k === 'tea' && Math.hypot(f.x - p.x, f.y - p.y) < 26) { f.t = 0; p.hp = Math.min(p.maxhp, p.hp + 20); ohPop(p.x, p.y - 30, tr('お茶 +20'), '#9fffc0', 0.9); SFX.tea(); }
 }
@@ -451,6 +468,8 @@ SFX.rush = function () { tone('sine', 400, 80, 0.6, 0.3); noise(0.5, 0.2, 600, 0
 function hitPl(dmg, fromAng) {
   const p = H.pl;
   if (p.dead) return 'none';
+  // ラッシュ中は、どんな攻撃も当たらない
+  if (H.rush > 0) { if (H.t - (H.rushMissAt || -9) > 0.3) { H.rushMissAt = H.t; ohPop(p.x, p.y - 26, tr('見切った'), '#bff6ff', 0.5); } return 'none'; }
   if (p.inv > 0) {
     if (H.t - p.dodgeAt < DODGE.just + DODGE.time && !p.justDone) {
       p.justDone = true; H.stats.justs++; OEDEN.ev('just');
@@ -471,5 +490,5 @@ Object.assign(EN, {
   '近接警戒': 'MELEE GUARD', '射撃対策': 'ANTI-SHOT', '回避先予測': 'DODGE READ',
   '反撃し、距離をとる': 'counter and back off', '横に避け、障壁で弱める': 'sidestep, barrier', '避ける先を読んで撃つ': 'aim where you dodge',
   'エデン：解析完了 ― {0}': 'EDEN: analysis complete — {0}', 'エデン：解析不能': 'EDEN: cannot read you',
-  '受け流し': 'DEFLECT', '障壁': 'BARRIER', '回避': 'EVADE', 'お茶 +20': 'Tea +20', 'ジャスト回避！': 'Perfect dodge!', 'ラッシュ！ タップで連打': 'RUSH! Tap to strike', '{0} 連撃': '{0}-hit rush', '目が光った！ 当たる直前にフリック': 'Eyes flashed! Flick just before it hits', 'タップで連打！': 'Tap to strike!', '回避の準備中': 'Dodge recharging',
+  '受け流し': 'DEFLECT', '障壁': 'BARRIER', '回避': 'EVADE', 'お茶 +20': 'Tea +20', 'ジャスト回避！': 'Perfect dodge!', 'ラッシュ！ タップで連打': 'RUSH! Tap to strike', '{0} 連撃': '{0}-hit rush', '見切った': 'Read it', '目が光った！ 当たる直前にフリック': 'Eyes flashed! Flick just before it hits', 'タップで連打！': 'Tap to strike!', '回避の準備中': 'Dodge recharging',
 });

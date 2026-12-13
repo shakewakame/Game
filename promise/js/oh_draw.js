@@ -45,6 +45,7 @@ function ohDraw() {
 
   // お茶・残像
   for (const f of H.fx) {
+    if (f.k === 'part') { c.globalAlpha = Math.min(1, f.t / 2); c.fillStyle = '#e8eef6'; c.strokeStyle = '#3a4252'; c.beginPath(); for (let i = 0; i < 6; i++) { const a = H.t * 3 + f.spin + i * Math.PI / 3; c.lineTo(f.x + Math.cos(a) * 5.5, f.y + Math.sin(a) * 5.5); } c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#6fd8ff'; c.beginPath(); c.arc(f.x, f.y, 2, 0, 7); c.fill(); c.globalAlpha = 1; }
     if (f.k === 'tea') { const a = Math.min(1, f.t); c.globalAlpha = a; c.fillStyle = '#fff'; c.beginPath(); c.arc(f.x, f.y, 9, 0, 7); c.fill(); c.fillStyle = '#7fc89a'; c.beginPath(); c.arc(f.x, f.y, 6, 0, 7); c.fill(); c.globalAlpha = 1; }
     if (f.k === 'ghost') { c.globalAlpha = f.t / f.life * 0.4; c.fillStyle = '#6fd8ff'; c.beginPath(); c.arc(f.x, f.y, 13, 0, 7); c.fill(); c.globalAlpha = 1; }
   }

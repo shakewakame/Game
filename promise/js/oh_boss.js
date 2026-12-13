@@ -194,6 +194,7 @@ function bossDown(e) {
   for (let i = 0; i < 4; i++) H.fx.push({ k: 'ring', x: e.x + rr(-30, 30), y: e.y + rr(-30, 30), r: 90 + i * 30, t: 0.5 + i * 0.15, life: 0.5 + i * 0.15 });
   for (const o of H.enemies) if (o !== e && o.hp > 0) { o.hp = 0; ohSpark(o.x, o.y, 10, '#ff8a6a'); }
   ohPop(e.x, e.y - 80, tr('撃破！'), '#ffe08a', 1.8);
+  dropParts(e.x, e.y, PART.drop.boss);
 }
 
 // ジャスト回避の判定（justNear から呼ぶ）：すぐ当たるはずだったボスの攻撃があるか

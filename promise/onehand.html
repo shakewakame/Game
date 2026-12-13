@@ -15,13 +15,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#05070c;color:var(--in
 #cv{position:absolute;inset:0;display:block}
 .hud{position:absolute;left:0;right:0;pointer-events:none;padding:0 max(10px,env(safe-area-inset-left))}
 #top{top:0;padding-top:max(8px,env(safe-area-inset-top))}
-.row1{display:flex;align-items:center;gap:8px}
+.row1{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:8px}.rt{display:flex;justify-content:flex-end}
 .hp{flex:1}.hp b{font-size:11px;letter-spacing:.1em;color:#bff0ff;text-shadow:0 1px 3px #000,0 0 2px #000}
 .bar{height:8px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.25);border-radius:5px;overflow:hidden;margin-top:2px}
 .bar i{display:block;height:100%;width:0;transition:width .2s}
 #hpFill{width:100%;background:linear-gradient(90deg,#3fa9ff,#8fe6ff)}#hpFill.low{background:linear-gradient(90deg,#ff2240,#ff7a8a)}
-.clock{background:rgba(10,14,24,.65);border-radius:8px;padding:2px 8px;font-weight:900;font-size:14px;font-variant-numeric:tabular-nums;text-align:right;min-width:64px;text-shadow:0 1px 3px #000}
-.clock small{display:block;font-size:11px;color:#cfd6e4;font-weight:700}
+.clock{background:rgba(10,14,24,.72);border:1px solid rgba(160,190,255,.25);border-radius:12px;padding:2px 14px 3px;font-weight:900;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums;text-align:center;min-width:92px;text-shadow:0 1px 3px #000}
+.clock small{display:block;font-size:10px;color:#cfd6e4;font-weight:700;letter-spacing:.08em}
+.clock.low{color:#ffd36b}.clock.end{color:#ff6b7a;animation:tick 1s steps(2) infinite}@keyframes tick{50%{opacity:.55}}
+.hp .sub{display:inline-flex;gap:10px;margin-top:4px;font-size:11px;font-weight:700;color:#e6ecf6;background:rgba(10,14,24,.65);border-radius:99px;padding:1px 9px}
 #gear{pointer-events:auto;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(10,14,24,.7);color:#fff;font-size:20px;cursor:pointer}
 /* エデンの解析 */
 #eden{margin-top:6px;background:rgba(10,14,24,.72);border:1px solid rgba(255,80,100,.35);border-radius:10px;padding:5px 9px 6px;font-size:11px;transition:box-shadow .2s}
@@ -125,6 +127,12 @@ h1{font-family:"Shippori Mincho",serif;font-size:clamp(30px,9vw,44px);margin:0;l
 .capsule{position:absolute;right:10px;bottom:6px;width:130px;height:130px;animation:bob 2.4s ease-in-out infinite}
 @keyframes bob{50%{transform:translateY(-8px) rotate(-6deg)}}
 .gbtns{display:flex;flex-direction:column;align-items:center;gap:10px}
+.pbar{background:var(--panel);border:1px solid rgba(160,190,255,.22);border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;gap:4px}
+.pbHd{display:flex;align-items:center;gap:6px}.pbHd span{margin-left:auto;font-weight:900;font-variant-numeric:tabular-nums}.pbar small{color:var(--dim);font-size:11px}
+.pbar .bar i{background:linear-gradient(90deg,#3fa9ff,#8fe6ff)}
+.gpart{border-color:#6fd8ff;background:rgba(111,216,255,.15)}
+.capsule.bench .spin{transform-origin:50px 50px;animation:spin 8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.capsule.bench{animation:none;width:104px;height:104px;right:12px;bottom:10px}.gbanner .gsub{max-width:62%}
 .gfree{background:linear-gradient(90deg,rgba(255,201,74,.25),rgba(255,120,90,.2));border-color:#ffc94a}
 .rates{text-align:center}
 #gresList{display:grid;grid-template-columns:1fr;gap:8px}.gres.ten #gresList,#gres.ten #gresList{grid-template-columns:1fr 1fr}
@@ -136,7 +144,7 @@ h1{font-family:"Shippori Mincho",serif;font-size:clamp(30px,9vw,44px);margin:0;l
 @keyframes pop{from{opacity:0;transform:scale(.6) rotateY(90deg)}to{opacity:1;transform:none}}
 .ad{margin:auto;width:80%;aspect-ratio:9/12;background:#e8ecf3;color:#333;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}.ad b{font-size:48px}
 #rewCard:empty{display:none}
-.rew{display:flex;justify-content:space-between}.rew b{color:#8fe6ff}
+.rew{display:flex;justify-content:space-between}.rew b{color:#8fe6ff}.rew b.pt{color:#dfe8f5}
 @media (orientation:landscape) and (max-height:500px){#rotate{display:flex}}
 </style>
 </head>
@@ -145,9 +153,9 @@ h1{font-family:"Shippori Mincho",serif;font-size:clamp(30px,9vw,44px);margin:0;l
   <canvas id="cv"></canvas>
   <div class="hud" id="top">
     <div class="row1">
-      <div class="hp"><b>LEO</b><div class="bar"><i id="hpFill"></i></div></div>
-      <div class="clock"><span id="clock">3:00</span><small id="kills"></small></div>
-      <button id="gear" aria-label="設定">⚙</button>
+      <div class="hp"><b>LEO</b><div class="bar"><i id="hpFill"></i></div><div class="sub"><span id="kills"></span><span id="partsN"></span></div></div>
+      <div class="clock"><span id="clock">3:00</span><small id="clockLab"></small></div>
+      <div class="rt"><button id="gear" aria-label="設定">⚙</button></div>
     </div>
     <div id="eden">
       <div class="hd"><b>EDEN</b><span id="edenState"></span></div>
@@ -172,7 +180,7 @@ h1{font-family:"Shippori Mincho",serif;font-size:clamp(30px,9vw,44px);margin:0;l
     <div id="page"></div>
     <nav id="tabs"></nav>
     <div class="ov" id="sheet" hidden><div class="sheet" id="sheetBody"></div></div>
-    <div class="ov" id="gres" hidden><div class="gres"><h3 data-t>手に入れた装備</h3><div id="gresList"></div><button class="go small" data-gclose data-t>OK</button></div></div>
+    <div class="ov" id="gres" hidden><div class="gres"><h3 data-t>組み立てた装備</h3><div id="gresList"></div><button class="go small" data-gclose data-t>OK</button></div></div>
     <div class="ov" id="adOv" hidden><div class="ad"><small data-t>広告（試作のため仮の画面）</small><b id="adN">5</b></div></div>
   </section>
 
@@ -207,7 +215,7 @@ h1{font-family:"Shippori Mincho",serif;font-size:clamp(30px,9vw,44px);margin:0;l
 'use strict';
 {
 Object.assign(EN, {
-  '最後の約束': 'The Last Promise', 'やめてメニューへ': 'Quit to menu', 'メニューへ': 'Menu', 'ステージクリア！': 'Stage clear!', '報酬': 'Rewards', 'ダイヤ': 'Diamonds', '手に入れた装備': 'You got', '広告（試作のため仮の画面）': 'Ad (placeholder in this prototype)', 'はじめる': 'START', 'もう一度': 'PLAY AGAIN', '閉じる': 'CLOSE', '初期値に戻す': 'RESET',
+  '最後の約束': 'The Last Promise', '持っている数': 'You have', 'パーツ': 'Parts', 'パーツ {0}': 'Parts {0}', '経過': 'ELAPSED', '残り時間': 'TIME LEFT', 'やめてメニューへ': 'Quit to menu', 'メニューへ': 'Menu', 'ステージクリア！': 'Stage clear!', '報酬': 'Rewards', 'ダイヤ': 'Diamonds', '組み立てた装備': 'You built', '広告（試作のため仮の画面）': 'Ad (placeholder in this prototype)', 'はじめる': 'START', 'もう一度': 'PLAY AGAIN', '閉じる': 'CLOSE', '初期値に戻す': 'RESET',
   '片手操作テスト（縦画面・3分）': 'One-hand control test (portrait, 3 min)',
   'ドラッグ': 'Drag', 'ダブルタップ': 'Double tap', 'フリック': 'Flick',
   '画面のどこでも。指を置いた所が中心になる': 'Anywhere. Where you touch becomes the stick center',
@@ -316,8 +324,8 @@ function showResult() {
   $('resTitle').textContent = H.over !== 'clear' ? tr('やられた…') : H.mode === 'boss' ? tr('{0}を倒した！', tr(BOSS.name))
     : run.kind === 'stage' ? tr('ステージクリア！') : tr('3分間 生き残った！');
   const rw = battleReward(run);
-  $('rewCard').innerHTML = rw.lines.length ? `<h3>${tr('報酬')}</h3>` + rw.lines.map(([a, b]) => `<div class="rew"><span>${a}</span><b>+${b}</b></div>`).join('')
-    + `<div class="rew" style="margin-top:4px"><span>${tr('ダイヤ')}</span><b>${SAVE.dia}</b></div>` : '';
+  $('rewCard').innerHTML = rw.lines.length ? `<h3>${tr('報酬')}</h3>` + rw.lines.map(([a, b, k]) => `<div class="rew"><span>${a}</span><b class="${k === 'part' ? 'pt' : ''}">+${b}</b></div>`).join('')
+    + `<div class="rew" style="margin-top:4px"><span>${tr('持っている数')}</span><b>${tr('ダイヤ')} ${SAVE.dia}　${tr('パーツ')} ${SAVE.parts}</b></div>` : '';
   const rows = [...(H.mode === 'boss' ? [['かかった時間', tm]] : []),['撃破', s.kills], ['回避', s.dodges], ['ジャスト回避', s.justs], ['武器の切り替え', s.swaps], ['被弾', s.hits]];
   const style = OH_KEYS.map(k => `${tr(OH_TYPES[k].name)} ${tot ? Math.round(OEDEN.all[k] / tot * 100) : 0}%`).join('　');
   const seen = [...OEDEN.seen].map(k => tr(OH_TYPES[k].name)).join('・') || '—';
@@ -335,6 +343,10 @@ function hud() {
   $('hpFill').style.width = (p.hp / p.maxhp * 100) + '%'; $('hpFill').classList.toggle('low', p.hp < p.maxhp * 0.35);
   const left = H.mode === 'boss' ? Math.floor(H.t) : Math.max(0, Math.ceil(H.time - H.t));   // ボス戦は、かかった時間
   $('clock').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  $('clockLab').textContent = H.mode === 'boss' ? tr('経過') : tr('残り時間');
+  $('clock').parentNode.classList.toggle('low', H.mode !== 'boss' && left <= 30 && left > 10);
+  $('clock').parentNode.classList.toggle('end', H.mode !== 'boss' && left <= 10);
+  $('partsN').textContent = tr('パーツ {0}', H.parts);
   const B = bossOf();
   $('bossHud').hidden = !(B && running);
   if (B) { $('bossName').textContent = tr(BOSS.name); $('bossPh').textContent = B.phase === 2 ? tr('装甲パージ') : ''; $('bossFill').style.width = Math.max(0, B.hp / B.maxhp * 100) + '%'; }

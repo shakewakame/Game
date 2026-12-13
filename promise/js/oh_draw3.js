@@ -70,6 +70,15 @@ function ohDraw3() {
 
   // 地面の上のもの：お茶・敵の予告
   for (const f of H.fx) {
+    if (f.k === 'part') {   // パーツ：回る六角の部品。水色に光る
+      const q = P3(f.x, f.y, 5 + Math.sin(H.t * 5 + f.spin) * 2), r = 7 * q.s, a0 = H.t * 3 + f.spin;
+      c.globalAlpha = Math.min(1, f.t / 2) * (f.t < 4 && Math.floor(f.t * 8) % 2 ? 0.4 : 1);
+      shadow(c, f.x, f.y, 4, 0.18);
+      c.save(); c.shadowColor = '#3fd8ff'; c.shadowBlur = 8; c.fillStyle = '#e8eef6'; c.strokeStyle = '#3a4252'; c.lineWidth = 1;
+      c.beginPath(); for (let i = 0; i < 6; i++) { const a = a0 + i * Math.PI / 3; c.lineTo(q.x + Math.cos(a) * r, q.y + Math.sin(a) * r * 0.75); } c.closePath(); c.fill(); c.stroke(); c.restore();
+      c.fillStyle = '#6fd8ff'; c.beginPath(); c.arc(q.x, q.y, r * 0.38, 0, 7); c.fill(); c.globalAlpha = 1;
+      continue;
+    }
     if (f.k !== 'tea') continue;
     shadow(c, f.x, f.y, 8, 0.2);
     const q = P3(f.x, f.y, 6); c.globalAlpha = Math.min(1, f.t);

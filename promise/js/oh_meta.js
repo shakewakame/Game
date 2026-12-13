@@ -67,13 +67,14 @@ const STAGES = [
 // サバイバーモード：3分間。倒した数と、生き残ったかで報酬
 const SURVIVOR = { time: 180, perKills: 5, clear: 40, max: 120 };
 
-// ---------- ガチャ ----------
-const GACHA = { cost: 100, cost10: 900 };   // 10回は、SR以上が1つ確定
+// ---------- ガチャ（整備室で装備を組み立てる） ----------
+// parts：パーツいくつで1回組み立てるか。10回は、SR以上が1つ確定
+const GACHA = { cost: 100, cost10: 900, parts: 30 };
 
 // ---------- セーブ ----------
 const SAVE_KEY = 'promise.save';
 const SAVE_NEW = () => ({
-  v: 1, dia: 300, inv: { b0: { lv: 1 }, g0: { lv: 1 }, c0: { lv: 1 } }, eq: { blade: 'b0', gun: 'g0', coat: 'c0', charm: null },
+  v: 1, dia: 300, parts: 0, inv: { b0: { lv: 1 }, g0: { lv: 1 }, c0: { lv: 1 } }, eq: { blade: 'b0', gun: 'g0', coat: 'c0', charm: null },
   cleared: {}, best: { survive: 0 }, gacha: { freeDay: '', adDay: '' },
   opt: { vol: 0.5, vib: 1 },
 });
@@ -130,7 +131,9 @@ function pull(how) {
   else if (how === 'ad') { if (G.freeDay !== t || G.adDay === t) return null; G.adDay = t; }
   else if (how === 'dia') { if (SAVE.dia < GACHA.cost) return null; SAVE.dia -= GACHA.cost; }
   else if (how === 'dia10') { if (SAVE.dia < GACHA.cost10) return null; SAVE.dia -= GACHA.cost10; }
-  const n = how === 'dia10' ? 10 : 1, items = [];
+  else if (how === 'parts') { if (SAVE.parts < GACHA.parts) return null; SAVE.parts -= GACHA.parts; }
+  else if (how === 'parts10') { if (SAVE.parts < GACHA.parts * 10) return null; SAVE.parts -= GACHA.parts * 10; }
+  const n = how === 'dia10' || how === 'parts10' ? 10 : 1, items = [];
   for (let i = 0; i < n; i++) items.push(rollItem(false));
   if (n === 10 && !items.some(i => i.r === 'SR' || i.r === 'SSR')) items[9] = rollItem(true);
   const res = items.map(gain);
@@ -159,6 +162,11 @@ function battleReward(run) {
     out.dia = Math.min(out.dia, SURVIVOR.max);
     SAVE.best.survive = Math.max(SAVE.best.survive || 0, Math.floor(Math.min(H.t, SURVIVOR.time)));
   }
+  // パーツ：拾った分。クリアしたときは、落ちたままの分も回収する
+  let parts = H.parts;
+  if (H.over === 'clear') parts += H.fx.filter(f => f.k === 'part' && f.t > 0).length;
+  if (parts) out.lines.push([tr('回収したパーツ'), parts, 'part']);
+  out.parts = parts; SAVE.parts = (SAVE.parts || 0) + parts;
   SAVE.dia += out.dia; saveGame();
   return out;
 }
@@ -176,5 +184,5 @@ Object.assign(EN, {
   '回避の準備時間': 'Dodge recharge', 'ジャスト回避で回復': 'Heal on perfect dodge',
   '大通り': 'Main street', '広場': 'Plaza', '裏通り': 'Back alley', '交差点': 'Crossing',
   '警察署・入口': 'Station entrance', '警察署・ロビー': 'Station lobby', '警察署・記録室': 'Records room', '警察署・屋上': 'Station roof', 'リコ': 'Riko',
-  'はじめてのクリア': 'First clear', 'クリア': 'Clear', '3分間 生き残った': 'Survived 3 minutes',
+  'はじめてのクリア': 'First clear', '回収したパーツ': 'Parts salvaged', 'クリア': 'Clear', '3分間 生き残った': 'Survived 3 minutes',
 });
