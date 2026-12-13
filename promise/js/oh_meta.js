@@ -37,6 +37,9 @@ const ITEMS = [
   { id: 'm3', slot: 'charm', r: 'R', name: '白い花のしおり', fx: { justHeal: 3 } },
   { id: 'm4', slot: 'charm', r: 'SR', name: '署のバッジ', fx: { dodgeK: -0.15 } },
   { id: 'm5', slot: 'charm', r: 'SSR', name: '銀色のペン', fx: { rushT: 1.0, tapK: 0.2 }, text: '誰かの名前が刻まれている' },
+  // 限定（lim）：限定合成のピックアップの間だけ出る。ほかの合成には入らない
+  { id: 'x1', slot: 'blade', r: 'SSR', lim: true, name: '暁の光刃', fx: { bladeK: 0.45, rushT: 0.6 }, text: '夜明けの色をした刃。触れると、少しだけ冷たい' },
+  { id: 'x2', slot: 'charm', r: 'SR', lim: true, name: '暁の徽章', fx: { dodgeK: -0.15, justHeal: 2 }, text: '配属の日にもらった徽章を、誰かが磨き直した' },
 ];
 const ITEM = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 const FX_NAME = {
@@ -80,19 +83,20 @@ const SURVIVOR = { time: 180, perKills: 5, clear: 40, max: 120 };
 
 // ---------- ガチャ（整備室で装備を組み立てる） ----------
 // ---------- 合成（ガチャ）の種類 ----------
-// lim 限定合成：装備パーツ。いちばん強い。ピックアップ（期間中、指定の装備が出やすい）つき
-// pre 精密合成：クレジット。限定と通常の間。SSR も少しだけ出る
+// lim 限定合成：装備パーツ。N は出ない。ピックアップ（期間中、限定合成でしか出ない装備が出やすい）つき
+// pre 精密合成：装備パーツ。値段と確率は限定合成と同じ。N は出ない。ピックアップなし（限定の装備も出ない）
 // nor 通常合成：クレジット。弱い装備が出やすい
 // どれも1回合成は、1日1回無料 → 広告で1回無料 → そのあとは払って引く。無料と広告の回数はそれぞれ別に数える
 // rates：レア度の確率（%）。guar：10回合成で1つ確定するレア度（以上）
 // cost：払って1回・10回の値段。cur：'dia'＝装備パーツ / 'cr'＝クレジット
 const GSET = {
-  lim: { name: '限定合成', cur: 'dia', cost: [300, 2700], rates: { N: 55, R: 30, SR: 12, SSR: 3 }, guar: 'SR', day: ['freeDay', 'adDay'] },
-  pre: { name: '精密合成', cur: 'cr', cost: [1000, 9000], rates: { N: 60, R: 30, SR: 9, SSR: 1 }, guar: 'SR', day: ['preFreeDay', 'preAdDay'] },
+  lim: { name: '限定合成', cur: 'dia', cost: [300, 2700], rates: { N: 0, R: 82, SR: 15, SSR: 3 }, guar: 'SR', day: ['freeDay', 'adDay'] },
+  pre: { name: '精密合成', cur: 'dia', cost: [300, 2700], rates: { N: 0, R: 82, SR: 15, SSR: 3 }, guar: 'SR', day: ['preFreeDay', 'preAdDay'] },
   nor: { name: '通常合成', cur: 'cr', cost: [500, 4500], rates: { N: 80, R: 18, SR: 2, SSR: 0 }, guar: 'R', day: ['crFreeDay', 'crAdDay'] },
 };
 // ピックアップ：そのレア度が出たとき、share の割合でこの装備になる（例：SSR 3% × 0.5 ＝ 1.5%）
-const PICKUP = { title: '約束の光刃', end: '2027-01-31T23:59', items: { SSR: 'b4', SR: 'g3' }, share: 0.5 };
+// items には限定（lim: true）の装備を入れる
+const PICKUP = { title: '暁の光刃', end: '2027-01-31T23:59', items: { SSR: 'x1', SR: 'x2' }, share: 0.5 };
 GSET.lim.pick = PICKUP;
 const RORDER = ['N', 'R', 'SR', 'SSR'];
 
@@ -137,8 +141,8 @@ const pickOn = set => set.pick && Date.now() <= new Date(set.pick.end).getTime()
 // 装備1つずつの確率（提供割合の表にも使う）。[{ r, v, items: [{ it, p, pick }] }]
 function rateTable(set) {
   return RORDER.filter(r => set.rates[r] > 0).map(r => {
-    const v = set.rates[r], pool = ITEMS.filter(i => i.r === r && !i.start);
     const pid = pickOn(set) && set.pick.items[r];
+    const v = set.rates[r], pool = ITEMS.filter(i => i.r === r && !i.start && (!i.lim || i.id === pid));
     const items = pool.map(it => ({ it, pick: it.id === pid,
       p: !pid ? v / pool.length : it.id === pid ? v * set.pick.share : v * (1 - set.pick.share) / (pool.length - 1) }));
     return { r, v, items: items.sort((a, b) => b.pick - a.pick) };

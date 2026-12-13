@@ -154,6 +154,14 @@ function boxRefresh() {
     requestAnimationFrame(() => requestAnimationFrame(() => ng.classList.remove('fo')));
   }, TAB_FX.out);
 }
+// 装備したときの「チャキッ」：金属が噛み合う短いクリック2つ（チャ → キッ）
+function sfxEquip() {
+  noise(0.035, 0.35, 3200, 2.2);                    // チャ：ざらっとした金属のこすれ
+  tone('square', 1900, 1300, 0.03, 0.05);
+  noise(0.03, 0.45, 5200, 4, 0.065);                // キッ：硬くて高い噛み合い
+  tone('triangle', 4200, 3600, 0.05, 0.12, 0.065);
+  tone('sine', 2600, 2500, 0.08, 0.05, 0.07);       // かすかな残響
+}
 // まだ作っていない機能を押したとき
 let toastT = 0;
 function toast(msg) {
@@ -179,7 +187,6 @@ function tile(id) {
     <span class="art">${svg(it.slot)}</span><span class="tlv">Lv${SAVE.inv[id].lv}</span>${on ? `<span class="eqm">${tr('装備中')}</span>` : ''}</button>`;
 }
 function pageBox() {
-  const total = ITEMS.length, have = Object.keys(SAVE.inv).length;
   const eq = Object.keys(SLOTS).map(s => {
     const id = SAVE.eq[s], it = id && ITEM[id], R = it && RARITY[it.r];
     return `<button class="eqs" data-slot="${s}" ${R ? `style="--rc:${R.col}"` : ''}><span class="eqImg ${it ? '' : 'none'}">${svg(s)}${R ? `<span class="rar">${R.name}</span>` : ''}</span>
@@ -189,7 +196,7 @@ function pageBox() {
   <div class="boxTop"><img class="boxArt" src="art/concept/leo.jpg" alt=""><div class="eqList">${eq}</div></div>
   <div class="boxBar">
     <div class="chips">${[['all', 'すべて'], ...Object.entries(SLOTS)].map(([k, n]) => `<button class="chip ${k === boxFilter ? 'on' : ''}" data-filter="${k}">${tr(n)}</button>`).join('')}</div>
-    <div class="sortRow"><small>${tr('集めた装備 {0} / {1}', have, total)}</small>
+    <div class="sortRow">
       <span class="seg">${[['new', '入手順'], ['rare', 'レア度順']].map(([k, n]) => `<button class="${k === boxSort ? 'on' : ''}" data-sort="${k}">${tr(n)}</button>`).join('')}</span></div>
   </div>
   <div class="boxGrid" id="boxGrid">${boxList().map(tile).join('') || `<p class="note">${tr('この種類の装備は、まだ持っていません。')}</p>`}</div>
@@ -246,7 +253,7 @@ function gArt(kind) {
   const P = set.pick, ids = RORDER.slice().reverse().map(r => P.items[r]).filter(Boolean);
   return `<div class="gArt pick"><em class="pkTag">PICK UP</em><span>${tr(P.title)}</span><small>${endText(P.end)}</small>
     <div class="pkList">${ids.map(id => { const it = ITEM[id], R = RARITY[it.r];
-      return `<button class="pkItem" data-item-view="${id}" style="--rc:${R.col}"><span class="rar">${R.name}</span>${svg(it.slot)}<b>${tr(it.name)}</b><small>${tr('提供割合UP')}</small></button>`; }).join('')}</div>
+      return `<button class="pkItem" data-item-view="${id}" style="--rc:${R.col}"><span class="rar">${R.name}</span>${it.lim ? `<span class="limTag">${tr('限定')}</span>` : ''}${svg(it.slot)}<b>${tr(it.name)}</b><small>${tr('提供割合UP')}</small></button>`; }).join('')}</div>
     <small class="pkNote">${tr('イラスト予定')}</small></div>`;
 }
 function gBody(kind) {
@@ -271,8 +278,8 @@ function gTabGo(k) {
 // 詳細・提供割合のシート
 function gInfo(what) {
   const set = GSET[gTab], cur = tr(set.cur === 'dia' ? '装備パーツ' : 'クレジット'), [c1, c10] = set.cost, pk = pickOn(set);
-  const DESC = { lim: '装備パーツで組み立てる、強い装備が出やすい合成です。期間中はピックアップの装備が出やすくなります。',
-    pre: 'クレジットで組み立てる、通常合成より精度の高い合成です。SSR もまれに出ます。',
+  const DESC = { lim: '装備パーツで組み立てる合成です。期間中は、限定合成でしか手に入らないピックアップの装備が出ます。',
+    pre: '装備パーツで組み立てる、精度の高い合成です。値段と確率は限定合成と同じで、ピックアップはありません。',
     nor: 'クレジットで組み立てる合成です。弱い装備が出やすくなります。' };
   let body;
   if (what === 'detail') {
@@ -356,7 +363,7 @@ document.addEventListener('click', e => {
   if (d.sort) { boxSort = d.sort; boxRefresh(); return; }
   if (d.slot) { boxFilter = boxFilter === d.slot && tab === 'box' ? 'all' : d.slot; tab === 'box' ? boxRefresh() : menuShow('box', true); return; }
   if (d.item) { itemSheet(d.item); return; }
-  if (d.equip) { equip(d.equip); ovClose('sheet'); SFX.alarm(); menuShow(); return; }
+  if (d.equip) { equip(d.equip); ovClose('sheet'); unlockAudio(); applyVolume(); sfxEquip(); buzz(12); menuShow(); return; }
   if (d.unequip) { unequip(d.unequip); ovClose('sheet'); menuShow(); return; }
   if (d.up) { if (upgrade(d.up)) { unlockAudio(); applyVolume(); SFX.just(); buzz(15); itemSheet(d.up, true); menuShow(); } return; }
   if (d.close !== undefined) { ovClose('sheet'); return; }
@@ -382,7 +389,11 @@ Object.assign(EN, {
   '{0}以上 1つ': 'One {0} or better', '精密合成': 'Precision build', 'ピックアップ': 'Pickup', '期間': 'Period', '提供割合UP': 'Rate up',
   '{0}/{1} {2}:{3} まで': 'Until {0}/{1} {2}:{3}',
   '装備パーツで組み立てる、強い装備が出やすい合成です。期間中はピックアップの装備が出やすくなります。': 'Built with gear parts. Strong gear is more likely, and pickup gear even more so during the event.',
-  'クレジットで組み立てる、通常合成より精度の高い合成です。SSR もまれに出ます。': 'Built with credits. Better than the standard build; SSR is rare but possible.',
+  '装備パーツで組み立てる、精度の高い合成です。値段と確率は限定合成と同じで、ピックアップはありません。': 'Built with gear parts. Same price and rates as the limited build, without a pickup.',
+  '装備パーツで組み立てる合成です。期間中は、限定合成でしか手に入らないピックアップの装備が出ます。': 'Built with gear parts. During the event, pickup gear found only in the limited build appears.',
+  '限定': 'Limited', '暁の光刃': 'Dawn blade', '暁の徽章': 'Dawn badge',
+  '夜明けの色をした刃。触れると、少しだけ冷たい': 'A blade the color of dawn. Slightly cold to the touch.',
+  '配属の日にもらった徽章を、誰かが磨き直した': 'The badge from his first day, polished again by someone.',
   'クレジットで組み立てる合成です。弱い装備が出やすくなります。': 'Built with credits. Weaker gear is more likely.',
   'ピックアップの装備は、そのレア度が出たときの {0}% を占めます。': 'Pickup gear makes up {0}% of its rarity.',
   '装備パーツで組み立てる、強い装備が出やすい合成です。': 'Built with gear parts. Strong gear is more likely.',
