@@ -10,7 +10,8 @@ const WEAPON = {
 const DODGE = { time: 0.17, speed: 720, inv: 0.24, lag: 0.12, cool: 0.55, just: 0.14, near: 0.4, nearR: 16 };
 // near：この秒数のうちに当たるはずだった攻撃を、フリックで避けたらジャスト回避。nearR：当たり判定に足す余裕（px）
 // パーツ：倒したロボットから落ちる。近づくと吸い寄せられて拾える。集めると整備室で装備を組み立てられる（oh_meta.js）
-const PART = { drop: { drone: 1, droid: 1, boss: 25 }, magnet: 90, pull: 520, life: 25 };
+// value：拾った1つが装備パーツいくつになるか
+const PART = { drop: { drone: 1, droid: 1, boss: 25 }, value: 3, magnet: 90, pull: 520, life: 25 };
 function dropParts(x, y, n) {
   for (let i = 0; i < n; i++) { const a = rr(0, 6.28), sp = rr(60, 200) * (n > 3 ? 1.8 : 1); H.fx.push({ k: 'part', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: PART.life, life: PART.life, spin: rr(0, 6) }); }
 }

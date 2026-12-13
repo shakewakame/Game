@@ -18,7 +18,7 @@
   --fu:"Rodin","Noto Sans JP","Hiragino Sans",sans-serif;--ft:"NewCezanne","Rodin","Noto Sans JP","Hiragino Sans",sans-serif;
   --ink:#e9eef7;--dim:#8f9ab0;--blue:#6fd8ff;--gold:#ffd36b;--red:#ff4b5a;
   --bg:#0b0f18;--panel:rgba(10,14,22,.86);--panel2:rgba(255,255,255,.035);
-  --line:rgba(170,195,240,.2);--line2:rgba(170,195,240,.42);
+  --line:rgba(170,195,240,.2);--glass:rgba(8,10,16,.5);--line2:rgba(170,195,240,.42);
   --w1:200;--w2:300;--w3:400;
   --f0:10px;--f1:11px;--f2:13px;--f3:16px;--f4:22px;--f5:28px;
   --ls:.14em;--ls2:.22em;--ls3:.4em;--lh:1.7;
@@ -92,11 +92,9 @@ h1{font-family:var(--ft);font-weight:var(--w1);font-size:clamp(22px,7vw,30px);ma
 /* ===== メニュー（下のタブ） ===== */
 #menu{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg);z-index:5}
 #menu[hidden]{display:none}
-.mtop{display:flex;justify-content:space-between;align-items:center;padding:max(var(--s3),env(safe-area-inset-top)) var(--s4) var(--s3);border-bottom:1px solid var(--line)}
-.mlogo{font-family:var(--ft);font-weight:var(--w1);font-size:var(--f2);letter-spacing:var(--ls3);color:var(--ink)}
-.dia{display:flex;align-items:center;gap:var(--s1);border:1px solid var(--line);padding:var(--s1) var(--s3) var(--s1) var(--s2);font-variant-numeric:tabular-nums;font-size:var(--f2)}
+.mtop{display:flex;justify-content:flex-end;align-items:center;gap:var(--s2);padding:max(var(--s3),env(safe-area-inset-top)) var(--s4) var(--s3)}
+#menu.noTop .mtop{display:none}#menu.noTop #page{padding-top:max(var(--s4),env(safe-area-inset-top))}
 .ic{width:24px;height:24px;fill:currentColor;stroke:currentColor;stroke-width:0}.ic.sm{width:14px;height:14px;vertical-align:-2px;color:#8fe6ff}
-.dia .ic{color:#8fe6ff}
 #page{flex:1;overflow-y:auto;padding:var(--s4);touch-action:pan-y;display:flex;flex-direction:column;gap:var(--s3)}
 #page{transition:opacity .17s ease-out,filter .17s ease-out,transform .17s ease-out}
 #page.out{opacity:0;filter:blur(8px);transform:scale(.99);transition:opacity .14s ease-in,filter .14s ease-in,transform .14s ease-in;pointer-events:none}
@@ -157,9 +155,6 @@ h1{font-family:var(--ft);font-weight:var(--w1);font-size:clamp(22px,7vw,30px);ma
 .gbtns{display:flex;flex-direction:column;align-items:center;gap:var(--s2)}
 .gbtns .go{width:min(300px,100%)}
 .gbtns .btnrow{width:min(300px,100%);flex-wrap:nowrap}.gbtns .btnrow .go{width:auto;flex:1;min-width:0;padding-left:var(--s2);padding-right:var(--s2);white-space:nowrap;letter-spacing:var(--ls);text-indent:var(--ls)}
-.pbar{background:var(--panel);border:1px solid var(--line);padding:var(--s2) var(--s3);display:flex;flex-direction:column;gap:var(--s1)}
-.pbHd{display:flex;align-items:center;gap:var(--s2)}.pbHd span{margin-left:auto;font-variant-numeric:tabular-nums}.pbar small{color:var(--dim);font-size:var(--f0)}
-.pbar .bar i{background:#7fdcff}
 .gpart{border-color:var(--blue);background:rgba(111,216,255,.08)}
 .capsule.bench .spin{transform-origin:50px 50px;animation:spin 8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 .capsule.bench{animation:none;width:104px;height:104px;right:var(--s3);bottom:var(--s3)}.gbanner .gsub{max-width:62%}
@@ -189,31 +184,34 @@ h1{font-family:var(--ft);font-weight:var(--w1);font-size:clamp(22px,7vw,30px);ma
   background:linear-gradient(rgba(6,8,14,.88),rgba(6,8,14,.6) 30%,rgba(6,8,14,0) 52%,rgba(6,8,14,0) 80%,rgba(6,8,14,.6))}
 .home>*:not(.homeArt){position:relative;z-index:2}
 .dmd{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.dmd polygon{fill:rgba(8,10,16,.82);stroke:#fff;stroke-width:1.2;vector-effect:non-scaling-stroke}
-.homeTop{display:flex;align-items:center;gap:var(--s2);padding:max(var(--s3),env(safe-area-inset-top)) var(--s4) var(--s2)}
-.plv{position:relative;width:56px;height:56px;flex:none;display:grid;place-items:center}
+.dmd polygon{fill:var(--glass);stroke:#fff;stroke-width:1.2;vector-effect:non-scaling-stroke}
+.homeTop{display:flex;align-items:center;gap:6px;padding:max(var(--s3),env(safe-area-inset-top)) var(--s4) var(--s2)}
+.plv{position:relative;width:50px;height:50px;flex:none;display:grid;place-items:center}
 .plv span{position:relative;display:flex;flex-direction:column;align-items:center;line-height:1}
 .plv small{font-size:var(--f0);letter-spacing:.1em;color:#cfd6e4}.plv b{font-family:var(--ft);font-weight:var(--w1);font-size:var(--f4);letter-spacing:0;margin-top:2px}
 .vline{width:1px;height:32px;background:rgba(255,255,255,.55);flex:none}
 .pname{font-family:var(--ft);font-weight:var(--w1);font-size:var(--f2);letter-spacing:var(--ls2);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 0 6px rgba(0,0,0,.6)}
-.hpart{display:flex;align-items:center;gap:var(--s1);background:rgba(8,10,16,.62);padding:0 0 0 var(--s2);height:26px;min-width:84px;flex:none}
-.homeTop .hpart+.hpart{margin-left:calc(-1 * var(--s1))}
-.hpart b{flex:1;text-align:right;font-variant-numeric:tabular-nums;letter-spacing:.04em;font-size:var(--f1);padding-right:2px}
-.hcr .ic{color:#e9eef7}
-.hplus{width:26px;height:26px;border:1px solid rgba(255,255,255,.7);background:rgba(8,10,16,.6);color:#fff;display:grid;place-items:center;padding:0;cursor:pointer}
+.cur{position:relative;display:flex;align-items:center;background:var(--glass);border:1px solid rgba(255,255,255,.18);border-right:0;height:24px;min-width:62px;margin-left:12px;padding-left:14px;flex:none}
+.cur b{flex:1;text-align:right;font-variant-numeric:tabular-nums;letter-spacing:.02em;font-size:var(--f1);padding-right:var(--s1)}
+.curIc{position:absolute;left:-12px;top:50%;width:24px;height:24px;margin-top:-12px;display:grid;place-items:center}
+.curIc .dmd polygon{fill:rgba(8,10,16,.72)}
+.curIc .ic{position:relative;width:13px;height:13px;color:#fff}
+.ic.ln.sm{width:13px;height:13px;vertical-align:-2px;margin-right:2px}
+.cur .hplus{width:24px;height:24px;margin:-1px 0}
+.hplus{width:26px;height:26px;border:1px solid rgba(255,255,255,.7);background:var(--glass);color:#fff;display:grid;place-items:center;padding:0;cursor:pointer}
 .hplus .ic{width:12px;height:12px}
 .ic.ln{fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:square;stroke-linejoin:miter}
 .homeBody{display:flex;gap:var(--s3);padding:var(--s2) var(--s3) 0 var(--s4)}
 .homeL{width:min(220px,58%);display:flex;flex-direction:column;gap:var(--s2)}
 .homeR{margin-left:auto}
-.banner{position:relative;aspect-ratio:2.6/1;border:1px solid #fff;background:rgba(8,10,16,.35);display:grid;place-items:center}
+.banner{position:relative;aspect-ratio:2.6/1;border:1px solid #fff;background:var(--glass);display:grid;place-items:center}
 .bnPh{font-size:var(--f0);color:rgba(255,255,255,.55);letter-spacing:var(--ls2)}.bnPh b{font-weight:var(--w2)}
 .bnNext{position:absolute;right:0;top:0;bottom:0;width:28px;background:none;border:0;color:#fff;display:grid;place-items:center;cursor:pointer}
 .bnNext .ic{width:14px;height:14px}
 .bnDots{display:flex;gap:var(--s3);padding-left:var(--s1)}
 .bdot{width:7px;height:7px;padding:0;border:1px solid rgba(255,255,255,.8);background:transparent;transform:rotate(45deg);cursor:pointer}
 .bdot.on{background:#fff}
-.mq{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s1);padding:var(--s1) var(--s1) var(--s1) var(--s2);background:rgba(8,10,16,.62);border:0;color:#fff;text-align:left;cursor:pointer;font-family:var(--fu);letter-spacing:var(--ls)}
+.mq{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s1);padding:var(--s1) var(--s1) var(--s1) var(--s2);background:var(--glass);border:0;color:#fff;text-align:left;cursor:pointer;font-family:var(--fu);letter-spacing:var(--ls)}
 .mq>span{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.45}
 .mq small{font-size:var(--f0);color:#cfd6e4;letter-spacing:var(--ls2)}.mq b{font-size:var(--f0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mqi{width:20px;height:20px;flex:none}.mqa{width:12px;height:12px;flex:none;opacity:.7}
@@ -250,6 +248,21 @@ h1{font-family:var(--ft);font-weight:var(--w1);font-size:clamp(22px,7vw,30px);ma
 .tile .tlv{position:absolute;right:3px;bottom:1px;font-size:9px;letter-spacing:.04em;color:#cfd6e4}
 .tile .eqm{position:absolute;right:0;top:0;font-size:8px;line-height:13px;padding:0 3px;background:#fff;color:#0b0f18;letter-spacing:.02em}
 .boxGrid .note{grid-column:1/-1}
+/* 重ねて出す画面：暗幕はフェード、中身は下からすっと上がる */
+.ov{opacity:0;transition:opacity .2s ease}
+.ov.open{opacity:1}
+.ov .sheet,.ov .gres,.ov .ad{transform:translateY(28px);transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.ov.open .sheet,.ov.open .gres,.ov.open .ad{transform:none}
+/* 装備の一覧の切り替え：タブと同じく、ぼやけて消えて → フェードで現れる */
+.boxGrid{transition:opacity .17s ease-out,filter .17s ease-out}
+.boxGrid.fo{opacity:0;filter:blur(6px);transition:opacity .14s ease-in,filter .14s ease-in}
+.boxGrid.fi.fo{filter:none;transition:none}
+/* 強化 */
+.go.up{width:100%;border-color:var(--blue);color:#dff8ff}
+.fx .nx{font-style:normal;color:#9fffc0;opacity:.7}
+.sheetHd .dimx{color:var(--dim)}
+/* 整備室の区切り */
+.gsec{display:flex;flex-direction:column;gap:var(--s2)}
 /* つまみとチェックも直角に */
 input[type=range]{-webkit-appearance:none;appearance:none;background:transparent}
 input[type=range]::-webkit-slider-runnable-track{height:1px;background:var(--line2)}
@@ -290,7 +303,7 @@ input[type=checkbox]:checked::after{content:"";width:10px;height:10px;background
 
   <!-- アプリのメニュー（下のタブ） -->
   <section id="menu">
-    <div class="mtop"><span class="mlogo" data-t>最後の約束</span><span class="dia"><svg class="ic sm" viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z"/></svg><b id="diaN">0</b></span></div>
+    <div class="mtop" id="mtop"></div>
     <div id="page"></div>
     <nav id="tabs"></nav>
     <div class="ov" id="sheet" hidden><div class="sheet" id="sheetBody"></div></div>
@@ -330,7 +343,7 @@ input[type=checkbox]:checked::after{content:"";width:10px;height:10px;background
 'use strict';
 {
 Object.assign(EN, {
-  '最後の約束': 'The Last Promise', '持っている数': 'You have', 'パーツ': 'Parts', 'パーツ {0}': 'Parts {0}', '経過': 'ELAPSED', '残り時間': 'TIME LEFT', 'やめてメニューへ': 'Quit to menu', 'メニューへ': 'Menu', 'ステージクリア！': 'Stage clear!', '報酬': 'Rewards', 'ダイヤ': 'Diamonds', '組み立てた装備': 'You built', '広告（試作のため仮の画面）': 'Ad (placeholder in this prototype)', 'はじめる': 'START', 'もう一度': 'PLAY AGAIN', '閉じる': 'CLOSE', '初期値に戻す': 'RESET',
+  '最後の約束': 'The Last Promise', '持っている数': 'You have', 'パーツ': 'Parts', 'パーツ {0}': 'Parts {0}', '装備パーツ {0}': 'Gear parts {0}', '経過': 'ELAPSED', '残り時間': 'TIME LEFT', 'やめてメニューへ': 'Quit to menu', 'メニューへ': 'Menu', 'ステージクリア！': 'Stage clear!', '報酬': 'Rewards', 'ダイヤ': 'Diamonds', '組み立てた装備': 'You built', '広告（試作のため仮の画面）': 'Ad (placeholder in this prototype)', 'はじめる': 'START', 'もう一度': 'PLAY AGAIN', '閉じる': 'CLOSE', '初期値に戻す': 'RESET',
   '片手操作テスト（縦画面・3分）': 'One-hand control test (portrait, 3 min)',
   'ドラッグ': 'Drag', 'ダブルタップ': 'Double tap', 'フリック': 'Flick',
   '画面のどこでも。指を置いた所が中心になる': 'Anywhere. Where you touch becomes the stick center',
@@ -439,8 +452,8 @@ function showResult() {
   $('resTitle').textContent = H.over !== 'clear' ? tr('やられた…') : H.mode === 'boss' ? tr('{0}を倒した！', tr(BOSS.name))
     : run.kind === 'stage' ? tr('ステージクリア！') : tr('3分間 生き残った！');
   const rw = battleReward(run);
-  $('rewCard').innerHTML = rw.lines.length ? `<h3>${tr('報酬')}</h3>` + rw.lines.map(([a, b, k]) => `<div class="rew"><span>${a}</span><b class="${k ? 'pt' : ''}">${k === 'lv' ? b : '+' + b}</b></div>`).join('')
-    + `<div class="rew" style="margin-top:4px"><span>${tr('持っている数')}</span><b>${tr('ダイヤ')} ${SAVE.dia}　${tr('パーツ')} ${SAVE.parts}</b></div>` : '';
+  $('rewCard').innerHTML = rw.lines.length ? `<h3>${tr('報酬')}</h3>` + rw.lines.map(([a, b, k]) => `<div class="rew"><span>${a}</span><b class="${k ? 'pt' : ''}">${k === 'lv' || k === 'xp' ? '' : lnsvg(k === 'cr' ? 'credit' : 'epart', 'sm')}${k === 'lv' ? b : '+' + b}</b></div>`).join('')
+    + `<div class="rew" style="margin-top:4px"><span>${tr('持っている数')}</span><b>${tr('装備パーツ')} ${SAVE.dia.toLocaleString('en-US')}　${tr('クレジット')} ${(SAVE.cr || 0).toLocaleString('en-US')}</b></div>` : '';
   const rows = [...(H.mode === 'boss' ? [['かかった時間', tm]] : []),['撃破', s.kills], ['回避', s.dodges], ['ジャスト回避', s.justs], ['武器の切り替え', s.swaps], ['被弾', s.hits]];
   const style = OH_KEYS.map(k => `${tr(OH_TYPES[k].name)} ${tot ? Math.round(OEDEN.all[k] / tot * 100) : 0}%`).join('　');
   const seen = [...OEDEN.seen].map(k => tr(OH_TYPES[k].name)).join('・') || '—';
@@ -461,7 +474,7 @@ function hud() {
   $('clockLab').textContent = H.mode === 'boss' ? tr('経過') : tr('残り時間');
   $('clock').parentNode.classList.toggle('low', H.mode !== 'boss' && left <= 30 && left > 10);
   $('clock').parentNode.classList.toggle('end', H.mode !== 'boss' && left <= 10);
-  $('partsN').textContent = tr('パーツ {0}', H.parts);
+  $('partsN').textContent = tr('装備パーツ {0}', H.parts * PART.value);
   const B = bossOf();
   $('bossHud').hidden = !(B && running);
   if (B) { $('bossName').textContent = tr(BOSS.name); $('bossPh').textContent = B.phase === 2 ? tr('装甲パージ') : ''; $('bossFill').style.width = Math.max(0, B.hp / B.maxhp * 100) + '%'; }

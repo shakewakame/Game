@@ -3,7 +3,8 @@
 
 // ---------- 装備の一覧 ----------
 // slot：blade 光刃 / gun レーザー銃 / coat 外套 / charm お守り
-// fx：効果（GEAR の名前 → 値）。レベルが1上がるごとに、効果が 15% 増える（最大 Lv5）
+// fx：効果（GEAR の名前 → 値）。レベルが1上がるごとに、効果が 5% 増える
+// レベルはクレジットで強化して上げる。上限は最初 Lv10、同じ装備がもう一度出るたびに +5（最大 Lv30）
 const RARITY = {
   N: { col: '#aeb8c8', rate: 55, name: 'N' },
   R: { col: '#5fb8ff', rate: 30, name: 'R' },
@@ -45,10 +46,20 @@ const FX_NAME = {
   rushT: ['ラッシュの時間', v => `+${v.toFixed(1)}${tr('秒')}`],
   tapK: ['ラッシュの攻撃', v => `+${Math.round(v * 100)}%`],
   dodgeK: ['回避の準備時間', v => `${Math.round(v * 100)}%`],
-  justHeal: ['ジャスト回避で回復', v => `+${Math.round(v)}`],
+  justHeal: ['ジャスト回避で回復', v => `+${(Math.round(v * 10) / 10)}`],
 };
-const MAX_LV = 5;
-const fxAt = (v, lv) => v * (1 + 0.15 * (lv - 1));
+const LV = { cap0: 10, capStep: 5, capMax: 30, per: 0.05 };
+const MAX_LV = LV.capMax;
+const fxAt = (v, lv) => v * (1 + LV.per * (lv - 1));
+// 強化に使うクレジット：レア度ごとの基本 × 今のレベル
+const UPCOST = { N: 20, R: 30, SR: 45, SSR: 70 };
+const capOf = id => (SAVE.inv[id] && SAVE.inv[id].cap) || LV.cap0;
+const upCost = id => UPCOST[ITEM[id].r] * SAVE.inv[id].lv;
+function canUp(id) { const o = SAVE.inv[id]; return o && o.lv < capOf(id) && (SAVE.cr || 0) >= upCost(id); }
+function upgrade(id) {
+  if (!canUp(id)) return false;
+  SAVE.cr -= upCost(id); SAVE.inv[id].lv++; saveGame(); return true;
+}
 
 // ---------- ステージ ----------
 // 1章：市街地。kind：survive（時間まで生き残る）/ boss
@@ -68,8 +79,8 @@ const STAGES = [
 const SURVIVOR = { time: 180, perKills: 5, clear: 40, max: 120 };
 
 // ---------- ガチャ（整備室で装備を組み立てる） ----------
-// parts：パーツいくつで1回組み立てるか。10回は、SR以上が1つ確定
-const GACHA = { cost: 100, cost10: 900, parts: 30 };
+// 装備パーツ（SAVE.dia）：1回 100・10回 900（SR以上1つ確定）。クレジット：1回 500・10回 4500（R以上1つ確定）
+const GACHA = { cost: 100, cost10: 900, cr: 500, cr10: 4500 };
 
 // ---------- セーブ ----------
 const SAVE_KEY = 'promise.save';
@@ -80,6 +91,9 @@ const SAVE_NEW = () => ({
 });
 let SAVE;
 try { SAVE = Object.assign(SAVE_NEW(), JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { SAVE = SAVE_NEW(); }
+// 古いセーブ：拾ったパーツは装備パーツにまとめる。重複でLvが上がっていた分は、上限に入れる
+if (SAVE.parts) { SAVE.dia += SAVE.parts * 3; SAVE.parts = 0; }
+for (const o of Object.values(SAVE.inv)) if (!o.cap) o.cap = Math.min(LV.capMax, LV.cap0 + (o.lv - 1) * LV.capStep);
 function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) { } }
 function resetGame() { SAVE = SAVE_NEW(); saveGame(); }
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
@@ -112,30 +126,42 @@ function rollRarity(minSR) {
   for (const k of keys) { r -= RARITY[k].rate; if (r <= 0) return k; }
   return keys[0];
 }
+// クレジットで引く支給品：装備パーツより弱いものが出やすい
+const CR_RATE = { N: 80, R: 18, SR: 2, SSR: 0 };
+function rollCr(minR) {
+  const keys = minR ? ['R', 'SR'] : Object.keys(CR_RATE);
+  const sum = keys.reduce((a, k) => a + CR_RATE[k], 0);
+  let x = Math.random() * sum, r = keys[0];
+  for (const k of keys) { x -= CR_RATE[k]; if (x <= 0) { r = k; break; } }
+  const pool = ITEMS.filter(i => i.r === r && !i.start);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
 function rollItem(minSR) {
   const r = rollRarity(minSR), pool = ITEMS.filter(i => i.r === r && !i.start);
   return pool[Math.floor(Math.random() * pool.length)];
 }
-// 1つ手に入れる。持っていればレベルが上がり、最大ならダイヤに変わる
+// 1つ手に入れる。持っていればレベルの上限が上がり、上限が最大なら装備パーツに変わる
 function gain(it) {
   const own = SAVE.inv[it.id];
-  if (!own) { SAVE.inv[it.id] = { lv: 1, got: Date.now() }; return { it, kind: 'new' }; }
-  if (own.lv < MAX_LV) { own.lv++; return { it, kind: 'lv', lv: own.lv }; }
+  if (!own) { SAVE.inv[it.id] = { lv: 1, cap: LV.cap0, got: Date.now() }; return { it, kind: 'new' }; }
+  const cap = capOf(it.id);
+  if (cap < LV.capMax) { own.cap = Math.min(LV.capMax, cap + LV.capStep); return { it, kind: 'cap', cap: own.cap }; }
   const d = { N: 10, R: 20, SR: 50, SSR: 150 }[it.r]; SAVE.dia += d;
   return { it, kind: 'dia', dia: d };
 }
-// how：'free' | 'ad' | 'dia' | 'dia10'。引けないときは null
+// how：'free' | 'ad' | 'dia' | 'dia10'（装備パーツ）| 'cr' | 'cr10'（クレジット）。引けないときは null
 function pull(how) {
   const G = SAVE.gacha, t = today();
   if (how === 'free') { if (G.freeDay === t) return null; G.freeDay = t; }
   else if (how === 'ad') { if (G.freeDay !== t || G.adDay === t) return null; G.adDay = t; }
   else if (how === 'dia') { if (SAVE.dia < GACHA.cost) return null; SAVE.dia -= GACHA.cost; }
   else if (how === 'dia10') { if (SAVE.dia < GACHA.cost10) return null; SAVE.dia -= GACHA.cost10; }
-  else if (how === 'parts') { if (SAVE.parts < GACHA.parts) return null; SAVE.parts -= GACHA.parts; }
-  else if (how === 'parts10') { if (SAVE.parts < GACHA.parts * 10) return null; SAVE.parts -= GACHA.parts * 10; }
-  const n = how === 'dia10' || how === 'parts10' ? 10 : 1, items = [];
-  for (let i = 0; i < n; i++) items.push(rollItem(false));
-  if (n === 10 && !items.some(i => i.r === 'SR' || i.r === 'SSR')) items[9] = rollItem(true);
+  else if (how === 'cr') { if (SAVE.cr < GACHA.cr) return null; SAVE.cr -= GACHA.cr; }
+  else if (how === 'cr10') { if (SAVE.cr < GACHA.cr10) return null; SAVE.cr -= GACHA.cr10; }
+  const n = how === 'dia10' || how === 'cr10' ? 10 : 1, items = [], weak = how === 'cr' || how === 'cr10';
+  for (let i = 0; i < n; i++) items.push(weak ? rollCr(false) : rollItem(false));
+  if (n === 10 && weak && !items.some(i => i.r !== 'N')) items[9] = rollCr(true);
+  if (n === 10 && !weak && !items.some(i => i.r === 'SR' || i.r === 'SSR')) items[9] = rollItem(true);
   const res = items.map(gain);
   saveGame();
   return res;
@@ -144,7 +170,7 @@ const canFree = () => SAVE.gacha.freeDay !== today();
 const canAd = () => SAVE.gacha.freeDay === today() && SAVE.gacha.adDay !== today();
 
 // ---------- 報酬 ----------
-// 戦いが終わったときに呼ぶ。手に入れたダイヤと、その内訳を返す
+// 戦いが終わったときに呼ぶ。手に入れた装備パーツ（dia）と、その内訳を返す
 function battleReward(run) {
   const out = { dia: 0, lines: [] };
   if (run.kind === 'stage') {
@@ -162,11 +188,10 @@ function battleReward(run) {
     out.dia = Math.min(out.dia, SURVIVOR.max);
     SAVE.best.survive = Math.max(SAVE.best.survive || 0, Math.floor(Math.min(H.t, SURVIVOR.time)));
   }
-  // パーツ：拾った分。クリアしたときは、落ちたままの分も回収する
+  // 拾ったパーツ：1つが装備パーツ PART.value 個。クリアしたときは、落ちたままの分も回収する
   let parts = H.parts;
   if (H.over === 'clear') parts += H.fx.filter(f => f.k === 'part' && f.t > 0).length;
-  if (parts) out.lines.push([tr('回収したパーツ'), parts, 'part']);
-  out.parts = parts; SAVE.parts = (SAVE.parts || 0) + parts;
+  if (parts) { out.dia += parts * PART.value; out.lines.push([tr('回収したパーツ'), parts * PART.value]); }
   const cr = H.stats.kills * CREDIT.perKill + (H.over === 'clear' ? CREDIT.clear : 0);
   if (cr) { SAVE.cr = (SAVE.cr || 0) + cr; out.lines.push([tr('クレジット'), cr, 'cr']); }
   const xp = H.stats.kills * XP.perKill + (H.over === 'clear' ? XP.clear : 0);
