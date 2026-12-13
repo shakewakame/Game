@@ -4,13 +4,13 @@
 // <head> の中で読む（ページと Canvas の両方が FONT_UI / FONT_TITLE を使う）
 
 // 置いたファイルの一覧。例：{ family: 'Rodin', weight: 500, file: 'rodin-m.woff2' }
-// 太さ：500 = M、700 = DB、900 = EB
+// 太さ：200 = EL、300 = L、500 = M、700 = DB（画面はほぼ L と EL で、細く無機質に見せる）
 const FONT_FILES = [];
 
 // 端末に入っているときの名前（フォントワークスの名前の付け方に合わせた。見つからなければ次へ進む）
 const FONT_LOCAL = {
-  Rodin: { 500: ['FOT-RodinPro-M', 'FOT-ロダン Pro M', 'FOT-Rodin Pro M'], 700: ['FOT-RodinPro-DB', 'FOT-ロダン Pro DB', 'FOT-Rodin Pro DB'], 900: ['FOT-RodinPro-EB', 'FOT-ロダン Pro EB', 'FOT-Rodin Pro EB'] },
-  NewCezanne: { 500: ['FOT-NewCezannePro-M', 'FOT-ニューセザンヌ Pro M', 'FOT-NewCezanne Pro M'], 700: ['FOT-NewCezannePro-DB', 'FOT-ニューセザンヌ Pro DB', 'FOT-NewCezanne Pro DB'], 900: ['FOT-NewCezannePro-EB', 'FOT-ニューセザンヌ Pro EB', 'FOT-NewCezanne Pro EB'] },
+  Rodin: { 200: ['FOT-RodinPro-EL', 'FOT-ロダン Pro EL', 'FOT-Rodin Pro EL'], 300: ['FOT-RodinPro-L', 'FOT-ロダン Pro L', 'FOT-Rodin Pro L'], 500: ['FOT-RodinPro-M', 'FOT-ロダン Pro M', 'FOT-Rodin Pro M'], 700: ['FOT-RodinPro-DB', 'FOT-ロダン Pro DB', 'FOT-Rodin Pro DB'] },
+  NewCezanne: { 300: ['FOT-NewCezannePro-L', 'FOT-ニューセザンヌ Pro L', 'FOT-NewCezanne Pro L'], 500: ['FOT-NewCezannePro-M', 'FOT-ニューセザンヌ Pro M', 'FOT-NewCezanne Pro M'], 700: ['FOT-NewCezannePro-DB', 'FOT-ニューセザンヌ Pro DB', 'FOT-NewCezanne Pro DB'] },
 };
 const FONT_UI = '"Rodin","Noto Sans JP","Hiragino Sans",sans-serif';
 const FONT_TITLE = '"NewCezanne","Rodin","Noto Sans JP","Hiragino Sans",sans-serif';

@@ -157,7 +157,7 @@ function ohDraw3() {
     const top = e.kind === 'drone' ? 52 : 78, q = P3(e.x, e.y, top);
     if (e.hp < e.maxhp) { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(q.x - 15, q.y, 30, 4); c.fillStyle = '#ff5a6a'; c.fillRect(q.x - 15, q.y, 30 * Math.max(0, e.hp / e.maxhp), 4); }
     if (e.kind === 'droid' && e.st === 'windup') { c.font = '900 16px sans-serif'; c.fillStyle = '#ffd23b'; c.fillText('!', q.x, q.y - 18); }
-    if (T) { c.font = '900 11px ' + FONT_UI; c.lineWidth = 3; c.strokeStyle = 'rgba(10,10,20,.8)'; c.strokeText(tr(T.foe), q.x, q.y - 4); c.fillStyle = '#ff8a96'; c.fillText(tr(T.foe), q.x, q.y - 4); }
+    if (T) { c.font = '500 11px ' + FONT_UI; c.lineWidth = 3; c.strokeStyle = 'rgba(10,10,20,.8)'; c.strokeText(tr(T.foe), q.x, q.y - 4); c.fillStyle = '#ff8a96'; c.fillText(tr(T.foe), q.x, q.y - 4); }
   }
   // ダメージの数字
   for (const d of H.dmgs) { const v = P3(d.x, d.y, d.kind === 'pl' ? 52 : 44); drawDmg(c, d, v.x, v.y); }
@@ -165,7 +165,7 @@ function ohDraw3() {
   for (const q of H.pops) {
     const v = P3(q.x, q.y, 56);
     c.globalAlpha = Math.min(1, q.t / q.life * 2);
-    c.font = '900 17px ' + FONT_UI; c.lineWidth = 4; c.strokeStyle = 'rgba(10,10,20,.85)';
+    c.font = '500 17px ' + FONT_UI; c.lineWidth = 4; c.strokeStyle = 'rgba(10,10,20,.85)';
     c.strokeText(q.text, v.x, v.y); c.fillStyle = q.col; c.fillText(q.text, v.x, v.y);
   }
   c.globalAlpha = 1;

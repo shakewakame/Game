@@ -21,15 +21,32 @@ const svg = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24">${ICON[
 const TABS = [['home', 'ホーム'], ['box', '装備'], ['battle', '戦闘'], ['gacha', '整備室'], ['opt', 'オプション']];
 let tab = 'home', boxFilter = 'all';
 
-function menuShow(t = tab) {
+// タブの切り替え：前のページがぼやけて消え → 何もない間 → 新しいページが静かに現れる（音は出さない）
+const TAB_FX = { out: 220, blank: 110, in: 260 };   // ミリ秒。onehand.html の #page の transition と合わせる
+let tabSeq = 0;
+function menuShow(t = tab, anim = false) {
+  const changed = t !== tab;
   tab = t;
   $('menu').hidden = false;
   $('tabs').innerHTML = TABS.map(([k, n]) => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${svg(k)}<span>${tr(n)}</span></button>`).join('');
   $('diaN').textContent = SAVE.dia;
-  const pg = $('page');
-  pg.innerHTML = ({ home: pageHome, box: pageBox, battle: pageBattle, gacha: pageGacha, opt: pageOpt })[tab]();
-  pg.scrollTop = 0;
-  if (tab === 'opt') optBind();
+  const pg = $('page'), seq = ++tabSeq;
+  const fill = () => {
+    pg.innerHTML = ({ home: pageHome, box: pageBox, battle: pageBattle, gacha: pageGacha, opt: pageOpt })[tab]();
+    pg.scrollTop = 0;
+    if (tab === 'opt') optBind();
+  };
+  if (!(anim && changed)) { pg.className = ''; fill(); return; }
+  pg.className = 'out';                                   // 1. ぼやけて消える
+  setTimeout(() => {
+    if (seq !== tabSeq) return;                           // 続けて押されたら、最後の1つだけ
+    pg.className = 'blank'; fill();                       // 2. まっさら（中身は見えないまま入れかえる）
+    setTimeout(() => {
+      if (seq !== tabSeq) return;
+      pg.className = 'in';                                // 3. 新しいページが現れる
+      requestAnimationFrame(() => requestAnimationFrame(() => { if (seq === tabSeq) pg.className = ''; }));
+    }, TAB_FX.blank);
+  }, TAB_FX.out);
 }
 function menuHide() { $('menu').hidden = true; $('page').innerHTML = ''; }   // 設定の部品（id=sets）が2つにならないように消す
 
@@ -162,7 +179,7 @@ function optBind() {
 document.addEventListener('click', e => {
   const b = e.target.closest('button, [data-close]'); if (!b) return;
   const d = b.dataset;
-  if (d.tab) { unlockAudio(); applyVolume(); SFX.talk(); menuShow(d.tab); return; }
+  if (d.tab) { unlockAudio(); applyVolume(); menuShow(d.tab, true); return; }
   if (d.filter) { boxFilter = d.filter; menuShow('box'); return; }
   if (d.slot) { boxFilter = d.slot; menuShow('box'); return; }
   if (d.item) { itemSheet(d.item); return; }
