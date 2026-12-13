@@ -143,7 +143,7 @@ function drawLeoTop(c, p) {
   // 回避の準備（足もとの輪）
   if (p.dodgeCd > 0) {
     c.strokeStyle = 'rgba(111,216,255,.6)'; c.lineWidth = 2.5;
-    c.beginPath(); c.arc(0, 0, 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - p.dodgeCd / (DODGE.cool + DODGE.time))); c.stroke();
+    c.beginPath(); c.arc(0, 0, 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - p.dodgeCd / (p.dodgeMax || DODGE.cool + DODGE.time))); c.stroke();
   }
   const f = p.face;
   // 武器
@@ -240,7 +240,7 @@ function drawRush(c) {
   const w = OW * 0.5, x = (OW - w) / 2, y = OH * 0.7;
   c.globalAlpha = k;
   c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(x, y, w, 8);
-  c.fillStyle = '#7fe8ff'; c.shadowColor = '#3fd8ff'; c.shadowBlur = 10; c.fillRect(x, y, w * H.rush / RUSH.time, 8); c.shadowBlur = 0;
+  c.fillStyle = '#7fe8ff'; c.shadowColor = '#3fd8ff'; c.shadowBlur = 10; c.fillRect(x, y, w * H.rush / (H.rushMax || RUSH.time), 8); c.shadowBlur = 0;
   c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = 'rgba(10,10,30,.85)';
   c.font = '900 22px "Hiragino Sans","Noto Sans JP",sans-serif';
   const s = 1 + Math.max(0, Math.sin(T * 14)) * 0.08;

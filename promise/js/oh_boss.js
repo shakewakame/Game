@@ -11,7 +11,7 @@
 
 const BOSS = {
   name: '重装警備メカ',
-  hp: 1400, r: 34, speed: 62, keep: 140,
+  hp: 2400, r: 34, speed: 62, keep: 140,
   sweep: { reach: 125, arc: 1.25, windup: 0.75, dmg: 16 },
   ring: { charge: 0.8, n: 14, waves: 2, gap: 0.4, dmg: 7, speed: 230 },
   dash: { aim: 0.9, speed: 640, time: 0.8, dmg: 18, stun: 1.5 },
@@ -21,6 +21,7 @@ const BOSS = {
   fast2: 0.8,          // 第2段階の予告の長さ（ふつうの何倍か）
   stunK: 1.6,          // 動けないときに受けるダメージ（何倍か）
   shieldK: 0.35,       // レーザー型への対策：前から撃たれたときのダメージ（何倍か）
+  armorK: 0.65,        // 第1段階は装甲が厚い：ふだんのダメージ（何倍か）。動けないときと、装甲が外れたあとは、ふつうに通る
   minions: 3,          // 第2段階で呼ぶドロイドの最大の数
 };
 
@@ -183,8 +184,8 @@ function bossRest(e, extra = 0) { e.st = 'walk'; e.t = rr(...BOSS.rest) * (e.pha
 function bossDmgK(e, ang, weapon) {
   if (e.st === 'stun') return [BOSS.stunK, tr('弱点！')];
   const front = Math.abs(angDiff(e.face, ang + Math.PI)) < 1.1;
-  if (weapon === 'laser' && OEDEN.is('laser') && front) return [BOSS.shieldK, tr('障壁')];
-  return [1, null];
+  if (weapon === 'laser' && OEDEN.is('laser') && front) return [BOSS.shieldK * (e.phase === 1 ? BOSS.armorK : 1), tr('障壁')];
+  return e.phase === 1 ? [BOSS.armorK, null] : [1, null];
 }
 // たおしたとき
 function bossDown(e) {

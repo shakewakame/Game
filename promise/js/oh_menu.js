@@ -1,0 +1,196 @@
+// アプリのメニュー：下の5つのタブ（ホーム・装備ボックス・戦闘・ガチャ・オプション）
+// onehand.html の最後で読む。戦いを始めるときは startRun（onehand.html）を呼ぶ
+'use strict';
+const $ = id => document.getElementById(id);
+
+// ---------- 絵文字を使わない、線の絵（SVG） ----------
+const ICON = {
+  home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
+  box: '<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8" fill="none"/>',
+  battle: '<path d="M5 3l9 9-2 2-9-9V3zM19 3v2l-9 9-2-2 9-9zM5 19l4-4 2 2-4 4H5zM19 21l-4-4 2-2 4 4v2z"/>',
+  gacha: '<path d="M15.5 3.5a5 5 0 017 7l-5 5-7-7zM8.5 10.5l7 7-2 2a5 5 0 01-7-7z" fill-opacity=".55"/><path d="M15.5 3.5a5 5 0 017 7l-5 5-7-7z"/>',
+  opt: '<path d="M12 8a4 4 0 100 8 4 4 0 000-8zM10.5 2h3l.5 3 2 1 2.6-1.7 2.1 2.1L19 9l1 2 3 .5v3l-3 .5-1 2 1.7 2.6-2.1 2.1L16 20l-2 1-.5 3h-3l-.5-3-2-1-2.6 1.7-2.1-2.1L5 17l-1-2-3-.5v-3l3-.5 1-2-1.7-2.6 2.1-2.1L8 5l2-1z" fill-rule="evenodd"/>',
+  blade: '<path d="M15 2h3v3L9 14l-3-3zM6 12l3 3-2 2 2 2-2 2-2-2-2 2-1-1 2-2-2-2 2-2 2 2z"/>',
+  gun: '<path d="M2 8h16l3 2v3H11l-1 2H7l-1 5H3l1-5H2z"/>',
+  coat: '<path d="M8 3l4 3 4-3 5 4-2 5-2-1v10H7V11l-2 1-2-5z"/>',
+  charm: '<path d="M12 2a3 3 0 013 3h-6a3 3 0 013-3zM7 6h10l2 7-7 9-7-9z"/>',
+  dia: '<path d="M6 3h12l4 6-10 12L2 9z"/>',
+};
+const svg = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24">${ICON[k]}</svg>`;
+const TABS = [['home', 'ホーム'], ['box', '装備'], ['battle', '戦闘'], ['gacha', 'ガチャ'], ['opt', 'オプション']];
+let tab = 'home', boxFilter = 'all';
+
+function menuShow(t = tab) {
+  tab = t;
+  $('menu').hidden = false;
+  $('tabs').innerHTML = TABS.map(([k, n]) => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${svg(k)}<span>${tr(n)}</span></button>`).join('');
+  $('diaN').textContent = SAVE.dia;
+  const pg = $('page');
+  pg.innerHTML = ({ home: pageHome, box: pageBox, battle: pageBattle, gacha: pageGacha, opt: pageOpt })[tab]();
+  pg.scrollTop = 0;
+  if (tab === 'opt') optBind();
+}
+function menuHide() { $('menu').hidden = true; $('page').innerHTML = ''; }   // 設定の部品（id=sets）が2つにならないように消す
+
+// ---------- 1. ホーム：キャラの一枚絵と装備 ----------
+function itemCard(id, extra = '') {
+  const it = ITEM[id], own = SAVE.inv[id], R = RARITY[it.r];
+  return `<button class="item" data-item="${id}" style="--rc:${R.col}" ${extra}>
+    <span class="rar">${R.name}</span>${svg(it.slot === 'gun' ? 'gun' : it.slot)}
+    <span class="nm">${tr(it.name)}</span>${own ? `<span class="lv">Lv${own.lv}</span>` : ''}
+    ${Object.values(SAVE.eq).includes(id) ? `<span class="eqm">${tr('装備中')}</span>` : ''}</button>`;
+}
+function statRows(g) {
+  return [[tr('体力'), OP.hp + Math.round(g.hp)], [tr('ブレードの攻撃'), Math.round(WEAPON.blade.dmg * g.bladeK * 10) / 10],
+    [tr('レーザーの攻撃'), Math.round(WEAPON.laser.dmg * g.laserK * 10) / 10], [tr('ラッシュの時間'), (RUSH.time + g.rushT).toFixed(1) + tr('秒')]]
+    .map(([a, b]) => `<div><small>${a}</small><b>${b}</b></div>`).join('');
+}
+function pageHome() {
+  const g = gearStats();
+  return `<div class="hero"><img src="art/concept/leo.jpg" alt=""><div class="heroName"><b>${tr('レオ')}</b><small>${tr('市警察 警備課')}</small></div></div>
+  <div class="stats">${statRows(g)}</div>
+  <h4>${tr('装備')}</h4>
+  <div class="slots">${Object.keys(SLOTS).map(s => {
+    const id = SAVE.eq[s];
+    return id ? `<div class="slot"><small>${tr(SLOTS[s])}</small>${itemCard(id, `data-slot="${s}"`)}</div>`
+      : `<div class="slot"><small>${tr(SLOTS[s])}</small><button class="item empty" data-slot="${s}">${svg(s)}<span class="nm">${tr('なし')}</span></button></div>`;
+  }).join('')}</div>
+  <p class="note">${tr('装備をタップすると、持っている装備から選べます。')}</p>`;
+}
+
+// ---------- 2. 装備ボックス ----------
+function pageBox() {
+  const ids = ITEMS.filter(i => SAVE.inv[i.id] && (boxFilter === 'all' || i.slot === boxFilter))
+    .sort((a, b) => 'SSR,SR,R,N'.indexOf(a.r) - 'SSR,SR,R,N'.indexOf(b.r)).map(i => i.id);
+  const total = ITEMS.length, have = Object.keys(SAVE.inv).length;
+  return `<div class="chips">${[['all', 'すべて'], ...Object.entries(SLOTS)].map(([k, n]) => `<button class="chip ${k === boxFilter ? 'on' : ''}" data-filter="${k}">${tr(n)}</button>`).join('')}</div>
+  <p class="note">${tr('集めた装備 {0} / {1}', have, total)}</p>
+  <div class="grid">${ids.map(id => itemCard(id)).join('')}</div>`;
+}
+function itemSheet(id) {
+  const it = ITEM[id], own = SAVE.inv[id], R = RARITY[it.r], lv = own ? own.lv : 1;
+  const on = SAVE.eq[it.slot] === id;
+  $('sheetBody').innerHTML = `<div class="sheetHd" style="--rc:${R.col}">${svg(it.slot)}<div><span class="rar">${R.name}</span> <small>${tr(SLOTS[it.slot])}</small><h3>${tr(it.name)}</h3>
+    <small>Lv ${lv} / ${MAX_LV}</small></div></div>
+    ${it.text ? `<p class="flavor">${tr(it.text)}</p>` : ''}
+    <div class="fx">${Object.keys(it.fx).length ? Object.entries(it.fx).map(([k, v]) => `<div><span>${tr(FX_NAME[k][0])}</span><b>${FX_NAME[k][1](fxAt(v, lv))}</b></div>`).join('') : `<div><span>${tr('効果なし')}</span></div>`}</div>
+    <p class="note">${tr('同じ装備をもう一度手に入れると、レベルが上がって効果が強くなります（最大 Lv{0}）。', MAX_LV)}</p>
+    <div class="btnrow">${on ? (it.slot === 'charm' ? `<button class="go small" data-unequip="charm">${tr('外す')}</button>` : `<button class="go small" disabled>${tr('装備中')}</button>`)
+      : `<button class="go small" data-equip="${id}">${tr('装備する')}</button>`}<button class="go small ghost" data-close>${tr('閉じる')}</button></div>`;
+  $('sheet').hidden = false;
+}
+
+// ---------- 3. 戦闘：ストーリーとサバイバー ----------
+function pageBattle() {
+  const best = SAVE.best.survive || 0;
+  return `<div class="mode story"><div class="modeHd"><b>${tr('ストーリー')}</b><small>${tr('1章　終わりの通告')}</small></div>
+    <div class="stages">${STAGES.map((st, i) => {
+      const open = !st.soon && stageOpen(i), done = SAVE.cleared[st.id];
+      const tag = st.soon ? tr('制作中') : !open ? tr('前のステージをクリア') : done ? tr('クリア済み') : `${svg('dia', 'sm')}${st.first}`;
+      return `<button class="stage ${st.kind === 'boss' || st.boss ? 'boss' : ''} ${open ? '' : 'lock'} ${done ? 'done' : ''}" ${open ? `data-stage="${i}"` : 'disabled'}>
+        <span class="sid">${st.id}</span><span class="snm">${tr(st.name)}${st.kind === 'boss' || st.boss ? ` <em>BOSS</em>` : ''}</span><span class="stag">${tag}</span></button>`;
+    }).join('')}</div></div>
+  <div class="mode surv"><div class="modeHd"><b>${tr('サバイバー')}</b><small>${tr('3分間、押し寄せる敵から生き残る')}</small></div>
+    <p class="note">${tr('倒した数に応じてダイヤ。生き残るとボーナス。')}　${tr('最高記録')}：${Math.floor(best / 60)}:${String(best % 60).padStart(2, '0')}</p>
+    <button class="go" data-surv>${tr('出撃')}</button></div>`;
+}
+
+// ---------- 4. ガチャ ----------
+function pageGacha() {
+  const fr = canFree(), ad = canAd();
+  const rates = Object.entries(RARITY).map(([k, R]) => `<span style="color:${R.col}">${k} ${R.rate}%</span>`).join('　');
+  return `<div class="gbanner"><div class="gtitle">${tr('装備ガチャ')}</div><div class="gsub">${tr('光刃・レーザー銃・外套・お守り')}</div>
+    <svg class="capsule" viewBox="0 0 100 100"><g transform="rotate(-30 50 50)">
+      <rect x="30" y="8" width="40" height="84" rx="20" fill="#eef1f6" stroke="#1a1d25" stroke-width="2"/>
+      <path d="M30 50V28a20 20 0 0140 0v22z" fill="#6fd8ff" fill-opacity=".85"/>
+      <path d="M50 22l4 8 8 1-6 5 2 8-8-4-8 4 2-8-6-5 8-1z" fill="#fff"/>
+      <rect x="29" y="48" width="42" height="4" fill="#1a1d25"/>
+      <rect x="36" y="58" width="5" height="24" rx="2.5" fill="#fff" fill-opacity=".7"/></g></svg></div>
+  <div class="gbtns">
+    <button class="go gfree" data-pull="free" ${fr ? '' : 'disabled'}>${fr ? tr('1日1回 無料で引く') : tr('無料は また明日')}</button>
+    <button class="go small gad" data-pull="ad" ${ad ? '' : 'disabled'}>${ad ? tr('広告を見て もう1回') : fr ? tr('無料のあとで、広告でもう1回') : tr('広告の1回は また明日')}</button>
+    <div class="btnrow"><button class="go small" data-pull="dia" ${SAVE.dia >= GACHA.cost ? '' : 'disabled'}>${tr('1回')} ${svg('dia', 'sm')}${GACHA.cost}</button>
+    <button class="go small" data-pull="dia10" ${SAVE.dia >= GACHA.cost10 ? '' : 'disabled'}>${tr('10回')} ${svg('dia', 'sm')}${GACHA.cost10}</button></div>
+    <p class="note">${tr('10回は SR以上が1つ確定。ダイヤはストーリーとサバイバーで手に入ります。')}</p>
+    <p class="note rates">${tr('出る確率')}：${rates}</p></div>`;
+}
+function gachaPull(how) {
+  if (how === 'ad') return showAd(() => gachaPull2('ad'));
+  gachaPull2(how);
+}
+function gachaPull2(how) {
+  const res = pull(how); if (!res) return;
+  SFX.just(); buzz(20);
+  $('gresList').innerHTML = res.map((r, i) => {
+    const R = RARITY[r.it.r];
+    const tag = r.kind === 'new' ? `<span class="new">NEW</span>` : r.kind === 'lv' ? `<span class="up">Lv${r.lv}</span>` : `<span class="up">${svg('dia', 'sm')}+${r.dia}</span>`;
+    return `<div class="gcard r${r.it.r}" style="--rc:${R.col};animation-delay:${i * 0.12}s"><span class="rar">${R.name}</span>${svg(r.it.slot)}<span class="nm">${tr(r.it.name)}</span>${tag}</div>`;
+  }).join('');
+  $('gres').classList.toggle('ten', res.length > 1);
+  $('gres').hidden = false;
+  if (res.some(r => r.it.r === 'SSR')) setTimeout(() => SFX.finish(), 300);
+  menuShow('gacha');
+}
+// 広告（試作なので、本物の広告ではなく5秒の仮の画面）
+function showAd(done) {
+  let n = 5; $('adOv').hidden = false; $('adN').textContent = n;
+  const iv = setInterval(() => { n--; $('adN').textContent = n; if (n <= 0) { clearInterval(iv); $('adOv').hidden = true; done(); } }, 1000);
+}
+
+// ---------- 5. オプション ----------
+function pageOpt() {
+  return `<div class="card"><h3>${tr('音と振動')}</h3>
+    <div class="set"><label for="o_vol">${tr('音量')}</label><output id="ov_vol">${Math.round(SAVE.opt.vol * 100)}%</output><input type="range" id="o_vol" min="0" max="1" step="0.05" value="${SAVE.opt.vol}"></div>
+    <div class="set"><label class="chk"><input type="checkbox" id="o_vib" ${SAVE.opt.vib ? 'checked' : ''}>${tr('振動')}</label></div></div>
+  <div class="card"><h3>${tr('言語')}</h3><div class="btnrow"><button class="go small ${LANG === 'ja' ? 'on' : ''}" data-lang="ja">日本語</button><button class="go small ${LANG === 'en' ? 'on' : ''}" data-lang="en">English</button></div></div>
+  <div class="card"><h3>${tr('操作の判定（この端末に保存）')}</h3><div id="sets"></div>
+    <div class="btnrow"><button class="go small" id="reset">${tr('初期値に戻す')}</button></div></div>
+  <div class="card"><h3>${tr('データ')}</h3><p class="note">${tr('ダイヤ・装備・クリアの記録を消して、最初からにします。')}</p>
+    <div class="btnrow"><button class="go small danger" data-wipe>${tr('データを消す')}</button></div></div>`;
+}
+function optBind() {
+  renderSets();
+  $('reset').addEventListener('click', () => { Object.assign(GCFG, GCFG_DEFAULT); saveGcfg(); renderSets(); });
+  const v = $('o_vol');
+  v.addEventListener('input', () => { SAVE.opt.vol = +v.value; $('ov_vol').textContent = Math.round(SAVE.opt.vol * 100) + '%'; applyVolume(); saveGame(); });
+  v.addEventListener('change', () => { unlockAudio(); applyVolume(); SFX.just(); });
+  $('o_vib').addEventListener('change', e => { SAVE.opt.vib = e.target.checked ? 1 : 0; saveGame(); buzz(30); });
+}
+
+// ---------- 押されたときの処理（まとめて受ける） ----------
+document.addEventListener('click', e => {
+  const b = e.target.closest('button, [data-close]'); if (!b) return;
+  const d = b.dataset;
+  if (d.tab) { unlockAudio(); applyVolume(); SFX.talk(); menuShow(d.tab); return; }
+  if (d.filter) { boxFilter = d.filter; menuShow('box'); return; }
+  if (d.slot) { boxFilter = d.slot; menuShow('box'); return; }
+  if (d.item) { itemSheet(d.item); return; }
+  if (d.equip) { equip(d.equip); $('sheet').hidden = true; SFX.alarm(); menuShow(); return; }
+  if (d.unequip) { unequip(d.unequip); $('sheet').hidden = true; menuShow(); return; }
+  if (d.close !== undefined) { $('sheet').hidden = true; return; }
+  if (d.pull) { unlockAudio(); applyVolume(); gachaPull(d.pull); return; }
+  if (d.gclose !== undefined) { $('gres').hidden = true; return; }
+  if (d.stage !== undefined) { startRun({ kind: 'stage', stage: STAGES[+d.stage] }); return; }
+  if (d.surv !== undefined) { startRun({ kind: 'survivor' }); return; }
+  if (d.lang) { const u = new URL(location.href); u.searchParams.set('lang', d.lang); location.href = u.toString(); return; }
+  if (d.wipe !== undefined) { if (confirm(tr('本当に消しますか？ もとに戻せません。'))) { resetGame(); menuShow('home'); } return; }
+});
+
+Object.assign(EN, {
+  'ホーム': 'Home', '装備': 'Gear', '戦闘': 'Battle', 'ガチャ': 'Gacha', 'オプション': 'Options',
+  'レオ': 'Leo', '市警察 警備課': 'City Police, Security Division', 'なし': 'None', '装備中': 'Equipped',
+  '装備をタップすると、持っている装備から選べます。': 'Tap a slot to choose from your gear.',
+  'すべて': 'All', '集めた装備 {0} / {1}': 'Collected {0} / {1}', '効果なし': 'No effect',
+  '同じ装備をもう一度手に入れると、レベルが上がって効果が強くなります（最大 Lv{0}）。': 'Getting the same item again levels it up (max Lv{0}).',
+  '外す': 'Remove', '装備する': 'Equip',
+  'ストーリー': 'Story', '1章　終わりの通告': 'Chapter 1: The Final Notice', '制作中': 'Coming soon', '前のステージをクリア': 'Clear the previous stage', 'クリア済み': 'Cleared',
+  'サバイバー': 'Survivor', '3分間、押し寄せる敵から生き残る': 'Survive 3 minutes of endless enemies',
+  '倒した数に応じてダイヤ。生き残るとボーナス。': 'Diamonds for kills, bonus for surviving.', '最高記録': 'Best', '出撃': 'Sortie',
+  '装備ガチャ': 'Gear Gacha', '光刃・レーザー銃・外套・お守り': 'Blades, guns, coats, charms',
+  '1日1回 無料で引く': 'Free pull (once a day)', '無料は また明日': 'Free pull: come back tomorrow',
+  '広告を見て もう1回': 'Watch an ad for one more', '無料のあとで、広告でもう1回': 'After the free pull, watch an ad for one more', '広告の1回は また明日': 'Ad pull: come back tomorrow',
+  '1回': '×1', '10回': '×10', '10回は SR以上が1つ確定。ダイヤはストーリーとサバイバーで手に入ります。': '×10 guarantees one SR or better. Earn diamonds in Story and Survivor.',
+  '出る確率': 'Rates', '音と振動': 'Sound and vibration', '音量': 'Volume', '振動': 'Vibration', '言語': 'Language', 'データ': 'Data',
+  'ダイヤ・装備・クリアの記録を消して、最初からにします。': 'Erase diamonds, gear and progress, and start over.', 'データを消す': 'Erase data',
+  '本当に消しますか？ もとに戻せません。': 'Really erase? This cannot be undone.',
+});

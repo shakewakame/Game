@@ -96,7 +96,7 @@ function ohDraw3() {
   // 足もとの輪（回避の準備・切り替え）
   if (!p.dead && p.dodgeCd > 0) {
     c.strokeStyle = 'rgba(111,216,255,.7)'; c.lineWidth = 2.5;
-    pathCircle(c, p.x, p.y, 0, 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - p.dodgeCd / (DODGE.cool + DODGE.time))); c.stroke();
+    pathCircle(c, p.x, p.y, 0, 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - p.dodgeCd / (p.dodgeMax || DODGE.cool + DODGE.time))); c.stroke();
   }
   if (p.swapT > 0) {
     c.globalAlpha = p.swapT / 0.5; c.strokeStyle = p.weapon === 'blade' ? '#7fe8ff' : '#ffd36b'; c.lineWidth = 3;

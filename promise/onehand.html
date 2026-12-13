@@ -47,7 +47,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#05070c;color:var(--in
 .hint{font-size:11px;color:#cfd6e4;background:rgba(10,14,24,.6);padding:3px 10px;border-radius:99px;transition:opacity .5s}
 /* 画面（タイトル・結果・設定） */
 .screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(16px,env(safe-area-inset-top)) 18px max(16px,env(safe-area-inset-bottom));background:rgba(6,8,14,.82);text-align:center;overflow:auto}
-.screen[hidden]{display:none}
+.screen{z-index:7}.screen[hidden]{display:none}
 h1{font-family:"Shippori Mincho",serif;font-size:clamp(30px,9vw,44px);margin:0;letter-spacing:.2em;text-shadow:0 0 18px rgba(255,34,64,.55)}
 .subt{margin:0;color:var(--dim);letter-spacing:.3em;font-size:12px}
 .card{background:var(--panel);border:1px solid rgba(160,190,255,.25);border-radius:14px;padding:12px 16px;width:min(380px,100%);text-align:left;font-size:14px;line-height:1.6}
@@ -66,6 +66,77 @@ h1{font-family:"Shippori Mincho",serif;font-size:clamp(30px,9vw,44px);margin:0;l
 .set .chk input{width:22px;height:22px;accent-color:#6fd8ff}
 .set small{grid-column:1/3;color:var(--dim);font-size:12px;line-height:1.45;margin-top:-4px}
 #rotate{position:fixed;inset:0;background:#0b0f18;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;font-weight:700;z-index:9}
+/* メニュー（下のタブ） */
+#menu{position:absolute;inset:0;display:flex;flex-direction:column;background:radial-gradient(120% 70% at 50% 0%,#1c2740 0%,#0b0f18 60%);z-index:5}
+#menu[hidden]{display:none}
+.mtop{display:flex;justify-content:space-between;align-items:center;padding:max(10px,env(safe-area-inset-top)) 14px 8px}
+.mlogo{font-family:"Shippori Mincho",serif;font-size:18px;letter-spacing:.2em;text-shadow:0 0 12px rgba(255,34,64,.5)}
+.dia{display:flex;align-items:center;gap:5px;background:rgba(10,14,24,.75);border:1px solid rgba(160,190,255,.3);border-radius:99px;padding:4px 12px 4px 8px;font-weight:900;font-variant-numeric:tabular-nums}
+.ic{width:24px;height:24px;fill:currentColor;stroke:currentColor;stroke-width:0}.ic.sm{width:14px;height:14px;vertical-align:-2px;color:#8fe6ff}
+.dia .ic{color:#8fe6ff}
+#page{flex:1;overflow-y:auto;padding:4px 14px 14px;touch-action:pan-y;display:flex;flex-direction:column;gap:10px}
+#page h4{margin:4px 0 0;font-size:13px;color:var(--dim);letter-spacing:.1em}
+#tabs{display:grid;grid-template-columns:repeat(5,1fr);background:rgba(6,8,14,.95);border-top:1px solid rgba(160,190,255,.2);padding-bottom:env(safe-area-inset-bottom)}
+.tab{background:none;border:0;color:var(--dim);display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 7px;font:700 11px "Noto Sans JP",sans-serif;cursor:pointer}
+.tab.on{color:#bff6ff}.tab.on .ic{filter:drop-shadow(0 0 6px #3fd8ff)}
+.note{margin:0;color:var(--dim);font-size:12px;line-height:1.6}
+/* ホーム */
+.hero{position:relative;border-radius:16px;overflow:hidden;aspect-ratio:4/4.2;background:#cfd8e6;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+.hero img{width:100%;height:100%;object-fit:cover;object-position:50% 20%;display:block}
+.heroName{position:absolute;left:0;right:0;bottom:0;padding:24px 14px 10px;background:linear-gradient(transparent,rgba(6,8,14,.85));display:flex;flex-direction:column}
+.heroName b{font-size:22px;letter-spacing:.15em}.heroName small{color:#cfd6e4}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.stats div{background:var(--panel);border:1px solid rgba(160,190,255,.2);border-radius:10px;padding:6px;text-align:center;display:flex;flex-direction:column}
+.stats small{font-size:10px;color:var(--dim)}.stats b{font-size:16px}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.slot{display:flex;flex-direction:column;gap:3px}.slot>small{font-size:11px;color:var(--dim)}
+/* 装備のカード */
+.item{position:relative;display:flex;align-items:center;gap:8px;width:100%;min-height:56px;padding:8px 10px;border-radius:12px;cursor:pointer;color:#fff;text-align:left;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--rc,#556) 28%,#101522),#0d1220);border:1.5px solid var(--rc,#556);font:700 13px "Noto Sans JP",sans-serif}
+.item .ic{color:var(--rc);flex:none}.item .nm{flex:1;line-height:1.3}
+.item .rar{position:absolute;top:-7px;left:8px;font-size:10px;font-weight:900;background:var(--rc);color:#0b0f18;border-radius:4px;padding:0 5px}
+.item .lv{font-size:11px;color:#cfd6e4}.item .eqm{position:absolute;top:-7px;right:8px;font-size:10px;background:#6fd8ff;color:#0b0f18;border-radius:4px;padding:0 5px}
+.item.empty{border-style:dashed;--rc:#56607a;color:var(--dim)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 8px;margin-top:4px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{background:rgba(10,14,24,.7);border:1px solid rgba(160,190,255,.3);color:var(--dim);border-radius:99px;padding:6px 12px;font:700 12px "Noto Sans JP",sans-serif;cursor:pointer}
+.chip.on{color:#0b0f18;background:#bff6ff;border-color:#bff6ff}
+/* 重ねて出す画面 */
+.ov{position:absolute;inset:0;background:rgba(4,6,12,.75);display:flex;align-items:flex-end;justify-content:center;z-index:6}
+.ov[hidden]{display:none}
+.sheet,.gres{width:100%;background:#121828;border-top:1px solid rgba(160,190,255,.3);border-radius:18px 18px 0 0;padding:16px 16px max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+.sheetHd{display:flex;gap:12px;align-items:center}.sheetHd .ic{width:48px;height:48px;color:var(--rc)}.sheetHd h3{margin:2px 0;font-size:18px}
+.sheetHd .rar{font-size:11px;font-weight:900;background:var(--rc);color:#0b0f18;border-radius:4px;padding:0 6px}
+.flavor{margin:0;font-family:"Shippori Mincho",serif;color:#cfd6e4;font-size:13px}
+.fx{display:flex;flex-direction:column;gap:4px}.fx div{display:flex;justify-content:space-between;background:rgba(255,255,255,.05);border-radius:8px;padding:6px 10px;font-size:13px}.fx b{color:#9fffc0}
+.go.ghost{border-color:rgba(255,255,255,.35);color:#cfd6e4}.go.danger{border-color:#ff6b7a;color:#ffb0b8}.go.on{background:rgba(111,216,255,.25)}.go[disabled]{opacity:.4;cursor:default}
+/* 戦闘 */
+.mode{background:var(--panel);border:1px solid rgba(160,190,255,.22);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.modeHd{display:flex;flex-direction:column}.modeHd b{font-size:17px;letter-spacing:.1em}.modeHd small{color:var(--dim)}
+.mode.surv{border-color:rgba(255,211,107,.35)}.mode.surv .go{align-self:center}
+.stages{display:flex;flex-direction:column;gap:5px}
+.stage{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.05);border:1px solid rgba(160,190,255,.2);border-radius:10px;padding:9px 10px;color:#fff;font:700 14px "Noto Sans JP",sans-serif;cursor:pointer;text-align:left}
+.stage .sid{font-variant-numeric:tabular-nums;color:#8fe6ff;min-width:34px}.stage .snm{flex:1}.stage .stag{font-size:11px;color:var(--dim)}
+.stage em{font-style:normal;font-size:10px;background:#ff4b5a;border-radius:4px;padding:0 5px;margin-left:4px}
+.stage.boss{border-color:rgba(255,75,90,.45)}.stage.lock{opacity:.45;cursor:default}.stage.done .stag{color:#9fffc0}
+/* ガチャ */
+.gbanner{position:relative;border-radius:16px;padding:18px 16px;background:linear-gradient(160deg,#2a1838,#141b2e 60%);border:1px solid rgba(255,201,74,.35);overflow:hidden;min-height:170px}
+.gtitle{font-family:"Shippori Mincho",serif;font-size:24px;letter-spacing:.15em}.gsub{color:#cfd6e4;font-size:12px}
+.capsule{position:absolute;right:10px;bottom:6px;width:130px;height:130px;animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-8px) rotate(-6deg)}}
+.gbtns{display:flex;flex-direction:column;align-items:center;gap:10px}
+.gfree{background:linear-gradient(90deg,rgba(255,201,74,.25),rgba(255,120,90,.2));border-color:#ffc94a}
+.rates{text-align:center}
+#gresList{display:grid;grid-template-columns:1fr;gap:8px}.gres.ten #gresList,#gres.ten #gresList{grid-template-columns:1fr 1fr}
+.gcard{position:relative;display:flex;align-items:center;gap:8px;padding:10px;border-radius:12px;border:1.5px solid var(--rc);background:linear-gradient(135deg,color-mix(in srgb,var(--rc) 30%,#101522),#0d1220);
+  font-weight:700;font-size:13px;opacity:0;animation:pop .4s ease-out forwards}
+.gcard .ic{color:var(--rc);flex:none}.gcard .nm{flex:1}.gcard .rar{position:absolute;top:-7px;left:8px;font-size:10px;font-weight:900;background:var(--rc);color:#0b0f18;border-radius:4px;padding:0 5px}
+.gcard .new{color:#ffe08a;font-size:11px;font-weight:900}.gcard .up{color:#9fffc0;font-size:11px}
+.gcard.rSSR{box-shadow:0 0 18px rgba(255,201,74,.6)}
+@keyframes pop{from{opacity:0;transform:scale(.6) rotateY(90deg)}to{opacity:1;transform:none}}
+.ad{margin:auto;width:80%;aspect-ratio:9/12;background:#e8ecf3;color:#333;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}.ad b{font-size:48px}
+#rewCard:empty{display:none}
+.rew{display:flex;justify-content:space-between}.rew b{color:#8fe6ff}
 @media (orientation:landscape) and (max-height:500px){#rotate{display:flex}}
 </style>
 </head>
@@ -95,20 +166,14 @@ h1{font-family:"Shippori Mincho",serif;font-size:clamp(30px,9vw,44px);margin:0;l
     <div class="hint" id="hint" data-t>ドラッグ：移動　ダブルタップ：切り替え　フリック：回避</div>
   </div>
 
-  <section class="screen" id="title">
-    <h1 data-t>最後の約束</h1><p class="subt">— THE LAST PROMISE —</p>
-    <div class="card">
-      <h3 data-t>片手操作テスト（縦画面・3分）</h3>
-      <div class="ops">
-        <b data-t>ドラッグ</b><span data-t>画面のどこでも。指を置いた所が中心になる</span>
-        <b data-t>ダブルタップ</b><span data-t>ブレード ⇄ レーザー銃の切り替え</span>
-        <b data-t>フリック</b><span data-t>はらった方向へ回避（移動中にはらってもOK）</span>
-      </div>
-      <div class="note" style="margin-top:8px" data-t>攻撃は自動。同じ戦い方を続けると、エデンが解析して対策してきます。</div>
-    </div>
-    <button class="go" id="start" data-t>はじめる</button>
-    <button class="go small" id="startBoss" data-t>ボスと戦う（重装警備メカ）</button>
-    <div class="note" data-t>誤認識したら、右上の ⚙ で判定の数値を変えられます。</div>
+  <!-- アプリのメニュー（下のタブ） -->
+  <section id="menu">
+    <div class="mtop"><span class="mlogo" data-t>最後の約束</span><span class="dia"><svg class="ic sm" viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z"/></svg><b id="diaN">0</b></span></div>
+    <div id="page"></div>
+    <nav id="tabs"></nav>
+    <div class="ov" id="sheet" hidden><div class="sheet" id="sheetBody"></div></div>
+    <div class="ov" id="gres" hidden><div class="gres"><h3 data-t>手に入れた装備</h3><div id="gresList"></div><button class="go small" data-gclose data-t>OK</button></div></div>
+    <div class="ov" id="adOv" hidden><div class="ad"><small data-t>広告（試作のため仮の画面）</small><b id="adN">5</b></div></div>
   </section>
 
   <section class="screen" id="settings" hidden>
@@ -117,13 +182,14 @@ h1{font-family:"Shippori Mincho",serif;font-size:clamp(30px,9vw,44px);margin:0;l
       <div id="sets"></div>
       <div class="note" data-t>判定の記録（画面左下）を見ながら、誤認識しない数値を探してください。</div>
     </div>
-    <div class="btnrow"><button class="go small" id="reset" data-t>初期値に戻す</button><button class="go small" id="close" data-t>閉じる</button></div>
+    <div class="btnrow"><button class="go small" id="quit" data-t>やめてメニューへ</button><button class="go small" id="close" data-t>閉じる</button></div>
   </section>
 
   <section class="screen" id="result" hidden>
     <h1 id="resTitle" style="font-size:clamp(24px,7vw,34px)"></h1>
     <div class="card" id="resCard"></div>
-    <div class="btnrow"><button class="go" id="again" data-t>もう一度</button></div>
+    <div class="card" id="rewCard"></div>
+    <div class="btnrow"><button class="go small" id="again" data-t>もう一度</button><button class="go small" id="toMenu" data-t>メニューへ</button></div>
   </section>
 </div>
 <div id="rotate"><div style="font-size:40px">📱</div><div data-t>縦向きにして遊んでください</div></div>
@@ -135,11 +201,13 @@ h1{font-family:"Shippori Mincho",serif;font-size:clamp(30px,9vw,44px);margin:0;l
 <script src="js/oh_draw.js"></script>
 <script src="js/oh_sprites.js"></script>
 <script src="js/oh_draw3.js"></script>
+<script src="js/oh_meta.js"></script>
+<script src="js/oh_menu.js"></script>
 <script>
 'use strict';
 {
 Object.assign(EN, {
-  '最後の約束': 'The Last Promise', 'はじめる': 'START', 'もう一度': 'PLAY AGAIN', '閉じる': 'CLOSE', '初期値に戻す': 'RESET',
+  '最後の約束': 'The Last Promise', 'やめてメニューへ': 'Quit to menu', 'メニューへ': 'Menu', 'ステージクリア！': 'Stage clear!', '報酬': 'Rewards', 'ダイヤ': 'Diamonds', '手に入れた装備': 'You got', '広告（試作のため仮の画面）': 'Ad (placeholder in this prototype)', 'はじめる': 'START', 'もう一度': 'PLAY AGAIN', '閉じる': 'CLOSE', '初期値に戻す': 'RESET',
   '片手操作テスト（縦画面・3分）': 'One-hand control test (portrait, 3 min)',
   'ドラッグ': 'Drag', 'ダブルタップ': 'Double tap', 'フリック': 'Flick',
   '画面のどこでも。指を置いた所が中心になる': 'Anywhere. Where you touch becomes the stick center',
@@ -176,7 +244,7 @@ const app = $('app');
 
 bindGestures(app);
 // ボタンの上では、移動やタップの判定をしない
-for (const b of app.querySelectorAll('button, .screen')) b.addEventListener('pointerdown', e => e.stopPropagation());
+for (const b of app.querySelectorAll('button, .screen, #menu')) b.addEventListener('pointerdown', e => e.stopPropagation());
 
 // ---------- 設定画面 ----------
 const SETS = [
@@ -210,35 +278,46 @@ function renderSets() {
     });
   }
 }
+window.renderSets = renderSets;   // オプションのタブ（oh_menu.js）でも使う
 let paused = false;
 $('gear').addEventListener('click', () => { renderSets(); $('settings').hidden = false; paused = true; });
-$('close').addEventListener('click', () => { $('settings').hidden = true; paused = false; });
-$('reset').addEventListener('click', () => { Object.assign(GCFG, GCFG_DEFAULT); saveGcfg(); renderSets(); });
+$('close').addEventListener('click', () => { $('settings').hidden = true; $('sets').innerHTML = ''; paused = false; });
+$('quit').addEventListener('click', () => { $('settings').hidden = true; $('sets').innerHTML = ''; paused = false; running = false; menuShow('battle'); });
 
 // ---------- 開始と結果 ----------
-let running = false;
-function begin(mode) {
-  unlockAudio();
+// run：{ kind: 'stage', stage } | { kind: 'survivor' }
+let running = false, lastRun = null;
+function startRun(run) {
+  unlockAudio(); applyVolume();
   try { if (matchMedia('(pointer:coarse)').matches && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => { })).catch(() => { }); } catch (e) { }
-  ohNew(); GES.dodge = null; GES.swap = false;
+  gearApply();
+  ohNew(); GES.dodge = null; GES.swap = false; GES.taps = 0;
   for (const k in GES.count) GES.count[k] = 0;
   GES.log.length = 0;
-  $('title').hidden = true; $('result').hidden = true;
-  if (mode === 'boss') bossStart();
-  lastMode = mode;
+  menuHide(); $('result').hidden = true;
+  if (run.kind === 'stage') {
+    const st = run.stage;
+    if (st.kind === 'boss') bossStart();
+    else { H.time = st.time; H.foeMax = st.foeMax; H.foeGap = st.foeGap; }
+    ohPop(H.pl.x, H.pl.y - 70, `${st.id}　${tr(st.name)}`, '#bff6ff', 1.8);
+  } else H.time = SURVIVOR.time;   // サバイバーの敵の量は、オプションの「敵の最大の数」「敵が出てくる間隔」
+  H.run = run; lastRun = run;
   running = true;
 }
-let lastMode = 'survive';
-$('start').addEventListener('click', () => begin('survive'));
-$('startBoss').addEventListener('click', () => begin('boss'));
-$('again').addEventListener('click', () => begin(lastMode));
-addEventListener('keydown', e => { if (!running && e.code === 'Enter') begin(lastMode); });
+window.startRun = startRun;
+$('again').addEventListener('click', () => startRun(lastRun));
+$('toMenu').addEventListener('click', () => { $('result').hidden = true; menuShow('battle'); });
 
 function showResult() {
   running = false;
   const s = H.stats, { tot } = OEDEN.shares(OEDEN.all);
   const tm = `${Math.floor(H.t / 60)}:${String(Math.floor(H.t % 60)).padStart(2, '0')}`;
-  $('resTitle').textContent = H.over !== 'clear' ? tr('やられた…') : H.mode === 'boss' ? tr('{0}を倒した！', tr(BOSS.name)) : tr('3分間 生き残った！');
+  const run = H.run || { kind: 'survivor' };
+  $('resTitle').textContent = H.over !== 'clear' ? tr('やられた…') : H.mode === 'boss' ? tr('{0}を倒した！', tr(BOSS.name))
+    : run.kind === 'stage' ? tr('ステージクリア！') : tr('3分間 生き残った！');
+  const rw = battleReward(run);
+  $('rewCard').innerHTML = rw.lines.length ? `<h3>${tr('報酬')}</h3>` + rw.lines.map(([a, b]) => `<div class="rew"><span>${a}</span><b>+${b}</b></div>`).join('')
+    + `<div class="rew" style="margin-top:4px"><span>${tr('ダイヤ')}</span><b>${SAVE.dia}</b></div>` : '';
   const rows = [...(H.mode === 'boss' ? [['かかった時間', tm]] : []),['撃破', s.kills], ['回避', s.dodges], ['ジャスト回避', s.justs], ['武器の切り替え', s.swaps], ['被弾', s.hits]];
   const style = OH_KEYS.map(k => `${tr(OH_TYPES[k].name)} ${tot ? Math.round(OEDEN.all[k] / tot * 100) : 0}%`).join('　');
   const seen = [...OEDEN.seen].map(k => tr(OH_TYPES[k].name)).join('・') || '—';
@@ -253,8 +332,8 @@ function showResult() {
 // ---------- HUD ----------
 function hud() {
   const p = H.pl;
-  $('hpFill').style.width = (p.hp / OP.hp * 100) + '%'; $('hpFill').classList.toggle('low', p.hp < OP.hp * 0.35);
-  const left = H.mode === 'boss' ? Math.floor(H.t) : Math.max(0, Math.ceil(OP.time - H.t));   // ボス戦は、かかった時間
+  $('hpFill').style.width = (p.hp / p.maxhp * 100) + '%'; $('hpFill').classList.toggle('low', p.hp < p.maxhp * 0.35);
+  const left = H.mode === 'boss' ? Math.floor(H.t) : Math.max(0, Math.ceil(H.time - H.t));   // ボス戦は、かかった時間
   $('clock').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   const B = bossOf();
   $('bossHud').hidden = !(B && running);
@@ -284,6 +363,7 @@ for (let i = 0; i < 4; i++) { const a = i * 1.6 + 0.4, kind = i % 2 ? 'drone' : 
 ohResize();
 ocamX = H.pl.x - OW / OS / 2; ocamY = H.pl.y - OH / OS * PL_SCREEN_Y;
 CAM.x = H.pl.x; CAM.y = H.pl.y;
+menuShow('home');
 
 let last = performance.now();
 function frame(now) {

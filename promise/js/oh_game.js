@@ -9,6 +9,8 @@ const WEAPON = {
 };
 const DODGE = { time: 0.17, speed: 720, inv: 0.24, lag: 0.12, cool: 0.55, just: 0.14, near: 0.4, nearR: 16 };
 // near：この秒数のうちに当たるはずだった攻撃を、フリックで避けたらジャスト回避。nearR：当たり判定に足す余裕（px）
+// 装備で変わる値（oh_meta.js の gearApply が、戦いの前に書きこむ）
+const GEAR = { hp: 0, bladeK: 1, laserK: 1, rushT: 0, tapK: 1, dodgeK: 1, justHeal: 0 };
 // ラッシュ：ぎりぎりで避けると、まわりがほぼ止まり、タップで攻撃を連打できる
 const RUSH = {
   time: 3.0,      // 続く時間（実際の秒）
@@ -82,8 +84,8 @@ const OEDEN = {
 let H;
 function ohNew() {
   H = {
-    t: 0, mode: 'survive', bossDown: 0, rush: 0, rushHits: 0, tapCd: 0, shake: 0, flash: 0, over: false, spawnT: 1.2,
-    pl: { x: ARENA.w / 2, y: ARENA.h / 2, r: OP.r, vx: 0, vy: 0, face: -Math.PI / 2, hp: OP.hp, weapon: 'blade', cd: 0, lastAtk: -9,
+    t: 0, mode: 'survive', time: OP.time, foeMax: 0, foeGap: 0, bossDown: 0, rush: 0, rushHits: 0, tapCd: 0, shake: 0, flash: 0, over: false, spawnT: 1.2,
+    pl: { x: ARENA.w / 2, y: ARENA.h / 2, r: OP.r, vx: 0, vy: 0, face: -Math.PI / 2, hp: OP.hp + GEAR.hp, maxhp: OP.hp + GEAR.hp, weapon: 'blade', cd: 0, lastAtk: -9,
           dodge: 0, dodgeCd: 0, lag: 0, dodgeAt: -9, dx: 0, dy: -1, inv: 0, justDone: false, swing: 0, swingFace: 0, swapT: 0, dead: false },
     enemies: [], shots: [], fx: [], pops: [], dmgs: [],
     stats: { kills: 0, dodges: 0, justs: 0, swaps: 0, hits: 0, blade: 0, laser: 0 },
@@ -128,7 +130,7 @@ function ohUpdate(rdt) {
   H.dmgs = H.dmgs.filter(d => d.t > 0);
   H.shake = Math.max(0, H.shake - rdt * 30); H.flash = Math.max(0, H.flash - rdt * 3);
   if (H.bossDown > 0) { H.bossDown -= rdt; if (H.bossDown <= 0) H.over = 'clear'; }
-  if (H.mode !== 'boss' && H.t >= OP.time) { H.over = 'clear'; }
+  if (H.mode !== 'boss' && H.t >= H.time) { H.over = 'clear'; }
 }
 
 function updatePl(dt) {
@@ -149,7 +151,7 @@ function updatePl(dt) {
     let d = GES.dodge; GES.dodge = null;
     if (d === 'move') { const m = Math.hypot(mx, my); d = m ? { dx: mx / m, dy: my / m } : { dx: Math.cos(p.face), dy: Math.sin(p.face) }; }
     if (p.dodgeCd <= 0 && p.dodge <= 0) {
-      p.dodge = DODGE.time; p.dodgeCd = DODGE.cool + DODGE.time; p.dodgeAt = H.t; p.justDone = false; p.dx = d.dx; p.dy = d.dy;
+      p.dodge = DODGE.time; p.dodgeCd = DODGE.cool * GEAR.dodgeK + DODGE.time; p.dodgeMax = p.dodgeCd; p.dodgeAt = H.t; p.justDone = false; p.dx = d.dx; p.dy = d.dy;
       p.inv = DODGE.inv; H.stats.dodges++; OEDEN.ev('dodge');
       SFX.dash(); buzz(10);
       if (justNear(p)) { p.justDone = true; H.stats.justs++; OEDEN.ev('just'); rushStart(); }
@@ -183,13 +185,13 @@ function updatePl(dt) {
         for (const e of H.enemies) {
           if (e.spawnT > 0) continue;
           if (Math.hypot(e.x - p.x, e.y - p.y) - e.r < W.range && Math.abs(angDiff(p.face, angTo(p, e))) < W.arc) {
-            hurtFoe(e, W.dmg, angTo(p, e), 'blade');
+            hurtFoe(e, W.dmg * GEAR.bladeK, angTo(p, e), 'blade');
             if (e.kind !== 'boss') { e.x += Math.cos(p.face) * W.push; e.y += Math.sin(p.face) * W.push; }
           }
         }
       } else {
         const a = p.face + rr(-0.03, 0.03);
-        H.shots.push({ from: 'pl', x: p.x + Math.cos(a) * 14, y: p.y + Math.sin(a) * 14, vx: Math.cos(a) * W.speed, vy: Math.sin(a) * W.speed, r: 3, t: 0.5, dmg: W.dmg });
+        H.shots.push({ from: 'pl', x: p.x + Math.cos(a) * 14, y: p.y + Math.sin(a) * 14, vx: Math.cos(a) * W.speed, vy: Math.sin(a) * W.speed, r: 3, t: 0.5, dmg: W.dmg * GEAR.laserK });
         SFX.laser();
       }
     } else p.cd = 0.05;
@@ -228,10 +230,10 @@ function spawnFoes(dt) {
   H.spawnT -= dt;
   // 設定画面：foeMax＝同時に出る最大の数、foeGap＝出てくる間隔（秒。時間がたつと最後は4割まで短くなる）
   if (H.mode === 'boss') return;   // ボス戦では、ボスが呼ぶ分だけ
-  const max = Math.round(GCFG.foeMax || 6);
+  const max = Math.round(H.foeMax || GCFG.foeMax || 6);   // ステージで決まっていれば、そちらを使う
   if (H.spawnT > 0 || H.enemies.length >= max) return;
-  const prog = H.t / OP.time;
-  H.spawnT = (GCFG.foeGap || 3) * lerp(1, 0.4, prog);
+  const prog = Math.min(1, H.t / H.time);
+  H.spawnT = (H.foeGap || GCFG.foeGap || 3) * lerp(1, 0.4, prog);
   const n = Math.min(max - H.enemies.length, 1 + (rnd() < prog ? 1 : 0) + (rnd() < prog * 0.5 ? 1 : 0));
   const p = H.pl;
   for (let i = 0; i < n; i++) {
@@ -339,7 +341,7 @@ function updateShots(dt) {
   }
   H.shots = H.shots.filter(s => s.t > 0);
   // お茶を拾う
-  for (const f of H.fx) if (f.k === 'tea' && Math.hypot(f.x - p.x, f.y - p.y) < 26) { f.t = 0; p.hp = Math.min(OP.hp, p.hp + 20); ohPop(p.x, p.y - 30, tr('お茶 +20'), '#9fffc0', 0.9); SFX.tea(); }
+  for (const f of H.fx) if (f.k === 'tea' && Math.hypot(f.x - p.x, f.y - p.y) < 26) { f.t = 0; p.hp = Math.min(p.maxhp, p.hp + 20); ohPop(p.x, p.y - 30, tr('お茶 +20'), '#9fffc0', 0.9); SFX.tea(); }
 }
 // フリックした瞬間に、すぐ当たるはずだった攻撃があるか（ジャスト回避の判定）
 function justNear(p) {
@@ -372,7 +374,8 @@ function rushK() {
 }
 function rushStart() {
   const p = H.pl;
-  H.rush = RUSH.time; H.rushHits = 0; H.tapCd = 0; p.inv = Math.max(p.inv, 0.4);
+  H.rush = H.rushMax = RUSH.time + GEAR.rushT; H.rushHits = 0;
+  if (GEAR.justHeal) { p.hp = Math.min(p.maxhp, p.hp + GEAR.justHeal); ohPop(p.x, p.y - 22, '+' + GEAR.justHeal, '#9fffc0', 0.8); } H.tapCd = 0; p.inv = Math.max(p.inv, 0.4);
   ohPop(p.x, p.y - 40, tr('ラッシュ！ タップで連打'), '#9ff0ff', 1.4);
   SFX.just(); SFX.rush(); buzz(25); H.shake = Math.max(H.shake, 4);
 }
@@ -400,12 +403,12 @@ function rushTap(p) {
     H.fx.push({ k: 'slash', x: p.x, y: p.y, a: sa, t: 0.12, life: 0.12 });
     for (const e of H.enemies) {
       if (e.spawnT > 0) continue;
-      if (Math.hypot(e.x - p.x, e.y - p.y) - e.r < W.range && Math.abs(angDiff(a, angTo(p, e))) < W.arc) hurtFoe(e, W.dmg * RUSH.tapDmg, angTo(p, e), 'blade');
+      if (Math.hypot(e.x - p.x, e.y - p.y) - e.r < W.range && Math.abs(angDiff(a, angTo(p, e))) < W.arc) hurtFoe(e, W.dmg * GEAR.bladeK * RUSH.tapDmg * GEAR.tapK, angTo(p, e), 'blade');
     }
   } else {
     for (const k of [-1, 0, 1]) {
       const b = a + k * 0.06;
-      H.shots.push({ from: 'pl', x: p.x + Math.cos(b) * 14, y: p.y + Math.sin(b) * 14, vx: Math.cos(b) * W.speed, vy: Math.sin(b) * W.speed, r: 3, t: 0.5, dmg: W.dmg * RUSH.tapDmg });
+      H.shots.push({ from: 'pl', x: p.x + Math.cos(b) * 14, y: p.y + Math.sin(b) * 14, vx: Math.cos(b) * W.speed, vy: Math.sin(b) * W.speed, r: 3, t: 0.5, dmg: W.dmg * GEAR.laserK * RUSH.tapDmg * GEAR.tapK });
     }
     SFX.laser();
   }
