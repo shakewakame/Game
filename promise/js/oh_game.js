@@ -5,9 +5,10 @@
 const OP = { speed: 210, hp: 100, r: 12, time: 180 };
 const WEAPON = {
   blade: { name: 'ブレード', range: 80, arc: 1.15, every: 0.42, dmg: 16, push: 14 },
-  laser: { name: 'レーザー銃', range: 330, every: 0.26, dmg: 6, speed: 950 },
+  laser: { name: 'レーザー銃', range: 330, every: 0.13, dmg: 3, speed: 950 },
 };
-const DODGE = { time: 0.17, speed: 720, inv: 0.24, lag: 0.12, cool: 0.55, just: 0.14 };
+const DODGE = { time: 0.17, speed: 720, inv: 0.24, lag: 0.12, cool: 0.55, just: 0.14, near: 0.4, nearR: 16 };
+// near：この秒数のうちに当たるはずだった攻撃を、フリックで避けたらジャスト回避。nearR：当たり判定に足す余裕（px）
 // ラッシュ：ぎりぎりで避けると、まわりがほぼ止まり、タップで攻撃を連打できる
 const RUSH = {
   time: 3.0,      // 続く時間（実際の秒）
@@ -19,8 +20,8 @@ const RUSH = {
   endT: 0.35,     // 終わる前の戻り（だんだん速さが戻る）
 };
 const FOE = {
-  drone: { hp: 22, r: 14, speed: 95, keep: 230, charge: 0.55, cool: [1.0, 1.8], shotDmg: 10, shotSpeed: 340, spread: 0.24, burst: 0.4 },
-  droid: { hp: 50, r: 16, speed: 88, reach: 58, windup: 0.42, counter: 0.3, dmg: 15, cool: [0.4, 0.9], lunge: 90, combo: 0.45 },
+  drone: { hp: 22, r: 14, speed: 95, keep: 230, charge: 0.55, cool: [1.0, 1.8], shotDmg: 7, shotSpeed: 340, spread: 0.24, burst: 0.4 },
+  droid: { hp: 50, r: 16, speed: 88, reach: 58, windup: 0.42, counter: 0.3, dmg: 12, cool: [0.4, 0.9], lunge: 90, combo: 0.45 },
   eyeFlash: 0.28,   // 攻撃の直前に目が光る時間
 };
 const ARENA = { w: 1400, h: 2200 };
@@ -82,7 +83,7 @@ let H;
 function ohNew() {
   H = {
     t: 0, rush: 0, rushHits: 0, tapCd: 0, shake: 0, flash: 0, over: false, spawnT: 1.2,
-    pl: { x: ARENA.w / 2, y: ARENA.h / 2, vx: 0, vy: 0, face: -Math.PI / 2, hp: OP.hp, weapon: 'blade', cd: 0, lastAtk: -9,
+    pl: { x: ARENA.w / 2, y: ARENA.h / 2, r: OP.r, vx: 0, vy: 0, face: -Math.PI / 2, hp: OP.hp, weapon: 'blade', cd: 0, lastAtk: -9,
           dodge: 0, dodgeCd: 0, lag: 0, dodgeAt: -9, dx: 0, dy: -1, inv: 0, justDone: false, swing: 0, swingFace: 0, swapT: 0, dead: false },
     enemies: [], shots: [], fx: [], pops: [], dmgs: [],
     stats: { kills: 0, dodges: 0, justs: 0, swaps: 0, hits: 0, blade: 0, laser: 0 },
@@ -150,6 +151,7 @@ function updatePl(dt) {
       p.dodge = DODGE.time; p.dodgeCd = DODGE.cool + DODGE.time; p.dodgeAt = H.t; p.justDone = false; p.dx = d.dx; p.dy = d.dy;
       p.inv = DODGE.inv; H.stats.dodges++; OEDEN.ev('dodge');
       SFX.dash(); buzz(10);
+      if (justNear(p)) { p.justDone = true; H.stats.justs++; OEDEN.ev('just'); rushStart(); }
       // 回避先予測：狙っているドローンが、回避の行き先に狙いを移す
       if (OEDEN.is('evade')) for (const e of H.enemies) if (e.kind === 'drone' && e.st === 'charge') e.predict = { x: p.x + d.dx * DODGE.speed * DODGE.time, y: p.y + d.dy * DODGE.speed * DODGE.time };
     } else if (p.dodgeCd > 0) ohPop(p.x, p.y - 30, tr('回避の準備中'), '#9aa6bd', 0.6);
@@ -333,6 +335,29 @@ function updateShots(dt) {
   // お茶を拾う
   for (const f of H.fx) if (f.k === 'tea' && Math.hypot(f.x - p.x, f.y - p.y) < 26) { f.t = 0; p.hp = Math.min(OP.hp, p.hp + 20); ohPop(p.x, p.y - 30, tr('お茶 +20'), '#9fffc0', 0.9); SFX.tea(); }
 }
+// フリックした瞬間に、すぐ当たるはずだった攻撃があるか（ジャスト回避の判定）
+function justNear(p) {
+  const T = DODGE.near;
+  // 敵の弾：このまま進むと、T秒以内にレオに当たるか
+  for (const s of H.shots) {
+    if (s.from !== 'en') continue;
+    const rx = p.x - s.x, ry = p.y - s.y, v2 = s.vx * s.vx + s.vy * s.vy;
+    const tc = (rx * s.vx + ry * s.vy) / v2;   // いちばん近づくまでの時間
+    if (tc < 0 || tc > T) continue;
+    const mx = s.x + s.vx * tc - p.x, my = s.y + s.vy * tc - p.y;
+    if (Math.hypot(mx, my) < s.r + OP.r + DODGE.nearR) return true;
+  }
+  for (const e of H.enemies) {
+    if (e.spawnT > 0) continue;
+    const d = Math.hypot(p.x - e.x, p.y - e.y), ad = Math.abs(angDiff(e.face, angTo(e, p)));
+    // ドロイド：斬る直前で、レオが斬られる範囲（踏み込みを含む）にいる
+    if (e.kind === 'droid' && e.st === 'windup' && e.t < T && d < FOE.droid.reach + FOE.droid.lunge + OP.r && ad < 1.1) return true;
+    // ドローン：撃つ直前で、狙いがレオに向いている
+    if (e.kind === 'drone' && e.st === 'charge' && e.t < T && d < 520 && ad < FOE.drone.spread + 0.15) return true;
+  }
+  return false;
+}
+
 // ---------- ラッシュ ----------
 function rushK() {
   if (H.rush <= 0) return 1;
@@ -387,11 +412,16 @@ function eyeOn(e, k = 1) {
   // 画面の近くの敵だけ鳴らす。同時に光っても、音は重ねすぎない
   const p = H.pl;
   if (Math.hypot(e.x - p.x, e.y - p.y) < 520 && H.t - eyeSndAt > 0.09) { eyeSndAt = H.t; SFX.eye(H.rush > 0); }
+  // まだラッシュを出したことがないあいだは、近くの敵の目が光ったときに、合図を教える（3回まで）
+  if (!H.stats.justs && (H.tips || 0) < 3 && H.rush <= 0 && Math.hypot(e.x - p.x, e.y - p.y) < 320 && H.t - (H.tipAt || -9) > 5) {
+    H.tips = (H.tips || 0) + 1; H.tipAt = H.t;
+    ohPop(p.x, p.y - 50, tr('目が光った！ 当たる直前にフリック'), '#ffb0b8', 1.2);
+  }
 }
 // びーん：金属の弦を弾いたような、ふるえる高い音
 SFX.eye = function (slow) {
   if (!AC) return;
-  const t = AC.currentTime, dur = slow ? 0.9 : 0.45, f = slow ? 520 : 1040;
+  const t = AC.currentTime, dur = slow ? 0.9 : 0.45, f = slow ? 340 : 680;
   const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(0.16, t + 0.012); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   const lfo = AC.createOscillator(), lg = AC.createGain();   // ふるえ
@@ -431,5 +461,5 @@ Object.assign(EN, {
   '近接警戒': 'MELEE GUARD', '射撃対策': 'ANTI-SHOT', '回避先予測': 'DODGE READ',
   '反撃し、距離をとる': 'counter and back off', '横に避け、障壁で弱める': 'sidestep, barrier', '避ける先を読んで撃つ': 'aim where you dodge',
   'エデン：解析完了 ― {0}': 'EDEN: analysis complete — {0}', 'エデン：解析不能': 'EDEN: cannot read you',
-  '受け流し': 'DEFLECT', '障壁': 'BARRIER', '回避': 'EVADE', 'お茶 +20': 'Tea +20', 'ジャスト回避！': 'Perfect dodge!', 'ラッシュ！ タップで連打': 'RUSH! Tap to strike', '{0} 連撃': '{0}-hit rush', 'タップで連打！': 'Tap to strike!', '回避の準備中': 'Dodge recharging',
+  '受け流し': 'DEFLECT', '障壁': 'BARRIER', '回避': 'EVADE', 'お茶 +20': 'Tea +20', 'ジャスト回避！': 'Perfect dodge!', 'ラッシュ！ タップで連打': 'RUSH! Tap to strike', '{0} 連撃': '{0}-hit rush', '目が光った！ 当たる直前にフリック': 'Eyes flashed! Flick just before it hits', 'タップで連打！': 'Tap to strike!', '回避の準備中': 'Dodge recharging',
 });
