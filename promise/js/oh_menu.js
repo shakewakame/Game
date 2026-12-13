@@ -195,7 +195,7 @@ function pageBox() {
   <div class="boxGrid" id="boxGrid">${boxList().map(tile).join('') || `<p class="note">${tr('この種類の装備は、まだ持っていません。')}</p>`}</div>
 </div>`;
 }
-function itemSheet(id, keep) {
+function itemSheet(id, keep, view) {
   const it = ITEM[id], own = SAVE.inv[id], R = RARITY[it.r], lv = own ? own.lv : 1, cap = capOf(id);
   const on = SAVE.eq[it.slot] === id, top = lv >= cap, cost = own ? upCost(id) : 0;
   const fx = Object.entries(it.fx);
@@ -205,7 +205,7 @@ function itemSheet(id, keep) {
     <div class="fx">${fx.length ? fx.map(([k, v]) => `<div><span>${tr(FX_NAME[k][0])}</span><b>${FX_NAME[k][1](fxAt(v, lv))}${!top ? `<i class="nx"> → ${FX_NAME[k][1](fxAt(v, lv + 1))}</i>` : ''}</b></div>`).join('') : `<div><span>${tr('効果なし')}</span></div>`}</div>
     ${own ? `<button class="go up" data-up="${id}" ${canUp(id) ? '' : 'disabled'}>${top ? tr('上限まで強化済み') : `${tr('強化')}　${cIc('cr')} ${cost.toLocaleString('en-US')}`}</button>` : ''}
     <p class="note">${tr('クレジットで強化できます。同じ装備をもう一度手に入れると、強化の上限が {0} 上がります（最大 Lv{1}）。', LV.capStep, LV.capMax)}</p>
-    <div class="btnrow">${on ? (it.slot === 'charm' ? `<button class="go small" data-unequip="charm">${tr('外す')}</button>` : `<button class="go small" disabled>${tr('装備中')}</button>`)
+    <div class="btnrow">${view && !own ? '' : on ? (it.slot === 'charm' ? `<button class="go small" data-unequip="charm">${tr('外す')}</button>` : `<button class="go small" disabled>${tr('装備中')}</button>`)
       : `<button class="go small" data-equip="${id}">${tr('装備する')}</button>`}<button class="go small ghost" data-close>${tr('閉じる')}</button></div>`;
   if (!keep) ovOpen('sheet');
 }
@@ -228,25 +228,35 @@ function pageBattle() {
 // ---------- 4. ガチャ ----------
 // 上に限定合成・通常合成のタブ → その下に「詳細」「提供割合」→ まん中にイラスト（予定）→ 下に1回合成・10回合成
 let gTab = 'lim';
-const GTABS = [['lim', '限定合成'], ['nor', '通常合成']];
+const GTABS = ['lim', 'pre', 'nor'];
 function gButtons(kind) {
-  const cur = kind === 'lim' ? 'dia' : 'cr', c1 = kind === 'lim' ? GACHA.cost : GACHA.cr, c10 = kind === 'lim' ? GACHA.cost10 : GACHA.cr10;
-  const have = (kind === 'lim' ? SAVE.dia : SAVE.cr) || 0, st = oneState(kind);
+  const set = GSET[kind], [c1, c10] = set.cost, have = SAVE[set.cur] || 0, st = oneState(kind);
   const one = st === 'free' ? `<span class="gcost free">${tr('1日1回 無料')}</span>`
     : st === 'ad' ? `<span class="gcost free">${lnsvg('play', 'sm')}${tr('広告を見て 無料')}</span>`
-    : `<span class="gcost">${cIc(cur)}${c1.toLocaleString('en-US')}</span>`;
+    : `<span class="gcost">${cIc(set.cur)}${c1.toLocaleString('en-US')}</span>`;
   const okOne = st !== 'one' || have >= c1, okTen = have >= c10;
-  return `<button class="gbtn ${st !== 'one' ? 'isFree' : ''}" data-gpull="${kind}:${st}" ${okOne ? '' : 'disabled'}><b>${tr('1回合成')}</b>${one}</button>
-    <button class="gbtn" data-gpull="${kind}:ten" ${okTen ? '' : 'disabled'}><b>${tr('10回合成')}</b><span class="gcost">${cIc(cur)}${c10.toLocaleString('en-US')}</span></button>`;
+  return `<button class="gbtn fb ${st !== 'one' ? 'gold' : ''}" data-gpull="${kind}:${st}" ${okOne ? '' : 'disabled'}><b>${tr('1回合成')}</b>${one}</button>
+    <button class="gbtn fb" data-gpull="${kind}:ten" ${okTen ? '' : 'disabled'}><b>${tr('10回合成')}</b><span class="gcost">${cIc(set.cur)}${c10.toLocaleString('en-US')}</span></button>`;
+}
+const endText = iso => { const d = new Date(iso); return tr('{0}/{1} {2}:{3} まで', d.getMonth() + 1, d.getDate(), d.getHours(), String(d.getMinutes()).padStart(2, '0')); };
+// まん中：イラストを置く場所。限定合成はピックアップの装備を出す
+function gArt(kind) {
+  const set = GSET[kind];
+  if (!pickOn(set)) return `<div class="gArt"><span>${tr(set.name)}</span><small>${tr('イラスト予定')}</small></div>`;
+  const P = set.pick, ids = RORDER.slice().reverse().map(r => P.items[r]).filter(Boolean);
+  return `<div class="gArt pick"><em class="pkTag">PICK UP</em><span>${tr(P.title)}</span><small>${endText(P.end)}</small>
+    <div class="pkList">${ids.map(id => { const it = ITEM[id], R = RARITY[it.r];
+      return `<button class="pkItem" data-item-view="${id}" style="--rc:${R.col}"><span class="rar">${R.name}</span>${svg(it.slot)}<b>${tr(it.name)}</b><small>${tr('提供割合UP')}</small></button>`; }).join('')}</div>
+    <small class="pkNote">${tr('イラスト予定')}</small></div>`;
 }
 function gBody(kind) {
-  return `<div class="gInfo"><button class="ginfo" data-ginfo="detail">${lnsvg('mission', 'sm')}${tr('ガチャの詳細')}</button><button class="ginfo" data-ginfo="rate">${lnsvg('rate', 'sm')}${tr('提供割合')}</button></div>
-  <div class="gArt" aria-hidden="true"><span>${kind === 'lim' ? tr('限定合成') : tr('通常合成')}</span><small>${tr('イラスト予定')}</small></div>
+  return `<div class="gInfo"><button class="ginfo fb" data-ginfo="detail">${lnsvg('mission', 'sm')}${tr('ガチャの詳細')}</button><button class="ginfo fb" data-ginfo="rate">${lnsvg('rate', 'sm')}${tr('提供割合')}</button></div>
+  ${gArt(kind)}
   <div class="gPull">${gButtons(kind)}</div>`;
 }
 function pageGacha() {
   return `<div class="gachaP">
-  <div class="gTabs">${GTABS.map(([k, n]) => `<button class="${k === gTab ? 'on' : ''}" data-gtab="${k}">${tr(n)}</button>`).join('')}</div>
+  <div class="gTabs">${GTABS.map(k => `<button class="${k === gTab ? 'on' : ''}" data-gtab="${k}">${tr(GSET[k].name)}</button>`).join('')}</div>
   <div class="gBody" id="gBody">${gBody(gTab)}</div>
 </div>`;
 }
@@ -260,27 +270,30 @@ function gTabGo(k) {
 }
 // 詳細・提供割合のシート
 function gInfo(what) {
-  const lim = gTab === 'lim', rates = lim ? Object.fromEntries(Object.entries(RARITY).map(([k, R]) => [k, R.rate])) : CR_RATE;
-  const cur = lim ? tr('装備パーツ') : tr('クレジット'), c1 = lim ? GACHA.cost : GACHA.cr, c10 = lim ? GACHA.cost10 : GACHA.cr10;
+  const set = GSET[gTab], cur = tr(set.cur === 'dia' ? '装備パーツ' : 'クレジット'), [c1, c10] = set.cost, pk = pickOn(set);
+  const DESC = { lim: '装備パーツで組み立てる、強い装備が出やすい合成です。期間中はピックアップの装備が出やすくなります。',
+    pre: 'クレジットで組み立てる、通常合成より精度の高い合成です。SSR もまれに出ます。',
+    nor: 'クレジットで組み立てる合成です。弱い装備が出やすくなります。' };
   let body;
   if (what === 'detail') {
-    body = `<h3 class="shTitle">${tr(lim ? '限定合成' : '通常合成')}　${tr('ガチャの詳細')}</h3>
+    body = `<h3 class="shTitle">${tr(set.name)}　${tr('ガチャの詳細')}</h3>
     <div class="fx">
       <div><span>${tr('1回合成')}</span><b>${tr('1日1回 無料')} → ${tr('広告を見て 無料')} → ${cur} ${c1.toLocaleString('en-US')}</b></div>
       <div><span>${tr('10回合成')}</span><b>${cur} ${c10.toLocaleString('en-US')}</b></div>
-      <div><span>${tr('10回合成の確定')}</span><b>${lim ? tr('SR以上 1つ') : tr('R以上 1つ')}</b></div>
+      <div><span>${tr('10回合成の確定')}</span><b>${tr('{0}以上 1つ', set.guar)}</b></div>
+      ${pk ? `<div><span>${tr('ピックアップ')}</span><b>${RORDER.slice().reverse().filter(r => set.pick.items[r]).map(r => `${r} ${tr(ITEM[set.pick.items[r]].name)}`).join('、')}</b></div>
+      <div><span>${tr('期間')}</span><b>${endText(set.pick.end)}</b></div>` : ''}
     </div>
-    <p class="note">${lim ? tr('装備パーツで組み立てる、強い装備が出やすい合成です。') : tr('クレジットで組み立てる合成です。限定合成より弱い装備が出やすくなります。')}</p>
+    <p class="note">${tr(DESC[gTab])}</p>
+    ${pk ? `<p class="note">${tr('ピックアップの装備は、そのレア度が出たときの {0}% を占めます。', Math.round(set.pick.share * 100))}</p>` : ''}
     <p class="note">${tr('同じ装備が出ると、その装備の強化の上限が {0} 上がります（最大 Lv{1}）。上限が最大のときは装備パーツに変わります。', LV.capStep, LV.capMax)}</p>
     <p class="note">${tr('無料の回数は、毎日0時に戻ります。')}</p>`;
   } else {
-    const rows = Object.entries(rates).filter(([, v]) => v > 0).map(([r, v]) => {
-      const pool = ITEMS.filter(i => i.r === r && !i.start), each = v / pool.length;
-      return `<div class="rhd" style="--rc:${RARITY[r].col}"><span class="rar">${r}</span><b>${v}%</b></div>` +
-        pool.map(i => `<div class="rit"><span>${svg(i.slot)}${tr(i.name)}</span><b>${(Math.round(each * 100) / 100).toFixed(2)}%</b></div>`).join('');
-    }).join('');
-    const none = Object.entries(rates).filter(([, v]) => !v).map(([r]) => r);
-    body = `<h3 class="shTitle">${tr(lim ? '限定合成' : '通常合成')}　${tr('提供割合')}</h3>
+    const tb = rateTable(set);
+    const rows = tb.map(x => `<div class="rhd" style="--rc:${RARITY[x.r].col}"><span class="rar">${x.r}</span><b>${x.v}%</b></div>` +
+      x.items.map(({ it, p, pick }) => `<div class="rit ${pick ? 'pk' : ''}"><span>${svg(it.slot)}${tr(it.name)}${pick ? ` <em>PICK UP</em>` : ''}</span><b>${(Math.round(p * 1000) / 1000).toFixed(3)}%</b></div>`).join('')).join('');
+    const none = RORDER.filter(r => !set.rates[r]);
+    body = `<h3 class="shTitle">${tr(set.name)}　${tr('提供割合')}</h3>
     <div class="rtable">${rows}</div>${none.length ? `<p class="note">${tr('{0} は出ません。', none.join('・'))}</p>` : ''}`;
   }
   $('sheetBody').innerHTML = body + `<div class="btnrow"><button class="go small ghost" data-close>${tr('閉じる')}</button></div>`;
@@ -350,6 +363,7 @@ document.addEventListener('click', e => {
   if (d.gpull) { unlockAudio(); applyVolume(); gachaPull(d.gpull); return; }
   if (d.gtab) { gTabGo(d.gtab); return; }
   if (d.ginfo) { gInfo(d.ginfo); return; }
+  if (d.itemView) { itemSheet(d.itemView, false, true); return; }
   if (d.gclose !== undefined) { ovClose('gres'); return; }
   if (d.stage !== undefined) { startRun({ kind: 'stage', stage: STAGES[+d.stage] }); return; }
   if (d.surv !== undefined) { startRun({ kind: 'survivor' }); return; }
@@ -365,7 +379,12 @@ Object.assign(EN, {
   '装備パーツより弱い装備が出やすい。10回は R以上が1つ確定。': 'Mostly weaker gear than with gear parts. ×10 guarantees one R or better.',
   '限定合成': 'Limited build', '通常合成': 'Standard build', 'ガチャの詳細': 'Details', '提供割合': 'Rates', 'イラスト予定': 'Illustration coming',
   '1回合成': 'Build ×1', '10回合成': 'Build ×10', '1日1回 無料': 'Free once a day', '広告を見て 無料': 'Free with an ad', '10回合成の確定': '×10 guarantee',
-  'SR以上 1つ': 'One SR or better', 'R以上 1つ': 'One R or better',
+  '{0}以上 1つ': 'One {0} or better', '精密合成': 'Precision build', 'ピックアップ': 'Pickup', '期間': 'Period', '提供割合UP': 'Rate up',
+  '{0}/{1} {2}:{3} まで': 'Until {0}/{1} {2}:{3}',
+  '装備パーツで組み立てる、強い装備が出やすい合成です。期間中はピックアップの装備が出やすくなります。': 'Built with gear parts. Strong gear is more likely, and pickup gear even more so during the event.',
+  'クレジットで組み立てる、通常合成より精度の高い合成です。SSR もまれに出ます。': 'Built with credits. Better than the standard build; SSR is rare but possible.',
+  'クレジットで組み立てる合成です。弱い装備が出やすくなります。': 'Built with credits. Weaker gear is more likely.',
+  'ピックアップの装備は、そのレア度が出たときの {0}% を占めます。': 'Pickup gear makes up {0}% of its rarity.',
   '装備パーツで組み立てる、強い装備が出やすい合成です。': 'Built with gear parts. Strong gear is more likely.',
   'クレジットで組み立てる合成です。限定合成より弱い装備が出やすくなります。': 'Built with credits. Weaker gear is more likely than in the limited build.',
   '同じ装備が出ると、その装備の強化の上限が {0} 上がります（最大 Lv{1}）。上限が最大のときは装備パーツに変わります。': 'A duplicate raises that item\'s upgrade cap by {0} (max Lv{1}). At the max cap it turns into gear parts.',

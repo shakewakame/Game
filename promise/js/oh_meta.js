@@ -79,10 +79,22 @@ const STAGES = [
 const SURVIVOR = { time: 180, perKills: 5, clear: 40, max: 120 };
 
 // ---------- ガチャ（整備室で装備を組み立てる） ----------
-// 限定合成（装備パーツ＝SAVE.dia）：1回 300・10回 2700（SR以上1つ確定）
-// 通常合成（クレジット）：1回 500・10回 4500（R以上1つ確定。弱い装備が出やすい）
-// どちらも1回合成は、1日1回無料 → 広告で1回無料 → そのあとは払って引く
-const GACHA = { cost: 300, cost10: 2700, cr: 500, cr10: 4500 };
+// ---------- 合成（ガチャ）の種類 ----------
+// lim 限定合成：装備パーツ。いちばん強い。ピックアップ（期間中、指定の装備が出やすい）つき
+// pre 精密合成：クレジット。限定と通常の間。SSR も少しだけ出る
+// nor 通常合成：クレジット。弱い装備が出やすい
+// どれも1回合成は、1日1回無料 → 広告で1回無料 → そのあとは払って引く。無料と広告の回数はそれぞれ別に数える
+// rates：レア度の確率（%）。guar：10回合成で1つ確定するレア度（以上）
+// cost：払って1回・10回の値段。cur：'dia'＝装備パーツ / 'cr'＝クレジット
+const GSET = {
+  lim: { name: '限定合成', cur: 'dia', cost: [300, 2700], rates: { N: 55, R: 30, SR: 12, SSR: 3 }, guar: 'SR', day: ['freeDay', 'adDay'] },
+  pre: { name: '精密合成', cur: 'cr', cost: [1000, 9000], rates: { N: 60, R: 30, SR: 9, SSR: 1 }, guar: 'SR', day: ['preFreeDay', 'preAdDay'] },
+  nor: { name: '通常合成', cur: 'cr', cost: [500, 4500], rates: { N: 80, R: 18, SR: 2, SSR: 0 }, guar: 'R', day: ['crFreeDay', 'crAdDay'] },
+};
+// ピックアップ：そのレア度が出たとき、share の割合でこの装備になる（例：SSR 3% × 0.5 ＝ 1.5%）
+const PICKUP = { title: '約束の光刃', end: '2027-01-31T23:59', items: { SSR: 'b4', SR: 'g3' }, share: 0.5 };
+GSET.lim.pick = PICKUP;
+const RORDER = ['N', 'R', 'SR', 'SSR'];
 
 // ---------- セーブ ----------
 const SAVE_KEY = 'promise.save';
@@ -121,26 +133,24 @@ function equip(id) { const it = ITEM[id]; SAVE.eq[it.slot] = id; saveGame(); }
 function unequip(slot) { if (slot === 'charm') { SAVE.eq.charm = null; saveGame(); } }
 
 // ---------- ガチャ ----------
-function rollRarity(minSR) {
-  const keys = minSR ? ['SR', 'SSR'] : Object.keys(RARITY);
-  const sum = keys.reduce((a, k) => a + RARITY[k].rate, 0);
-  let r = Math.random() * sum;
-  for (const k of keys) { r -= RARITY[k].rate; if (r <= 0) return k; }
-  return keys[0];
+const pickOn = set => set.pick && Date.now() <= new Date(set.pick.end).getTime();
+// 装備1つずつの確率（提供割合の表にも使う）。[{ r, v, items: [{ it, p, pick }] }]
+function rateTable(set) {
+  return RORDER.filter(r => set.rates[r] > 0).map(r => {
+    const v = set.rates[r], pool = ITEMS.filter(i => i.r === r && !i.start);
+    const pid = pickOn(set) && set.pick.items[r];
+    const items = pool.map(it => ({ it, pick: it.id === pid,
+      p: !pid ? v / pool.length : it.id === pid ? v * set.pick.share : v * (1 - set.pick.share) / (pool.length - 1) }));
+    return { r, v, items: items.sort((a, b) => b.pick - a.pick) };
+  });
 }
-// クレジットで引く支給品：装備パーツより弱いものが出やすい
-const CR_RATE = { N: 80, R: 18, SR: 2, SSR: 0 };
-function rollCr(minR) {
-  const keys = minR ? ['R', 'SR'] : Object.keys(CR_RATE);
-  const sum = keys.reduce((a, k) => a + CR_RATE[k], 0);
-  let x = Math.random() * sum, r = keys[0];
-  for (const k of keys) { x -= CR_RATE[k]; if (x <= 0) { r = k; break; } }
-  const pool = ITEMS.filter(i => i.r === r && !i.start);
-  return pool[Math.floor(Math.random() * pool.length)];
-}
-function rollItem(minSR) {
-  const r = rollRarity(minSR), pool = ITEMS.filter(i => i.r === r && !i.start);
-  return pool[Math.floor(Math.random() * pool.length)];
+// minR：このレア度以上だけで引く（10回の確定に使う）
+function rollFrom(set, minR) {
+  const rows = rateTable(set).filter(x => !minR || RORDER.indexOf(x.r) >= RORDER.indexOf(minR));
+  const all = rows.flatMap(x => x.items), sum = all.reduce((a, x) => a + x.p, 0);
+  let k = Math.random() * sum;
+  for (const x of all) { k -= x.p; if (k <= 0) return x.it; }
+  return all[all.length - 1].it;
 }
 // 1つ手に入れる。持っていればレベルの上限が上がり、上限が最大なら装備パーツに変わる
 function gain(it) {
@@ -151,24 +161,23 @@ function gain(it) {
   const d = { N: 10, R: 20, SR: 50, SSR: 150 }[it.r]; SAVE.dia += d;
   return { it, kind: 'dia', dia: d };
 }
-// kind：'lim'（限定合成・装備パーツ）| 'nor'（通常合成・クレジット）
-// how：'free' | 'ad' | 'one'（払って1回）| 'ten'（払って10回）。引けないときは null
-const GKEY = { lim: ['freeDay', 'adDay', 'dia', 'cost', 'cost10'], nor: ['crFreeDay', 'crAdDay', 'cr', 'cr', 'cr10'] };
-const canFree = (kind = 'lim') => SAVE.gacha[GKEY[kind][0]] !== today();
-const canAd = (kind = 'lim') => !canFree(kind) && SAVE.gacha[GKEY[kind][1]] !== today();
+// kind：'lim' | 'pre' | 'nor'。how：'free' | 'ad' | 'one'（払って1回）| 'ten'（払って10回）。引けないときは null
+const canFree = kind => SAVE.gacha[GSET[kind].day[0]] !== today();
+const canAd = kind => !canFree(kind) && SAVE.gacha[GSET[kind].day[1]] !== today();
 // 1回合成のボタンが今どの状態か：'free' → 'ad' → 'one'
 const oneState = kind => canFree(kind) ? 'free' : canAd(kind) ? 'ad' : 'one';
 function pull(kind, how) {
-  const G = SAVE.gacha, t = today(), [fk, ak, cur, c1, c10] = GKEY[kind];
-  if (how === 'free') { if (!canFree(kind)) return null; G[fk] = t; }
-  else if (how === 'ad') { if (!canAd(kind)) return null; G[ak] = t; }
-  else if (how === 'one') { if ((SAVE[cur] || 0) < GACHA[c1]) return null; SAVE[cur] -= GACHA[c1]; }
-  else if (how === 'ten') { if ((SAVE[cur] || 0) < GACHA[c10]) return null; SAVE[cur] -= GACHA[c10]; }
-  else return null;
-  const n = how === 'ten' ? 10 : 1, items = [], weak = kind === 'nor';
-  for (let i = 0; i < n; i++) items.push(weak ? rollCr(false) : rollItem(false));
-  if (n === 10 && weak && !items.some(i => i.r !== 'N')) items[9] = rollCr(true);
-  if (n === 10 && !weak && !items.some(i => i.r === 'SR' || i.r === 'SSR')) items[9] = rollItem(true);
+  const set = GSET[kind], G = SAVE.gacha, t = today(), cur = set.cur;
+  if (how === 'free') { if (!canFree(kind)) return null; G[set.day[0]] = t; }
+  else if (how === 'ad') { if (!canAd(kind)) return null; G[set.day[1]] = t; }
+  else if (how === 'one' || how === 'ten') {
+    const c = set.cost[how === 'ten' ? 1 : 0];
+    if ((SAVE[cur] || 0) < c) return null; SAVE[cur] -= c;
+  } else return null;
+  const n = how === 'ten' ? 10 : 1, items = [];
+  for (let i = 0; i < n; i++) items.push(rollFrom(set));
+  const gi = RORDER.indexOf(set.guar);
+  if (n === 10 && !items.some(it => RORDER.indexOf(it.r) >= gi)) items[9] = rollFrom(set, set.guar);
   const res = items.map(gain);
   saveGame();
   return res;
