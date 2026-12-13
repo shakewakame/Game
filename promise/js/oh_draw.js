@@ -97,7 +97,7 @@ function ohDraw() {
   // エデンの構えの名前
   const T = OH_TYPES[OEDEN.state];
   if (T) {
-    c.font = '900 11px "Hiragino Sans","Noto Sans JP",sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(10,10,20,.8)';
+    c.font = '900 11px ' + FONT_UI; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(10,10,20,.8)';
     for (const e of H.enemies) if (e.spawnT <= 0) { c.strokeText(tr(T.foe), e.x, e.y - e.r - 12); c.fillStyle = '#ff8a96'; c.fillText(tr(T.foe), e.x, e.y - e.r - 12); }
   }
   // ダメージの数字
@@ -106,7 +106,7 @@ function ohDraw() {
   c.textAlign = 'center';
   for (const q of H.pops) {
     c.globalAlpha = Math.min(1, q.t / q.life * 2);
-    c.font = '900 17px "Hiragino Sans","Noto Sans JP",sans-serif'; c.lineWidth = 4; c.strokeStyle = 'rgba(10,10,20,.85)';
+    c.font = '900 17px ' + FONT_UI; c.lineWidth = 4; c.strokeStyle = 'rgba(10,10,20,.85)';
     c.strokeText(q.text, q.x, q.y); c.fillStyle = q.col; c.fillText(q.text, q.x, q.y);
   }
   c.globalAlpha = 1;
@@ -131,7 +131,7 @@ function drawDmg(c, d, sx, sy) {
   const size = (d.kind === 'pl' ? 20 : d.big ? 19 : 14) * pop;
   const col = d.kind === 'pl' ? '#ff4b5a' : d.weak ? '#9fd8ff' : d.big ? '#ffffff' : '#ffe9a0';
   c.globalAlpha = Math.min(1, a * 2.5);
-  c.font = `900 ${size}px "Hiragino Sans","Noto Sans JP",sans-serif`; c.textAlign = 'center';
+  c.font = `900 ${size}px ${FONT_UI}`; c.textAlign = 'center';
   c.lineWidth = 4; c.strokeStyle = d.kind === 'pl' ? 'rgba(40,0,8,.9)' : 'rgba(10,14,24,.85)';
   const y = sy - age * 34, text = (d.kind === 'pl' ? '-' : '') + d.v;
   c.strokeText(text, sx, y); c.fillStyle = col; c.fillText(text, sx, y);
@@ -243,7 +243,7 @@ function drawRush(c) {
   c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(x, y, w, 8);
   c.fillStyle = '#7fe8ff'; c.shadowColor = '#3fd8ff'; c.shadowBlur = 10; c.fillRect(x, y, w * H.rush / (H.rushMax || RUSH.time), 8); c.shadowBlur = 0;
   c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = 'rgba(10,10,30,.85)';
-  c.font = '900 22px "Hiragino Sans","Noto Sans JP",sans-serif';
+  c.font = '900 22px ' + FONT_UI;
   const s = 1 + Math.max(0, Math.sin(T * 14)) * 0.08;
   c.save(); c.translate(OW / 2, y - 14); c.scale(s, s);
   const msg = H.rushHits > 0 ? tr('{0} 連撃', H.rushHits) : tr('タップで連打！');
