@@ -171,7 +171,7 @@ function toast(msg) {
 
 // ---------- 2. 装備ボックス ----------
 // 右に今の装備4つを四角で。下に持っている装備の一覧（ここだけスクロール）。入手順・レア度順で並び替え
-let boxSort = 'new';
+let boxSort = 'rare';   // 並び替えの最初はレア度順
 const RANK = { SSR: 0, SR: 1, R: 2, N: 3 };
 function boxList() {
   const order = Object.keys(SAVE.inv);   // 入れた順（古いセーブ用）
