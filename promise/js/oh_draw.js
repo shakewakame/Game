@@ -94,6 +94,8 @@ function ohDraw() {
     c.font = '900 11px "Hiragino Sans","Noto Sans JP",sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(10,10,20,.8)';
     for (const e of H.enemies) if (e.spawnT <= 0) { c.strokeText(tr(T.foe), e.x, e.y - e.r - 12); c.fillStyle = '#ff8a96'; c.fillText(tr(T.foe), e.x, e.y - e.r - 12); }
   }
+  // ダメージの数字
+  for (const d of H.dmgs) drawDmg(c, d, d.x, d.y - 20);
   // 文字のポップ
   c.textAlign = 'center';
   for (const q of H.pops) {
@@ -114,6 +116,20 @@ function ohDraw() {
     const dx = t.cx - t.ox, dy = t.cy - t.oy, d = Math.hypot(dx, dy), k = d > GCFG.stickR ? GCFG.stickR / d : 1;
     c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(t.ox + dx * k, t.oy + dy * k, 20, 0, 7); c.fill();
   }
+}
+
+// ダメージの数字（画面の座標 sx, sy）。出た瞬間に少し大きく、上へ浮いて消える
+function drawDmg(c, d, sx, sy) {
+  const a = d.t / d.life, age = 1 - a;
+  const pop = age < 0.12 ? 1.35 - age * 2.9 : 1;
+  const size = (d.kind === 'pl' ? 20 : d.big ? 19 : 14) * pop;
+  const col = d.kind === 'pl' ? '#ff4b5a' : d.weak ? '#9fd8ff' : d.big ? '#ffffff' : '#ffe9a0';
+  c.globalAlpha = Math.min(1, a * 2.5);
+  c.font = `900 ${size}px "Hiragino Sans","Noto Sans JP",sans-serif`; c.textAlign = 'center';
+  c.lineWidth = 4; c.strokeStyle = d.kind === 'pl' ? 'rgba(40,0,8,.9)' : 'rgba(10,14,24,.85)';
+  const y = sy - age * 34, text = (d.kind === 'pl' ? '-' : '') + d.v;
+  c.strokeText(text, sx, y); c.fillStyle = col; c.fillText(text, sx, y);
+  c.globalAlpha = 1;
 }
 
 function drawLeoTop(c, p) {

@@ -142,6 +142,8 @@ function ohDraw3() {
     if (e.kind === 'droid' && e.st === 'windup') { c.font = '900 16px sans-serif'; c.fillStyle = '#ffd23b'; c.fillText('!', q.x, q.y - 18); }
     if (T) { c.font = '900 11px "Hiragino Sans","Noto Sans JP",sans-serif'; c.lineWidth = 3; c.strokeStyle = 'rgba(10,10,20,.8)'; c.strokeText(tr(T.foe), q.x, q.y - 4); c.fillStyle = '#ff8a96'; c.fillText(tr(T.foe), q.x, q.y - 4); }
   }
+  // ダメージの数字
+  for (const d of H.dmgs) { const v = P3(d.x, d.y, d.kind === 'pl' ? 40 : 34); drawDmg(c, d, v.x, v.y); }
   // 文字のポップ
   for (const q of H.pops) {
     const v = P3(q.x, q.y, 44);

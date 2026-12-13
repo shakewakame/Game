@@ -73,12 +73,18 @@ function ohNew() {
     t: 0, slow: 0, shake: 0, flash: 0, over: false, spawnT: 1.2,
     pl: { x: ARENA.w / 2, y: ARENA.h / 2, vx: 0, vy: 0, face: -Math.PI / 2, hp: OP.hp, weapon: 'blade', cd: 0, lastAtk: -9,
           dodge: 0, dodgeCd: 0, lag: 0, dodgeAt: -9, dx: 0, dy: -1, inv: 0, justDone: false, swing: 0, swingFace: 0, swapT: 0, dead: false },
-    enemies: [], shots: [], fx: [], pops: [],
+    enemies: [], shots: [], fx: [], pops: [], dmgs: [],
     stats: { kills: 0, dodges: 0, justs: 0, swaps: 0, hits: 0, blade: 0, laser: 0 },
   };
   OEDEN.reset();
 }
 function ohPop(x, y, text, col, life = 1) { H.pops.push({ x, y, text, col, t: life, life }); }
+// ダメージの数字。kind：'blade' | 'laser' | 'pl'（レオが受けた）、weak：対策で弱まった
+function dmgPop(x, y, v, kind, weak) {
+  const big = kind === 'blade', life = kind === 'laser' ? 0.55 : 0.8;
+  H.dmgs.push({ x: x + rr(-10, 10), y: y + rr(-6, 6), v: Math.max(1, Math.round(v)), kind, weak, big, t: life, life, vx: rr(-25, 25) });
+  if (H.dmgs.length > 40) H.dmgs.shift();
+}
 function ohSpark(x, y, n, col) {
   for (let i = 0; i < n; i++) { const a = rr(0, 6.28), s = rr(80, 340); H.fx.push({ k: 'spark', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: rr(0.15, 0.4), life: 0.4, col }); }
 }
@@ -105,6 +111,8 @@ function ohUpdate(rdt) {
   H.fx = H.fx.filter(f => f.t > 0);
   for (const q of H.pops) { q.t -= rdt; q.y -= rdt * 26; }
   H.pops = H.pops.filter(q => q.t > 0);
+  for (const d of H.dmgs) { d.t -= rdt; d.x += d.vx * rdt; }
+  H.dmgs = H.dmgs.filter(d => d.t > 0);
   H.shake = Math.max(0, H.shake - rdt * 30); H.flash = Math.max(0, H.flash - rdt * 3);
   if (H.t >= OP.time) { H.over = 'clear'; }
 }
@@ -178,6 +186,7 @@ function hurtFoe(e, dmg, ang, weapon) {
   if (weapon === 'blade' && OEDEN.is('blade') && e.kind === 'droid' && front && e.st !== 'strike') { k = 0.6; label = tr('受け流し'); }
   if (weapon === 'laser' && OEDEN.is('laser') && e.kind === 'droid' && front) { k = 0.5; label = tr('障壁'); }
   e.hp -= dmg * k; e.hurt = 0.1; H.stats[weapon]++;
+  dmgPop(e.x, e.y, dmg * k, weapon, k < 1);
   ohSpark(e.x, e.y, k < 1 ? 3 : 6, k < 1 ? '#9fd8ff' : '#ffffff');
   if (label && (e.labelT || 0) < H.t) { e.labelT = H.t + 0.8; ohPop(e.x, e.y - 26, label, '#9fd8ff', 0.7); }
   SFX.hit();
@@ -299,6 +308,7 @@ function hitPl(dmg, fromAng) {
     return 'none';
   }
   p.hp -= dmg; p.inv = 0.6; H.stats.hits++;
+  dmgPop(p.x, p.y, dmg, 'pl', false);
   p.x += Math.cos(fromAng) * 16; p.y += Math.sin(fromAng) * 16; inArena(p, OP.r);
   SFX.hurt(); buzz(50); H.shake = 9; H.flash = 0.35; ohSpark(p.x, p.y, 8, '#ff5a6a');
   if (p.hp <= 0) { p.hp = 0; p.dead = true; H.over = 'dead'; SFX.boom(); }
