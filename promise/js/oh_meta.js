@@ -74,7 +74,7 @@ const GACHA = { cost: 100, cost10: 900, parts: 30 };
 // ---------- セーブ ----------
 const SAVE_KEY = 'promise.save';
 const SAVE_NEW = () => ({
-  v: 1, dia: 300, parts: 0, inv: { b0: { lv: 1 }, g0: { lv: 1 }, c0: { lv: 1 } }, eq: { blade: 'b0', gun: 'g0', coat: 'c0', charm: null },
+  v: 1, name: 'しゃけ', exp: 0, dia: 300, parts: 0, inv: { b0: { lv: 1 }, g0: { lv: 1 }, c0: { lv: 1 } }, eq: { blade: 'b0', gun: 'g0', coat: 'c0', charm: null },
   cleared: {}, best: { survive: 0 }, gacha: { freeDay: '', adDay: '' },
   opt: { vol: 0.5, vib: 1 },
 });
@@ -167,12 +167,27 @@ function battleReward(run) {
   if (H.over === 'clear') parts += H.fx.filter(f => f.k === 'part' && f.t > 0).length;
   if (parts) out.lines.push([tr('回収したパーツ'), parts, 'part']);
   out.parts = parts; SAVE.parts = (SAVE.parts || 0) + parts;
+  const xp = H.stats.kills * XP.perKill + (H.over === 'clear' ? XP.clear : 0);
+  if (xp) { const lv0 = playerLv().lv; SAVE.exp = (SAVE.exp || 0) + xp; out.lines.push([tr('経験値'), xp, 'xp']); const lv1 = playerLv().lv; if (lv1 > lv0) out.lines.push([tr('プレイヤーレベル'), `Lv${lv1}`, 'lv']); }
   SAVE.dia += out.dia; saveGame();
   return out;
+}
+// プレイヤーレベル：倒した数とクリアで経験値。次のレベルまで 40 + 20×今のレベル
+const XP = { perKill: 1, clear: 20 };
+function playerLv() {
+  let lv = 1, x = SAVE.exp || 0;
+  while (x >= 40 + 20 * lv) { x -= 40 + 20 * lv; lv++; }
+  return { lv, cur: x, need: 40 + 20 * lv };
+}
+// メインクエストの次のステージ（まだクリアしていない、遊べる最初のステージ）
+function nextStage() {
+  const i = STAGES.findIndex(st => !st.soon && !SAVE.cleared[st.id]);
+  return i < 0 ? null : { i, st: STAGES[i] };
 }
 const stageOpen = i => i === 0 || !!SAVE.cleared[STAGES[i - 1].id];
 
 Object.assign(EN, {
+  '経験値': 'EXP', 'プレイヤーレベル': 'Player level',
   '光刃': 'Blade', '外套': 'Coat', 'お守り': 'Charm', '秒': 's',
   '支給品の光刃警棒': 'Standard light baton', '青光の警棒': 'Bluelight baton', '白銀の警棒': 'Silver baton', '双光刃': 'Twin light blade', '約束の光刃': 'Blade of the Promise',
   '支給品のレーザー銃': 'Standard laser gun', '速射レーザー': 'Rapid laser', '収束レーザー': 'Focused laser', '拡散レーザー': 'Spread laser', '蒼星の銃': 'Bluestar gun',

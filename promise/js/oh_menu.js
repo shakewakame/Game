@@ -16,7 +16,18 @@ const ICON = {
   coat: '<path d="M8 3l4 3 4-3 5 4-2 5-2-1v10H7V11l-2 1-2-5z"/>',
   charm: '<path d="M12 2a3 3 0 013 3h-6a3 3 0 013-3zM7 6h10l2 7-7 9-7-9z"/>',
   dia: '<path d="M6 3h12l4 6-10 12L2 9z"/>',
+  // ホームの線の絵（線だけで描く。class ln）
+  bell: '<path d="M6 17v-6a6 6 0 0112 0v6l1.5 2h-15z"/><path d="M10 21.5h4"/>',
+  mission: '<path d="M5 4h14v17H5z"/><path d="M9 4V2.5h6V4M8.5 12.5l2.5 2.5 4.5-5"/>',
+  gift: '<path d="M4 9h16v4H4zM5.5 13v8h13v-8M12 9v12"/><path d="M12 9c-1-3-5-4.6-5.6-2.4C5.9 8.6 9.4 9 12 9c2.6 0 6.1-.4 5.6-2.4C17 4.4 13 6 12 9z"/>',
+  shop: '<path d="M2 4h3l2.5 11h11L21 7H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
+  quest: '<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M12 7.5l1.3 2.7 3 .4-2.2 2 .6 2.9-2.7-1.5-2.7 1.5.6-2.9-2.2-2 3-.4z"/>',
+  next: '<path d="M9 5l7 7-7 7"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
 };
+const lnsvg = (k, cls = '') => `<svg class="ic ln ${cls}" viewBox="0 0 24 24">${ICON[k]}</svg>`;
+// ひし形の枠（白い線・黒っぽい面）
+const DIAMOND = '<svg class="dmd" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="50,1.5 98.5,50 50,98.5 1.5,50"/></svg>';
 const svg = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24">${ICON[k]}</svg>`;
 const TABS = [['home', 'ホーム'], ['box', '装備'], ['battle', '戦闘'], ['gacha', '整備室'], ['opt', 'オプション']];
 let tab = 'home', boxFilter = 'all';
@@ -32,6 +43,7 @@ function menuShow(t = tab, anim = false) {
   $('diaN').textContent = SAVE.dia;
   const pg = $('page'), seq = ++tabSeq;
   const fill = () => {
+    $('menu').classList.toggle('isHome', tab === 'home');
     pg.innerHTML = ({ home: pageHome, box: pageBox, battle: pageBattle, gacha: pageGacha, opt: pageOpt })[tab]();
     pg.scrollTop = 0;
     if (tab === 'opt') optBind();
@@ -63,17 +75,42 @@ function statRows(g) {
     [tr('レーザーの攻撃'), Math.round(WEAPON.laser.dmg * g.laserK * 10) / 10], [tr('ラッシュの時間'), (RUSH.time + g.rushT).toFixed(1) + tr('秒')]]
     .map(([a, b]) => `<div><small>${a}</small><b>${b}</b></div>`).join('');
 }
+// 左：イベントバナー（今は場所だけ）とメインクエストへの誘導。右：ひし形のボタン
+const BANNERS = 3;               // イベントバナーの枚数（仮）
+let bannerI = 0;
+const HOME_BTNS = [['bell', 'お知らせ'], ['mission', 'ミッション'], ['gift', 'プレゼント'], ['shop', 'ショップ']];
 function pageHome() {
-  const g = gearStats();
-  return `<div class="hero"><img src="art/concept/leo.jpg" alt=""><div class="heroName"><b>${tr('レオ')}</b><small>${tr('市警察 警備課')}</small></div></div>
-  <div class="stats">${statRows(g)}</div>
-  <h4>${tr('装備')}</h4>
-  <div class="slots">${Object.keys(SLOTS).map(s => {
-    const id = SAVE.eq[s];
-    return id ? `<div class="slot"><small>${tr(SLOTS[s])}</small>${itemCard(id, `data-slot="${s}"`)}</div>`
-      : `<div class="slot"><small>${tr(SLOTS[s])}</small><button class="item empty" data-slot="${s}">${svg(s)}<span class="nm">${tr('なし')}</span></button></div>`;
-  }).join('')}</div>
-  <p class="note">${tr('装備をタップすると、持っている装備から選べます。')}</p>`;
+  const L = playerLv(), nx = nextStage();
+  const quest = nx ? `${tr('1章')}　${nx.st.id}　${tr(nx.st.name)}` : tr('続きは制作中');
+  return `<div class="home">
+  <img class="homeArt" src="art/concept/leo.jpg" alt="">
+  <div class="homeTop">
+    <div class="plv">${DIAMOND}<span><small>Lv</small><b>${L.lv}</b></span></div>
+    <i class="vline"></i>
+    <span class="pname">${SAVE.name}</span>
+    <span class="hpart">${svg('part', 'sm')}<b>${SAVE.parts || 0}</b><button class="hplus" data-tab="battle" aria-label="+">${lnsvg('plus')}</button></span>
+  </div>
+  <div class="homeBody">
+    <div class="homeL">
+      <div class="banner"><span class="bnPh">${tr('イベントバナー')}　<b id="bnNo">${bannerI + 1}</b> / ${BANNERS}</span>
+        <button class="bnNext" data-bnext aria-label="next">${lnsvg('next')}</button></div>
+      <div class="bnDots">${Array.from({ length: BANNERS }, (_, k) => `<button class="bdot ${k === bannerI ? 'on' : ''}" data-bdot="${k}" aria-label="${k + 1}"></button>`).join('')}</div>
+      <button class="mq" data-tab="battle">${lnsvg('quest', 'mqi')}<span><small>${tr('メインクエスト')}</small><b>${quest}</b></span>${lnsvg('next', 'mqa')}</button>
+    </div>
+    <div class="homeR">${HOME_BTNS.map(([k, n]) => `<button class="hbtn" data-soon="${n}">${DIAMOND}${lnsvg(k)}<span>${tr(n)}</span></button>`).join('')}</div>
+  </div>
+</div>`;
+}
+function bannerGo(k) {
+  bannerI = (k + BANNERS) % BANNERS;
+  const no = $('bnNo'); if (no) no.textContent = bannerI + 1;
+  document.querySelectorAll('.bdot').forEach((d, n) => d.classList.toggle('on', n === bannerI));
+}
+// まだ作っていない機能を押したとき
+let toastT = 0;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1600);
 }
 
 // ---------- 2. 装備ボックス ----------
@@ -180,6 +217,9 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button, [data-close]'); if (!b) return;
   const d = b.dataset;
   if (d.tab) { unlockAudio(); applyVolume(); menuShow(d.tab, true); return; }
+  if (d.bnext !== undefined) { bannerGo(bannerI + 1); return; }
+  if (d.bdot) { bannerGo(+d.bdot); return; }
+  if (d.soon) { toast(tr('{0}は準備中です', tr(d.soon))); return; }
   if (d.filter) { boxFilter = d.filter; menuShow('box'); return; }
   if (d.slot) { boxFilter = d.slot; menuShow('box'); return; }
   if (d.item) { itemSheet(d.item); return; }
@@ -195,6 +235,8 @@ document.addEventListener('click', e => {
 });
 
 Object.assign(EN, {
+  'イベントバナー': 'Event banner', 'メインクエスト': 'Main quest', '1章': 'Ch.1', '続きは制作中': 'More coming soon',
+  'お知らせ': 'News', 'ミッション': 'Missions', 'プレゼント': 'Gifts', 'ショップ': 'Shop', '{0}は準備中です': '{0}: coming soon',
   'ホーム': 'Home', '装備': 'Gear', '戦闘': 'Battle', 'ガチャ': 'Gacha', '整備室': 'Workshop',
   '倒したロボットから回収したパーツで、装備を組み立てる': 'Build gear from parts salvaged from the robots you destroyed', 'パーツ': 'Parts',
   '敵を倒すと落ちます。近づくと拾えます。': 'Enemies drop them. Get close to pick them up.', '組み立てる': 'Build',
