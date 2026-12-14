@@ -30,7 +30,7 @@ const RUSH = {
   endT: 0.35,     // 終わる前の戻り（だんだん速さが戻る）
 };
 const FOE = {
-  drone: { hp: 22, r: 14, speed: 79, keep: 230, charge: 0.78, lock: 0.3, cool: [1.0, 1.8], shotDmg: 7, shotSpeed: 290, spread: 0.24, burst: 0.4 },
+  drone: { hp: 22, r: 14, speed: 79, keep: 230, charge: 0.78, lock: 0.3, cool: [1.0, 1.8], shotDmg: 7, shotSpeed: 235, spread: 0.24, burst: 0.4 },
   droid: { hp: 50, r: 16, speed: 73, reach: 58, windup: 0.62, lock: 0.3, arc: 0.8, counter: 0.3, dmg: 12, cool: [0.4, 0.9], lunge: 90, combo: 0.45, feint: 0.3, feintT: 0.32, recover: 0.9, whiff: 1.4, hold: 125 },
   eyeFlash: 0.28,   // 攻撃の直前に目が光る時間
   openK: 1.5,       // 攻撃のあとの隙（open）に受けるダメージ（何倍か）
@@ -522,35 +522,39 @@ function eyeOn(e, k = 1) {
   }
 }
 // びーん：金属の弦を弾いたような、ふるえる高い音
+// 目が光る音：低く重い弦のうなり。下にもう1オクターブ低い音を敷き、ゆっくりふるえて消える
 SFX.eye = function (slow) {
   if (!AC) return;
-  const t = AC.currentTime, dur = slow ? 0.9 : 0.45, f = slow ? 340 : 680;
+  const t = AC.currentTime, dur = slow ? 1.2 : 0.7, f = slow ? 82 : 110;
   const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.16, t + 0.012); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  const lfo = AC.createOscillator(), lg = AC.createGain();   // ふるえ
-  lfo.frequency.value = slow ? 9 : 18; lg.gain.value = f * 0.025; lfo.connect(lg);
-  const flt = AC.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = f * 2; flt.Q.value = 3;
-  for (const [type, m] of [['sawtooth', 1], ['square', 1.006]]) {
-    const o = AC.createOscillator(); o.type = type;
-    o.frequency.setValueAtTime(f * 0.7 * m, t); o.frequency.exponentialRampToValueAtTime(f * m, t + 0.04);
-    lg.connect(o.frequency); o.connect(flt); o.start(t); o.stop(t + dur + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.22, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  const lfo = AC.createOscillator(), lg = AC.createGain();   // ふるえ（ゆっくり）
+  lfo.frequency.value = slow ? 4 : 7; lg.gain.value = f * 0.02; lfo.connect(lg);
+  const flt = AC.createBiquadFilter(); flt.type = 'lowpass'; flt.Q.value = 2.5;
+  flt.frequency.setValueAtTime(1400, t); flt.frequency.exponentialRampToValueAtTime(380, t + dur);   // 金属の響きが沈んでいく
+  for (const [type, m, v] of [['sawtooth', 1, 0.8], ['sawtooth', 1.008, 0.8], ['sine', 0.5, 1.4]]) {
+    const o = AC.createOscillator(), og = AC.createGain(); o.type = type; og.gain.value = v;
+    o.frequency.setValueAtTime(f * 0.85 * m, t); o.frequency.exponentialRampToValueAtTime(f * m, t + 0.06);
+    lg.connect(o.frequency); o.connect(og); og.connect(flt); o.start(t); o.stop(t + dur + 0.02);
   }
   flt.connect(g); g.connect(master); lfo.start(t); lfo.stop(t + dur + 0.02);
 };
-// ドローンが撃つ音：耳に痛くない、静かで不気味な音。低めの澄んだ音が2つわずかにずれてうなり、ゆっくり沈む。息のような気配を添える
+// ドローンが撃つ音：「ビャン」。かなり低く、迫力のある音。
+// はじく瞬間に明るいフィルターが一気に閉じ（ビャ）、低い音が急に沈んで、下で太く鳴る（ン）
 SFX.droneShot = function () {
   if (!AC) return;
-  const t = AC.currentTime, dur = 0.55;
+  const t = AC.currentTime, dur = 0.42;
   const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.07, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; lp.Q.value = 0.4;
-  for (const [type, f, m] of [['sine', 392, 1], ['sine', 396.5, 1], ['triangle', 784, 0.35]]) {
-    const o = AC.createOscillator(), og = AC.createGain(); o.type = type; og.gain.value = m;
-    o.frequency.setValueAtTime(f * 1.06, t); o.frequency.exponentialRampToValueAtTime(f * 0.82, t + dur);
-    o.connect(og); og.connect(lp); o.start(t); o.stop(t + dur + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.3, t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  const flt = AC.createBiquadFilter(); flt.type = 'lowpass'; flt.Q.value = 7;
+  flt.frequency.setValueAtTime(2600, t); flt.frequency.exponentialRampToValueAtTime(160, t + 0.2);
+  for (const [type, f0, f1, v] of [['sawtooth', 190, 52, 0.7], ['square', 95, 38, 0.45], ['sine', 70, 34, 1.2]]) {
+    const o = AC.createOscillator(), og = AC.createGain(); o.type = type; og.gain.value = v;
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + 0.22);
+    o.connect(og); og.connect(flt); o.start(t); o.stop(t + dur + 0.02);
   }
-  lp.connect(g); g.connect(master);
-  noise(0.22, 0.05, 700, 0.6);   // 息のような気配
+  flt.connect(g); g.connect(master);
+  noise(0.05, 0.25, 900, 1.2);   // はじく瞬間の手ざわり
 };
 // ラッシュに入る音：低く沈む音
 SFX.rush = function () { tone('sine', 400, 80, 0.6, 0.3); noise(0.5, 0.2, 600, 0.5); };

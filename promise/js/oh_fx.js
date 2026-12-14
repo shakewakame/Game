@@ -503,3 +503,27 @@ function drawOpen(c) {
   c.globalAlpha = 1;
 }
 function line3path(c, a, b) { const A = P3(...a), B = P3(...b); c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); }
+
+// ---------- 敵の弾：予兆と同じ、静かな計器の意匠 ----------
+// 赤く光るカプセルをやめ、くすんだ紅の細いひし形（針）にする。うしろへ、先ほど消えていく細い線。まわりに当たり判定の淡い輪
+function drawFoeShot(c, s) {
+  const z = 30, sp = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / sp, uy = s.vy / sp, L = Math.min(70, sp * 0.22);
+  const A = P3(s.x - ux * L, s.y - uy * L, z), B = P3(s.x, s.y, z), q = B, r = s.r;
+  // 影（床の上の細い線）
+  c.strokeStyle = 'rgba(20,26,40,.12)'; c.lineWidth = 1.5; line3path(c, [s.x - ux * L * 0.6, s.y - uy * L * 0.6, 0], [s.x, s.y, 0]); c.stroke();
+  // 尾：先ほど濃く、うしろへ消える細い線
+  const g = c.createLinearGradient(A.x, A.y, B.x, B.y); g.addColorStop(0, TELE.col + '0)'); g.addColorStop(1, TELE.col + '.9)');
+  const gw = c.createLinearGradient(A.x, A.y, B.x, B.y); gw.addColorStop(0, 'rgba(255,255,255,0)'); gw.addColorStop(1, 'rgba(255,255,255,.6)');
+  c.lineCap = 'round'; c.lineWidth = 3; c.strokeStyle = gw; c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.stroke();
+  c.lineWidth = 1.2; c.strokeStyle = g; c.stroke();
+  // 当たり判定の淡い輪
+  c.globalAlpha = 0.5; c.strokeStyle = TELE.col + '1)'; c.lineWidth = 0.8; c.beginPath(); c.ellipse(q.x, q.y, r * q.s, r * q.s * CAM.sin, 0, 0, 7); c.stroke(); c.globalAlpha = 1;
+  // 本体：進む向きに長い、細いひし形（針）
+  const a = Math.atan2(B.y - A.y, B.x - A.x), l = r * 1.7 * q.s, w = r * 0.55 * q.s;
+  c.save(); c.translate(q.x, q.y); c.rotate(a);
+  c.beginPath(); c.moveTo(l, 0); c.lineTo(0, w); c.lineTo(-l * 0.8, 0); c.lineTo(0, -w); c.closePath();
+  c.fillStyle = 'rgba(255,255,255,.7)'; c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 2; c.stroke();
+  c.fillStyle = TELE.col + '.95)'; c.fill();
+  c.fillStyle = '#fff'; c.fillRect(-1, -1, 2, 2);
+  c.restore();
+}

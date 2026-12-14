@@ -128,7 +128,7 @@ function updateBoss(e, dt) {
           const a = off + i * Math.PI * 2 / D.ring.n;
           H.shots.push({ from: 'en', x: e.x + Math.cos(a) * 30, y: e.y + Math.sin(a) * 30, vx: Math.cos(a) * D.ring.speed, vy: Math.sin(a) * D.ring.speed, r: 8, t: 4, dmg: D.ring.dmg });
         }
-        SFX.shot(); e.waves--;
+        SFX.droneShot(); e.waves--;   // 敵の射撃音は「ビャン」にそろえる
         if (e.waves > 0) { e.t = D.ring.gap; }
         else bossRest(e);
       }

@@ -133,6 +133,7 @@ function ohDraw3() {
 
   // 弾（宙に浮いている）
   for (const s of H.shots) {
+    if (s.from === 'en') { drawFoeShot(c, s); continue; }   // 敵の弾：予兆と同じ、静かなくすんだ紅の線（oh_fx.js）
     const pl = s.from === 'pl', z = pl ? 17 : 30, tl = pl ? 0.025 : 0.035, col = pl ? '#7fe8ff' : '#ff3b4e';
     c.strokeStyle = 'rgba(20,26,40,.18)'; c.lineWidth = 3; line3(c, [s.x - s.vx * tl, s.y - s.vy * tl, 0], [s.x, s.y, 0]);
     c.save(); c.shadowColor = col; c.shadowBlur = 10; c.strokeStyle = col; c.lineCap = 'round';
