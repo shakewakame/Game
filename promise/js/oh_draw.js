@@ -237,17 +237,18 @@ function drawRush(c) {
   const g = c.createRadialGradient(OW / 2, OH / 2, Math.min(OW, OH) * 0.3, OW / 2, OH / 2, Math.max(OW, OH) * 0.75);
   g.addColorStop(0, 'rgba(10,20,60,0)'); g.addColorStop(1, `rgba(10,20,60,${0.55 * k})`);
   c.fillStyle = g; c.fillRect(0, 0, OW, OH);
-  // 残り時間の棒
-  const w = OW * 0.5, x = (OW - w) / 2, y = OH * 0.7;
+  // 残り時間：細い白銀の線。両端に小さなひし形
+  const w = OW * 0.5, x = (OW - w) / 2, y = OH * 0.7, r = H.rush / (H.rushMax || RUSH.time);
   c.globalAlpha = k;
-  c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(x, y, w, 8);
-  c.fillStyle = '#7fe8ff'; c.shadowColor = '#3fd8ff'; c.shadowBlur = 10; c.fillRect(x, y, w * H.rush / (H.rushMax || RUSH.time), 8); c.shadowBlur = 0;
-  c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = 'rgba(10,10,30,.85)';
-  c.font = '300 22px ' + FONT_UI;
-  const s = 1 + Math.max(0, Math.sin(T * 14)) * 0.08;
-  c.save(); c.translate(OW / 2, y - 14); c.scale(s, s);
-  const msg = H.rushHits > 0 ? tr('{0} 連撃', H.rushHits) : tr('タップで連打！');
-  c.strokeText(msg, 0, 0); c.fillStyle = H.rushHits > 0 ? '#ffe08a' : '#bff6ff'; c.fillText(msg, 0, 0);
+  c.fillStyle = 'rgba(8,10,16,.45)'; c.fillRect(x, y, w, 1);
+  c.fillStyle = '#ecebe8'; c.shadowColor = 'rgba(236,235,232,.6)'; c.shadowBlur = 6; c.fillRect(x + w * (1 - r) / 2, y, w * r, 1); c.shadowBlur = 0;
+  for (const dx of [x - 6, x + w + 6]) { c.save(); c.translate(dx, y + 0.5); c.rotate(Math.PI / 4); c.fillRect(-2, -2, 4, 4); c.restore(); }
   c.restore();
-  c.restore();
+  // 文字：戦闘中の文字と同じ意匠（oh_fx.js）
+  // 「STILLNESS」の文字が消えるまでは出さない
+  if (typeof drawBattleText === 'function' && (H.rushHits > 0 || (H.rushMax || 0) - H.rush > 1.1)) {
+    const q = H.rushHits > 0 ? { text: 'CHAIN ' + H.rushHits, sub: tr('{0} 連撃', H.rushHits), col: '#e8d9a8' } : { text: 'STRIKE', sub: tr('タップで連打'), col: '#bfe9ff' };
+    q.still = k;   // 出てくる動きはなく、ラッシュの終わりに合わせて消える
+    drawBattleText(c, OW / 2, y - 30, q, 15);
+  }
 }

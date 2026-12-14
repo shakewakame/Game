@@ -11,7 +11,7 @@
 
 const BOSS = {
   name: '重装警備メカ',
-  hp: 2400, r: 34, speed: 62, keep: 140,
+  hp: 2400, r: 34, speed: 54, keep: 140,
   sweep: { reach: 125, arc: 1.25, windup: 0.75, dmg: 16 },
   ring: { charge: 0.8, n: 14, waves: 2, gap: 0.4, dmg: 7, speed: 230 },
   dash: { aim: 0.9, speed: 640, time: 0.8, dmg: 18, stun: 1.5 },
@@ -36,8 +36,8 @@ function bossStart() {
   H.mode = 'boss'; H.spawnT = 1e9;
   const p = H.pl, b = bossNew(p.x, p.y - 330);
   H.enemies.push(b);
-  ohPop(p.x, p.y - 60, tr('警告：{0}', tr(BOSS.name)), '#ff6b7a', 2.2);
-  SFX.alarm(); setTimeout(() => SFX.alarm(), 350);
+  // ステージ名が消えかけたころに、警告（ゲームの時間で数えるので、読み込み中には鳴らない）
+  FX_LATER.push({ t: 1.8, fn: () => { if (!bossOf() || H.bossDown > 0) return; ohPop(H.pl.x, H.pl.y - 60, 'WARNING', '#e07a86', 2.4, tr(BOSS.name), true); SFX.alarm(); setTimeout(() => SFX.alarm(), 350); } });
 }
 
 function bossK(e) { return e.phase === 2 ? BOSS.fast2 : 1; }   // 予告の長さ
@@ -71,7 +71,7 @@ function updateBoss(e, dt) {
   // 第2段階：装甲が外れる
   if (e.phase === 1 && e.hp < e.maxhp * D.phase2) {
     e.phase = 2; e.summonT = 0.5; H.shake = 12;
-    ohPop(e.x, e.y - 90, tr('装甲パージ！'), '#ff8a6a', 1.6); SFX.brk();
+    ohPop(e.x, e.y - 90, 'ARMOR PURGE', '#e0a08a', 1.8, '', true); SFX.brk();
     ohSpark(e.x, e.y, 30, '#dfe4ee');
   }
   if (e.phase === 2 && !p.dead) {
@@ -147,7 +147,7 @@ function updateBoss(e, dt) {
       if (!e.hitDone && Math.hypot(p.x - e.x, p.y - e.y) < e.r + OP.r + 4) { e.hitDone = true; hitPl(D.dash.dmg, e.face); }
       if (e.t <= 0 || wall) {
         e.st = 'stun'; e.t = D.dash.stun * (wall ? 1.3 : 1); H.shake = Math.max(H.shake, wall ? 10 : 5); SFX.brk();
-        ohPop(e.x, e.y - 90, tr('今だ！ 弱点'), '#ffe08a', 1.2);
+        ohPop(e.x, e.y - 90, 'WEAK POINT', '#e8d9a8', 1.3, tr('今だ'));
       }
       break;
     }
@@ -190,10 +190,10 @@ function bossDmgK(e, ang, weapon) {
 // たおしたとき
 function bossDown(e) {
   H.bossDown = 1.8; H.shake = 16; SFX.boom(); setTimeout(() => SFX.boom(), 250);
-  ohSpark(e.x, e.y, 50, '#ff8a6a');
-  for (let i = 0; i < 4; i++) H.fx.push({ k: 'ring', x: e.x + rr(-30, 30), y: e.y + rr(-30, 30), r: 90 + i * 30, t: 0.5 + i * 0.15, life: 0.5 + i * 0.15 });
-  for (const o of H.enemies) if (o !== e && o.hp > 0) { o.hp = 0; ohSpark(o.x, o.y, 10, '#ff8a6a'); }
-  ohPop(e.x, e.y - 80, tr('撃破！'), '#ffe08a', 1.8);
+  H.bossDown = 2.4;   // 大きく砕ける演出を見届けてから結果へ
+  killFx(e, true);    // 光が三度ふくらみ、白銀の破片と光の筋に砕ける（oh_fx.js）
+  for (const o of H.enemies) if (o !== e && o.hp > 0) { o.hp = 0; killFx(o); }
+  FX_LATER.push({ t: 0.9, fn: () => ohPop(e.x, e.y - 80, 'SILENCED', '#ecebe8', 2.0, tr(BOSS.name), true) });
   dropParts(e.x, e.y, PART.drop.boss);
 }
 

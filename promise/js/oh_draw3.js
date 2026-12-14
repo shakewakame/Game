@@ -112,6 +112,7 @@ function ohDraw3() {
     pathCircle(c, p.x, p.y, 0, 26 + (0.5 - p.swapT) * 40); c.stroke(); c.globalAlpha = 1;
   }
   for (const f of H.fx) if (f.k === 'ring') { const a = f.t / f.life; c.globalAlpha = a; c.strokeStyle = '#ffb08a'; c.lineWidth = 3; pathCircle(c, f.x, f.y, 0, f.r * (1 - a) + 6); c.stroke(); c.globalAlpha = 1; }
+  drawFxGround3(c);   // 撃破の輪・取得の輪（oh_fx.js）
 
   // 立っているもの：奥から順に描く
   const ents = [];
@@ -146,7 +147,7 @@ function ohDraw3() {
       pathCircle(c, f.x, f.y, 30, BOSS.sweep.reach, f.a - BOSS.sweep.arc, f.a + BOSS.sweep.arc); c.stroke(); c.shadowBlur = 0;
     } else if (f.k === 'arc') {
       c.globalAlpha = a; c.strokeStyle = '#ff4b5a'; c.lineWidth = 6; pathCircle(c, f.x, f.y, 18, FOE.droid.reach, f.a - 1, f.a + 1); c.stroke();
-    }
+    } else drawFx3(c, f, a);   // 撃破の光・破片・粒、取得の幾何学（oh_fx.js）
     c.globalAlpha = 1;
   }
   // エデンの構えの名前・HPの棒
@@ -162,16 +163,12 @@ function ohDraw3() {
   // ダメージの数字
   for (const d of H.dmgs) { const v = P3(d.x, d.y, d.kind === 'pl' ? 52 : 44); drawDmg(c, d, v.x, v.y); }
   // 文字のポップ
-  for (const q of H.pops) {
-    const v = P3(q.x, q.y, 56);
-    c.globalAlpha = Math.min(1, q.t / q.life * 2);
-    c.font = '500 17px ' + FONT_UI; c.lineWidth = 4; c.strokeStyle = 'rgba(10,10,20,.85)';
-    c.strokeText(q.text, v.x, v.y); c.fillStyle = q.col; c.fillText(q.text, v.x, v.y);
-  }
+  drawPops3(c);   // 戦闘中の文字は、すべて同じ意匠（oh_fx.js）
   c.globalAlpha = 1;
   c.restore();
 
   drawRush(c);
+  drawFxScreen(c);   // スロー突入の切断・ボス撃破の白
   if (H.flash > 0) { c.fillStyle = `rgba(255,60,80,${H.flash * 0.3})`; c.fillRect(0, 0, OW, OH); }
   // 指のスティック（画面の座標）
   const t = GES.touch;
