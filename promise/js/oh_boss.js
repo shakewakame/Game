@@ -185,7 +185,7 @@ function bossRest(e, extra = 0) { e.st = 'walk'; e.t = rr(...BOSS.rest) * (e.pha
 function bossDmgK(e, ang, weapon, rush = false) {
   if (e.st === 'stun') return [BOSS.stunK, tr('弱点！')];
   const front = Math.abs(angDiff(e.face, ang + Math.PI)) < 1.1;
-  if (!rush && front && OEDEN.is(weapon)) { edenHint(); return [(weapon === 'laser' ? BOSS.shieldK : BOSS.parryK) * (e.phase === 1 ? BOSS.armorK : 1), tr(weapon === 'laser' ? '障壁' : '受け流し')]; }
+  if (!rush && front && OEDEN.is(weapon)) { edenHint(); e.guardT = 0.35; return [(weapon === 'laser' ? BOSS.shieldK : BOSS.parryK) * (e.phase === 1 ? BOSS.armorK : 1), tr(weapon === 'laser' ? '障壁' : '受け流し')]; }
   return e.phase === 1 ? [BOSS.armorK, null] : [1, null];
 }
 // たおしたとき

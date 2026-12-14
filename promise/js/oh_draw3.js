@@ -121,6 +121,7 @@ function ohDraw3() {
   }
   for (const f of H.fx) if (f.k === 'ring') { const a = f.t / f.life; c.globalAlpha = a; c.strokeStyle = '#ffb08a'; c.lineWidth = 3; pathCircle(c, f.x, f.y, 0, f.r * (1 - a) + 6); c.stroke(); c.globalAlpha = 1; }
   drawFxGround3(c);   // 撃破の輪・取得の輪（oh_fx.js）
+  drawEdenGround(c);   // エデン：対策の弧・解析完了の波（oh_fx.js）
 
   // 立っているもの：奥から順に描く
   const ents = [];
@@ -166,11 +167,13 @@ function ohDraw3() {
     if (e.spawnT > 0 || e.kind === 'boss') continue;   // ボスの体力は画面の上の棒
     const top = e.kind === 'drone' ? 52 : 78, q = P3(e.x, e.y, top);
     if (e.hp < e.maxhp) { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(q.x - 15, q.y, 30, 4); c.fillStyle = '#ff5a6a'; c.fillRect(q.x - 15, q.y, 30 * Math.max(0, e.hp / e.maxhp), 4); }
-    if (T) { c.font = '500 11px ' + FONT_UI; c.lineWidth = 3; c.strokeStyle = 'rgba(10,10,20,.8)'; c.strokeText(tr(T.foe), q.x, q.y - 4); c.fillStyle = '#ff8a96'; c.fillText(tr(T.foe), q.x, q.y - 4); }
+    if (false && T) { c.font = '500 11px ' + FONT_UI;   // 対策の名前は、敵の正面の紋章（oh_fx.js の drawEdenAir）に置きかえた
+      c.lineWidth = 3; c.strokeStyle = 'rgba(10,10,20,.8)'; c.strokeText(tr(T.foe), q.x, q.y - 4); c.fillStyle = '#ff8a96'; c.fillText(tr(T.foe), q.x, q.y - 4); }
   }
   // ダメージの数字
   for (const d of H.dmgs) { const v = P3(d.x, d.y, d.kind === 'pl' ? 52 : 44); drawDmg(c, d, v.x, v.y); }
   // 文字のポップ
+  drawEdenAir(c);   // エデン：対策の紋章・スキャンの線（oh_fx.js）
   drawLeoHp(c);   // レオの体力は足もとに（oh_fx.js）
   drawMarks(c);   // レーザーのラッシュの照準（oh_fx.js）
   drawPops3(c);   // 戦闘中の文字は、すべて同じ意匠（oh_fx.js）
