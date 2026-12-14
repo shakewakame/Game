@@ -11,7 +11,7 @@
 
 const BOSS = {
   name: '重装警備メカ',
-  hp: 2400, r: 34, speed: 54, keep: 140,
+  hp: 2400, r: 34, speed: 51, keep: 140,
   sweep: { reach: 125, arc: 1.25, windup: 0.75, dmg: 16 },
   ring: { charge: 0.8, n: 14, waves: 2, gap: 0.4, dmg: 7, speed: 230 },
   dash: { aim: 0.9, speed: 640, time: 0.8, dmg: 18, stun: 1.5 },

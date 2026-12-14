@@ -2,7 +2,7 @@
 'use strict';
 
 // ---------- 調整用の数値（ここをいじれば手ごたえが変わる） ----------
-const OP = { speed: 185, hp: 100, r: 12, time: 180 };
+const OP = { speed: 176, hp: 100, r: 12, time: 180 };
 const WEAPON = {
   blade: { name: 'ブレード', range: 80, arc: 1.15, every: 0.42, dmg: 16, push: 14 },
   laser: { name: 'レーザー銃', range: 330, every: 0.13, dmg: 3, speed: 950 },
@@ -30,10 +30,18 @@ const RUSH = {
   endT: 0.35,     // 終わる前の戻り（だんだん速さが戻る）
 };
 const FOE = {
-  drone: { hp: 22, r: 14, speed: 83, keep: 230, charge: 0.78, lock: 0.3, cool: [1.0, 1.8], shotDmg: 7, shotSpeed: 290, spread: 0.24, burst: 0.4 },
-  droid: { hp: 50, r: 16, speed: 77, reach: 58, windup: 0.62, lock: 0.3, arc: 0.8, counter: 0.3, dmg: 12, cool: [0.4, 0.9], lunge: 90, combo: 0.45, feint: 0.45, feintT: 0.32 },
+  drone: { hp: 22, r: 14, speed: 79, keep: 230, charge: 0.78, lock: 0.3, cool: [1.0, 1.8], shotDmg: 7, shotSpeed: 290, spread: 0.24, burst: 0.4 },
+  droid: { hp: 50, r: 16, speed: 73, reach: 58, windup: 0.62, lock: 0.3, arc: 0.8, counter: 0.3, dmg: 12, cool: [0.4, 0.9], lunge: 90, combo: 0.45, feint: 0.3, feintT: 0.32, recover: 0.9, whiff: 1.4, hold: 125 },
   eyeFlash: 0.28,   // 攻撃の直前に目が光る時間
+  openK: 1.5,       // 攻撃のあとの隙（open）に受けるダメージ（何倍か）
+  droneOpen: 0.7,   // ドローン：撃ったあと、止まって冷える時間（隙）
 };
+// 攻撃の順番：同時に攻撃の構え（ため）に入れる敵の数。ほかの敵は間合いの外で待つ
+// 敵が増えても予兆が重なりすぎず、回避の連発ではなく位置取りで捌けるようにする
+const ATK = { base: 1, per: 4, max: 3 };   // 同時の数 = base + 敵の数/per（max まで）
+function atkSlots() { const n = H.enemies.filter(e => e.kind !== 'boss' && e.spawnT <= 0).length; return Math.min(ATK.max, ATK.base + Math.ceil(n / ATK.per)); }
+function attacking() { let n = 0; for (const e of H.enemies) if (e.kind !== 'boss' && (e.st === 'windup' || e.st === 'strike' || e.st === 'charge')) n++; return n; }
+function mayAttack() { return H.rush > 0 || attacking() < atkSlots(); }
 const ARENA = { w: 1400, h: 2200 };
 
 // ---------- エデンの解析（3つの型）。設計書 5-2 ----------
@@ -129,6 +137,7 @@ function ohUpdate(rdt) {
   updatePl(rdt);
   spawnFoes(wdt);
   for (const e of H.enemies) updateFoe(e, wdt);
+  spreadFoes();
   updateShots(wdt, rdt);
   H.enemies = H.enemies.filter(e => e.hp > 0);
   OEDEN.update(rdt);
@@ -241,6 +250,7 @@ function hurtFoe(e, dmg, ang, weapon) {
   if (weapon === 'blade' && OEDEN.is('blade') && e.kind === 'droid' && front && e.st !== 'strike') { k = 0.6; label = 'PARRIED'; }
   if (weapon === 'laser' && OEDEN.is('laser') && e.kind === 'droid' && front) { k = 0.5; label = 'BARRIER'; }
   if (e.kind === 'boss') [k, label] = bossDmgK(e, ang, weapon);
+  else if (e.open > 0) { k *= FOE.openK; if (k >= 1) label = label || 'OPEN'; }   // 攻撃のあとの隙：よく通る
   e.hp -= dmg * k; e.hurt = 0.1; H.stats[weapon]++;
   dmgPop(e.x, e.y, dmg * k, weapon, k < 1);
   if (k > 1) H.dmgs[H.dmgs.length - 1].big = true;
@@ -256,7 +266,7 @@ function hurtFoe(e, dmg, ang, weapon) {
     return;
   }
   // 近接警戒：斬られたドロイドが、すばやく反撃する
-  if (weapon === 'blade' && OEDEN.is('blade') && e.kind === 'droid' && (e.st === 'walk' || e.st === 'recover') && rnd() < 0.45) {
+  if (weapon === 'blade' && OEDEN.is('blade') && e.kind === 'droid' && !(e.open > 0) && (e.st === 'walk' || e.st === 'recover') && rnd() < 0.45) {
     e.st = 'windup'; e.t = FOE.droid.counter; e.counter = true; eyeOn(e);
   }
 }
@@ -281,10 +291,19 @@ function spawnFoes(dt) {
     H.enemies.push(e);
   }
 }
+// 敵どうしが重ならないように、少しずつ押し離す（同じ場所から攻撃が重なって来ないように）
+function spreadFoes() {
+  const L = H.enemies;
+  for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+    const a = L[i], b = L[j]; if (a.kind === 'boss' || b.kind === 'boss' || a.spawnT > 0 || b.spawnT > 0) continue;
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), m = a.r + b.r + 18;
+    if (d > 0.01 && d < m) { const k = (m - d) / d * 0.25; a.x -= dx * k; a.y -= dy * k; b.x += dx * k; b.y += dy * k; }
+  }
+}
 function updateFoe(e, dt) {
   if (e.kind === 'boss') return updateBoss(e, dt);   // oh_boss.js
   const p = H.pl, D = FOE[e.kind];
-  e.hurt = Math.max(0, e.hurt - dt); e.eyeF = Math.max(0, (e.eyeF || 0) - dt); e.bob += dt * 3; e.sideCd = Math.max(0, e.sideCd - dt);
+  e.hurt = Math.max(0, e.hurt - dt); e.open = Math.max(0, (e.open || 0) - dt); e.eyeF = Math.max(0, (e.eyeF || 0) - dt); e.bob += dt * 3; e.sideCd = Math.max(0, e.sideCd - dt);
   if (e.spawnT > 0) { e.spawnT -= dt; return; }
   const dp = Math.hypot(p.x - e.x, p.y - e.y), ang = angTo(e, p);
   const fast = OEDEN.is('evade') ? 1.25 : 1;
@@ -296,10 +315,11 @@ function updateFoe(e, dt) {
     const keep = D.keep * (OEDEN.is('blade') ? 1.4 : 1);
     const want = keep - dp, s = Math.abs(want) > 30 ? Math.sign(want) : 0;
     let mx = -Math.cos(ang) * s - Math.sin(ang) * 0.5 * e.orbit, my = -Math.sin(ang) * s + Math.cos(ang) * 0.5 * e.orbit;
-    const sp = D.speed * fast * (e.st === 'charge' ? 0.2 : 1);
+    const sp = D.speed * fast * (e.st === 'charge' || e.open > 0 ? 0.2 : 1);   // ためているあいだと、撃ったあとの隙は、ほぼ止まる
     e.x += mx * sp * dt; e.y += my * sp * dt; inArena(e, e.r);
     e.t -= dt;
-    if (e.st === 'idle' && e.t <= 0 && dp < 520 && !p.dead) { e.st = 'charge'; e.t = D.charge; e.predict = null; eyeOn(e); }
+    if (e.st === 'idle' && e.t <= 0 && dp < 520 && !p.dead && !mayAttack()) e.t = rr(0.3, 0.6);   // 順番待ち
+    else if (e.st === 'idle' && e.t <= 0 && dp < 520 && !p.dead) { e.st = 'charge'; e.t = D.charge; e.predict = null; eyeOn(e); }
     else if (e.st === 'charge') {
       if (e.t > D.lock) {   // 撃つ直前は向きを固める（ここで横へ動けば、移動だけで避けられる）
         // 回避先予測：動いている向きの先を狙う。回避した直後は、回避の行き先を狙う
@@ -308,7 +328,7 @@ function updateFoe(e, dt) {
         else e.face = ang;
       }
       if (e.t <= 0) {
-        e.st = 'idle'; e.t = rr(...D.cool);
+        e.st = 'idle'; e.t = rr(...D.cool); e.open = FOE.droneOpen;
         // 3方向に撃つ。ときどき、続けて2発を追い撃ちする
         for (const k of [-1, 0, 1]) droneShot(e, e.face + k * D.spread);
         // 回避先予測：覚えた回避の癖の先へ、もう1発置いておく
@@ -326,11 +346,16 @@ function updateFoe(e, dt) {
       // 近接警戒：攻撃のあとは少し下がる
       const back = e.st === 'recover' && OEDEN.is('blade');
       if (back) { e.x -= Math.cos(ang) * D.speed * 0.8 * dt; e.y -= Math.sin(ang) * D.speed * 0.8 * dt; }
+      else if (e.st === 'walk' && e.t <= 0 && !mayAttack() && dp < D.hold + 40) {
+        // 順番待ち：間合い（hold）の外で、レオのまわりをゆっくりまわる
+        const out = dp < D.hold ? -1 : 0;
+        e.x += (-Math.sin(ang) * e.orbit * 0.6 + Math.cos(ang) * out) * D.speed * dt; e.y += (Math.cos(ang) * e.orbit * 0.6 + Math.sin(ang) * out) * D.speed * dt;
+      }
       else if (dp > D.reach - 6) { e.x += Math.cos(ang) * D.speed * fast * dt; e.y += Math.sin(ang) * D.speed * fast * dt; }
       inArena(e, e.r);
       if (e.t <= 0 && e.st === 'recover') { e.st = 'walk'; e.t = rr(...D.cool); }
       // 少し離れていても、踏み込み斬りで届く
-      else if (e.t <= 0 && dp < D.reach + D.lunge && !p.dead) {
+      else if (e.t <= 0 && dp < D.reach + D.lunge && !p.dead && mayAttack()) {
         e.st = 'windup'; e.t = D.windup; e.counter = false; e.combo = 0; e.lock = null; eyeOn(e);
         // 回避先予測：回避が多い相手には、ときどき斬るタイミングをずらす（早めの回避を空振りさせる）
         e.feint = OEDEN.is('evade') && rnd() < D.feint; if (e.feint) e.t += D.feintT;
@@ -349,14 +374,20 @@ function updateFoe(e, dt) {
         const d2 = Math.hypot(p.x - e.x, p.y - e.y);
         e.st = 'strike'; e.t = 0.12;
         H.fx.push({ k: 'arc', x: e.x, y: e.y, a: e.face, t: 0.18, life: 0.18 });
-        if (d2 < D.reach + p.r && Math.abs(angDiff(e.face, angTo(e, p))) < D.arc) hitPl(D.dmg, e.face);
+        e.whiff = !(d2 < D.reach + p.r && Math.abs(angDiff(e.face, angTo(e, p))) < D.arc);
+        if (!e.whiff) hitPl(D.dmg, e.face);
       }
     } else if (e.st === 'strike') {
       e.t -= dt;
       if (e.t <= 0) {
         // 二段斬り：ときどき、すぐもう一度斬る
-        if (e.combo === 0 && !e.counter && rnd() < D.combo) { e.combo = 1; e.st = 'windup'; e.t = 0.3; e.lock = null; e.feint = false; eyeOn(e, 0.8); }
-        else { e.st = 'recover'; e.t = 0.6; }
+        // 二段目は、一段目が当たったときだけ（空振りさせれば、続けて斬られない）
+        if (e.combo === 0 && !e.counter && !e.whiff && rnd() < D.combo) { e.combo = 1; e.st = 'windup'; e.t = 0.3; e.lock = null; e.feint = false; eyeOn(e, 0.8); }
+        else {
+          // 攻撃のあとの隙（open）：空振りすると、長くよろける。誘って空振りさせ、隙を斬る
+          e.st = 'recover'; e.t = e.whiff ? D.whiff : D.recover; e.open = e.t;
+          if (e.whiff) ohPop(e.x, e.y - 30, 'OPEN', '#ecebe8', 0.8);
+        }
       }
     }
   }

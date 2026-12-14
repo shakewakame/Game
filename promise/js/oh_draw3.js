@@ -85,10 +85,13 @@ function ohDraw3() {
     c.fillStyle = '#fff'; c.beginPath(); c.ellipse(q.x, q.y, 7 * q.s, 6 * q.s, 0, 0, 7); c.fill();
     c.fillStyle = '#7fc89a'; c.beginPath(); c.ellipse(q.x, q.y - 2 * q.s, 5 * q.s, 2.5 * q.s, 0, 0, 7); c.fill(); c.globalAlpha = 1;
   }
+  // 予兆：静かな計器の線（oh_fx.js）。いちばん先に当たる攻撃（focus）だけ詳しく、ほかは薄く
+  let focusE = null;
+  for (const e of H.enemies) if ((e.st === 'windup' || e.st === 'charge') && e.kind !== 'boss' && (!focusE || e.t < focusE.t)) focusE = e;
   for (const e of H.enemies) {
-    if (e.kind === 'boss') { bossGround3(c, e); continue; }
-    if (e.kind === 'droid' && e.st === 'windup') drawTeleDroid(c, e, p);   // 予兆：静かな計器の線（oh_fx.js）
-    if (e.kind === 'drone' && e.st === 'charge') drawTeleDrone(c, e);
+    if (e.kind === 'boss') { drawTeleBoss(c, e); continue; }
+    if (e.kind === 'droid' && e.st === 'windup') drawTeleDroid(c, e, p, e === focusE);
+    if (e.kind === 'drone' && e.st === 'charge') drawTeleDrone(c, e, e === focusE);
 
   }
   // 足もとの輪（回避の準備・切り替え）
@@ -148,10 +151,10 @@ function ohDraw3() {
       const A = WEAPON.blade.arc;
       pathCircle(c, f.x, f.y, 16, WEAPON.blade.range - 18, f.a - A, f.a - A + A * 2 * Math.min(1, (1 - a) * 1.6 + 0.2)); c.stroke(); c.shadowBlur = 0;
     } else if (f.k === 'bossArc') {
-      c.globalAlpha = a; c.strokeStyle = '#ff3b4e'; c.shadowColor = '#ff2240'; c.shadowBlur = 16; c.lineWidth = 10 * a + 2;
+      c.globalAlpha = a; c.strokeStyle = 'rgba(170,45,60,.9)'; c.shadowColor = 'rgba(255,255,255,.6)'; c.shadowBlur = 6; c.lineWidth = 6 * a + 1.5;
       pathCircle(c, f.x, f.y, 30, BOSS.sweep.reach, f.a - BOSS.sweep.arc, f.a + BOSS.sweep.arc); c.stroke(); c.shadowBlur = 0;
     } else if (f.k === 'arc') {
-      c.globalAlpha = a; c.strokeStyle = '#ff4b5a'; c.lineWidth = 6; pathCircle(c, f.x, f.y, 18, FOE.droid.reach, f.a - 1, f.a + 1); c.stroke();
+      c.globalAlpha = a; c.strokeStyle = 'rgba(170,45,60,.85)'; c.lineWidth = 3; pathCircle(c, f.x, f.y, 18, FOE.droid.reach, f.a - 1, f.a + 1); c.stroke();
     } else drawFx3(c, f, a);   // 撃破の光・破片・粒、取得の幾何学（oh_fx.js）
     c.globalAlpha = 1;
   }

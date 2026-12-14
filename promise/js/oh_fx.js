@@ -17,6 +17,7 @@ let WHITE = 0;       // 画面の白い光（ボス撃破）
 const _ohUpdate = ohUpdate;
 ohUpdate = function (rdt) {
   _ohUpdate(rdt);
+  updateBullets(rdt);
   for (const l of FX_LATER) { l.t -= rdt; if (l.t <= 0 && !l.done) { l.done = true; l.fn(); } }
   FX_LATER = FX_LATER.filter(l => !l.done);
   for (const f of H.fx) if (f.k === 'part' && f.mag) { (f.tr = f.tr || []).push({ x: f.x, y: f.y }); if (f.tr.length > 7) f.tr.shift(); }
@@ -107,6 +108,7 @@ function strokeSilver(c, w, alpha, draw) {   // 暗い鋼色を下に敷いて�
 }
 function drawFxGround3(c) {
   const p = H.pl;
+  drawOpen(c);
   for (const f of H.fx) {
     const a = Math.max(0, f.t / f.life), u = 1 - a;
     if (f.k === 'kring') {
@@ -121,6 +123,7 @@ function drawFxGround3(c) {
 function drawFx3(c, f, a) {
   const u = 1 - a;
   if (f.k === 'beam' || f.k === 'mline') { drawBeam(c, f, a); return; }
+  if (f.k === 'hbul') { drawBullet(c, f); return; }
   if (f.k === 'kflash') {   // 撃破の瞬間：白い光が一瞬ふくらむ
     const q = P3(f.x, f.y, f.z), r = f.r * q.s * (0.7 + u * 0.6);
     c.save(); c.globalCompositeOperation = 'lighter';
@@ -298,31 +301,76 @@ ohNew = function () { _ohNew2(); END.on = false; };
 
 // ---------- レーザーのラッシュ：止まった世界に照準を刻み、終わりに一斉に撃つ ----------
 // ブレードは「一撃ずつ、すぐ当たる」。レーザーは「刻んで、ためて、最後に一斉」
-const MARK = { perMark: 22, max: 8, gap: 0.035 };   // perMark：印1つのダメージ（装備の倍率がかかる）。gap：一斉射撃の間隔（秒）
+const MARK = { perMark: 22, max: 8, ring: 30, speed0: 260, speed1: 1250, turn0: 4, turn1: 26 };
+// perMark：1発のダメージ（装備の倍率がかかる）。ring：レオのまわりに弾が並ぶ半径。speed・turn：放ったあと、速く・鋭く曲がって敵へ向かう
+// 照準：近い敵から順に、1つずつ刻む（いちばん近い → 2番目 → … → また近い敵へ）。レオの向きは変えない
 function laserMark(p) {
-  // 印の少ない敵から順に刻む（散らしてから重ねる）。同じなら近い敵
   const list = H.enemies.filter(e => e.spawnT <= 0 && e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) - e.r < RUSH.laserReach && (e.marks || 0) < MARK.max);
   if (!list.length) { ohPop(p.x, p.y - 30, 'NO TARGET', '#9aa6bd', 0.5); H.tapCd = 0.25; return; }
-  list.sort((a, b) => (a.marks || 0) - (b.marks || 0) || Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
-  const t = list[0];
-  t.marks = (t.marks || 0) + 1; t.markT = 0.25; H.rushHits++;
-  p.face = angTo(p, t); p.lastAtk = H.t;
-  H.fx.push({ k: 'mline', x: t.x, y: t.y, t: 0.22, life: 0.22 });   // レオから印へ、細い線が一瞬
-  tone('sine', 2400 + Math.min(t.marks, 8) * 140, 2400 + Math.min(t.marks, 8) * 140, 0.04, 0.05); noise(0.02, 0.12, 7000, 4);
-}
-function laserRelease(p, list) {
-  const W = WEAPON.laser, n = list.reduce((a, e) => a + e.marks, 0);
-  ohPop(p.x, p.y - 40, 'RELEASE', '#bfe9ff', 1.3, tr('{0} 連撃', n), true);
-  tone('sine', 900, 1800, 0.25, 0.12); noise(0.3, 0.25, 5200, 1.2);
   list.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
-  list.forEach((e, i) => FX_LATER.push({ t: i * MARK.gap, fn: () => {
-    if (e.hp <= 0) return;
-    H.fx.push({ k: 'beam', x: e.x, y: e.y, t: 0.42, life: 0.42, w: Math.min(1, 0.4 + e.marks * 0.12) });
-    const m = e.marks; e.marks = 0;
-    hurtFoe(e, MARK.perMark * m * GEAR.laserK * GEAR.tapK, angTo(p, e), 'laser');
-    tone('triangle', 1600 + i * 60, 1200, 0.12, 0.05);
-  } }));
-  H.shake = Math.max(H.shake, 3 + Math.min(6, n * 0.3));
+  const t = list[H.rushHits % list.length];   // 1つめはいちばん近い敵、2つめは2番目…と順に
+  t.marks = (t.marks || 0) + 1; t.markT = 0.25; H.rushHits++; p.lastAtk = H.t;
+  H.fx.push({ k: 'mline', x: t.x, y: t.y, t: 0.22, life: 0.22 });   // レオから印へ、細い線が一瞬
+  tone('sine', 2400 + Math.min(H.rushHits, 12) * 90, 2400 + Math.min(H.rushHits, 12) * 90, 0.04, 0.05); noise(0.02, 0.12, 7000, 4);
+}
+// 一斉射撃：スローが終わると、レオのまわりの円に弾が等間隔に並び、上から時計回りに1発ずつ放射状に放たれる。
+// 放たれた弾は外へ広がってから、鋭く曲がって印の敵へ向かう（近い敵の分から順に）
+function laserRelease(p, list) {
+  list.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+  const tg = []; for (const e of list) for (let i = 0; i < e.marks; i++) tg.push(e);
+  for (const e of list) e.marks = 0;
+  const n = tg.length, gap = Math.min(0.05, 0.75 / n);
+  ohPop(p.x, p.y - 40, 'RELEASE', '#bfe9ff', 1.3, tr('{0} 連撃', n), true);
+  H.fx.push({ k: 'kring', x: p.x, y: p.y, r: MARK.ring + 26, t: 0.5, life: 0.5 });
+  tone('sine', 700, 1400, 0.3, 0.1);
+  tg.forEach((e, i) => {
+    const a = -Math.PI / 2 + i * Math.PI * 2 / n;   // 上から時計回り
+    H.fx.push({ k: 'hbul', tgt: e, a, wait: 0.18 + i * gap, i, n, x: p.x, y: p.y, z: 20, sp: 0, bx: 0, by: 0, age: 0, tr: [], t: 4, life: 4 });
+  });
+}
+function updateBullets(rdt) {
+  const p = H.pl;
+  for (const f of H.fx) {
+    if (f.k !== 'hbul' || f.t <= 0) continue;
+    if (f.wait > 0) {   // 放たれる前：レオのまわりの円に並び、ゆっくり回る
+      f.wait -= rdt;
+      f.x = p.x + Math.cos(f.a) * MARK.ring; f.y = p.y + Math.sin(f.a) * MARK.ring;
+      if (f.wait <= 0) { f.sp = MARK.speed0; f.bx = Math.cos(f.a); f.by = Math.sin(f.a); tone('sine', 1300 + f.i * (900 / Math.max(1, f.n)), 1500 + f.i * (900 / Math.max(1, f.n)), 0.06, 0.05); }
+      continue;
+    }
+    f.age += rdt;
+    if (!f.tgt || f.tgt.hp <= 0) f.tgt = nearestFoe(f.x, f.y, 700);   // 狙いが先に倒れたら、近くの敵へ
+    if (!f.tgt) { f.t = Math.min(f.t, 0.25); f.x += f.bx * f.sp * rdt; f.y += f.by * f.sp * rdt; continue; }
+    const want = Math.atan2(f.tgt.y - f.y, f.tgt.x - f.x), cur = Math.atan2(f.by, f.bx);
+    const turn = (MARK.turn0 + f.age * MARK.turn1) * rdt, d = angDiff(cur, want), na = cur + clamp(d, -turn, turn);
+    f.bx = Math.cos(na); f.by = Math.sin(na); f.sp = Math.min(MARK.speed1, f.sp + 2600 * rdt);
+    f.x += f.bx * f.sp * rdt; f.y += f.by * f.sp * rdt;
+    f.tr.push({ x: f.x, y: f.y }); if (f.tr.length > 9) f.tr.shift();
+    if (Math.hypot(f.tgt.x - f.x, f.tgt.y - f.y) < f.tgt.r + 8 || f.age > 1.6) {
+      const e = f.tgt; f.t = 0;
+      H.fx.push({ k: 'kflash', x: e.x, y: e.y, z: 30, r: 26, t: 0.12, life: 0.12 });
+      hurtFoe(e, MARK.perMark * GEAR.laserK * GEAR.tapK, Math.atan2(f.by, f.bx), 'laser');
+      tone('triangle', 2200, 1500, 0.08, 0.05); H.shake = Math.max(H.shake, 2.5);
+    }
+  }
+}
+function drawBullet(c, f) {
+  if (f.wait > 0) {   // 並んで待つ弾：小さなひし形。放たれる直前に明るくなる
+    const q = P3(f.x, f.y, f.z), r = 3.2 * q.s, al = Math.min(1, 0.45 + (0.18 - Math.min(0.18, f.wait)) * 3);
+    strokeSilver(c, 1, al, () => { c.beginPath(); c.moveTo(q.x, q.y - r); c.lineTo(q.x + r, q.y); c.lineTo(q.x, q.y + r); c.lineTo(q.x - r, q.y); c.closePath(); });
+    c.globalAlpha = 1; return;
+  }
+  const q = P3(f.x, f.y, f.z);
+  c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+  for (let i = 1; i < f.tr.length; i++) {   // 光の尾
+    const A = P3(f.tr[i - 1].x, f.tr[i - 1].y, f.z), B = P3(f.tr[i].x, f.tr[i].y, f.z), k = i / f.tr.length;
+    c.globalAlpha = k * 0.8; c.strokeStyle = 'rgba(190,230,255,1)'; c.lineWidth = 3 * k * B.s; c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.stroke();
+  }
+  const g = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, 9 * q.s); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(190,230,255,0)');
+  c.globalAlpha = 1; c.fillStyle = g; c.beginPath(); c.arc(q.x, q.y, 9 * q.s, 0, 7); c.fill();
+  c.restore();
+  c.fillStyle = FXC.steel + '.5)'; c.beginPath(); c.arc(q.x, q.y, 2.6 * q.s, 0, 7); c.fill();
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(q.x, q.y, 1.8 * q.s, 0, 7); c.fill();
 }
 // 照準の印：敵の上に、細いひし形が重なっていく（重ねるほど濃く、多く）
 function drawMarks(c) {
@@ -361,46 +409,97 @@ function drawBeam(c, f, a) {
 
 // ---------- 敵の攻撃の予兆：静かで無機質な、計器の線 ----------
 // 赤く塗りつぶさない。くすんだ紅の細い線が、時間とともに描かれていく。向きが固まる（lock）と線が閉じ、目盛りが刻まれる
-const TELE = { col: 'rgba(150,40,56,', soft: 'rgba(150,40,56,.06)', lockFill: 'rgba(150,40,56,.13)' };
+// 重なり対策：いちばん先に当たる攻撃（focus）だけを詳しく描き、ほかは輪郭だけを薄く描く
+const TELE = { col: 'rgba(150,40,56,', soft: 'rgba(150,40,56,.05)', lockFill: 'rgba(150,40,56,.12)', quiet: 0.45 };
 function teleLine(c, w, al, draw) {   // 下に白い光を薄く敷いて、上にくすんだ紅の細い線（白い床でも、暗い床でも読める）
   c.globalAlpha = al; c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = w + 1.6; draw(); c.stroke();
   c.strokeStyle = TELE.col + '1)'; c.lineWidth = w; draw(); c.stroke(); c.globalAlpha = 1;
 }
-function drawTeleDroid(c, e, p) {
+function teleDia(c, x, y, r, al, fill) {
+  c.globalAlpha = al; c.strokeStyle = TELE.col + '1)'; c.fillStyle = TELE.col + '1)'; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y); c.closePath(); fill ? c.fill() : c.stroke(); c.globalAlpha = 1;
+}
+// 地面の扇：弧が中央から描かれていき、lk で閉じて目盛りが刻まれる（ドロイド・ボスの薙ぎ払い）
+function teleFan(c, x, y, face, R, arc, k, lk, focus) {
+  const a0 = face - arc, a1 = face + arc, q = focus ? 1 : TELE.quiet;
+  c.globalAlpha = q; c.fillStyle = lk ? TELE.lockFill : TELE.soft; pathCircle(c, x, y, 0, R, a0, a1, true); c.fill(); c.globalAlpha = 1;
+  const h = lk ? arc : arc * (0.15 + k * 0.85);
+  teleLine(c, lk ? 1.3 : 0.9, (lk ? 0.95 : 0.35 + k * 0.4) * q, () => pathCircle(c, x, y, 0, R, face - h, face + h));
+  if (!lk || !focus) return;
+  teleLine(c, 0.7, 0.6, () => pathCircle(c, x, y, 0, R * 0.62, a0, a1));
+  teleLine(c, 0.9, 0.85, () => { c.beginPath(); for (const a of [a0, a1]) { const o = P3(x, y, 0), e = P3(x + Math.cos(a) * R, y + Math.sin(a) * R, 0); c.moveTo(o.x, o.y); c.lineTo(e.x, e.y); } });
+  teleLine(c, 0.7, 0.8, () => { c.beginPath(); for (let i = 1; i < 8; i++) { const a = a0 + (a1 - a0) * i / 8, q1 = P3(x + Math.cos(a) * R, y + Math.sin(a) * R, 0), q2 = P3(x + Math.cos(a) * (R - 6), y + Math.sin(a) * (R - 6), 0); c.moveTo(q1.x, q1.y); c.lineTo(q2.x, q2.y); } });
+}
+function drawTeleDroid(c, e, p, focus = true) {
   const D = FOE.droid, tgt = e.lock || p, k = clamp(1 - e.t / (D.windup + (e.feint ? D.feintT : 0)), 0, 1);
   const step = clamp(Math.hypot(tgt.x - e.x, tgt.y - e.y) - D.reach * 0.7, 0, D.lunge);
-  const ax = e.x + Math.cos(e.face) * step, ay = e.y + Math.sin(e.face) * step, R = D.reach + 10, a0 = e.face - D.arc, a1 = e.face + D.arc;
-  const lk = !!e.lock;
-  // 面：ごく薄く。固まると、すこしだけ濃く
-  c.fillStyle = lk ? TELE.lockFill : TELE.soft; pathCircle(c, ax, ay, 0, R, a0, a1, true); c.fill();
-  // 外の弧：まん中から左右へ、時間とともに描かれていく。固まると閉じる
-  const h = lk ? D.arc : D.arc * (0.15 + k * 0.85);
-  teleLine(c, lk ? 1.3 : 0.9, lk ? 0.95 : 0.35 + k * 0.4, () => pathCircle(c, ax, ay, 0, R, e.face - h, e.face + h));
-  if (lk) {
-    teleLine(c, 0.7, 0.6, () => pathCircle(c, ax, ay, 0, R * 0.62, a0, a1));   // 内側の弧
-    // 両脇の線と、外の弧の目盛り（計器のように）
-    teleLine(c, 0.9, 0.85, () => { c.beginPath(); for (const a of [a0, a1]) { const o = P3(ax, ay, 0), q = P3(ax + Math.cos(a) * R, ay + Math.sin(a) * R, 0); c.moveTo(o.x, o.y); c.lineTo(q.x, q.y); } });
-    teleLine(c, 0.7, 0.8, () => { c.beginPath(); for (let i = 1; i < 8; i++) { const a = a0 + (a1 - a0) * i / 8, q1 = P3(ax + Math.cos(a) * R, ay + Math.sin(a) * R, 0), q2 = P3(ax + Math.cos(a) * (R - 6), ay + Math.sin(a) * (R - 6), 0); c.moveTo(q1.x, q1.y); c.lineTo(q2.x, q2.y); } });
-  }
-  if (step > 8) teleLine(c, 0.7, lk ? 0.7 : 0.3, () => line3path(c, [e.x, e.y, 0], [ax, ay, 0]));
-  // 頭の上：小さなひし形の輪郭。固まると中が埋まる
-  const q = P3(e.x, e.y, 84), r = 4 * q.s;
-  c.globalAlpha = 0.5 + k * 0.5; c.strokeStyle = TELE.col + '1)'; c.lineWidth = 1;
-  c.beginPath(); c.moveTo(q.x, q.y - r); c.lineTo(q.x + r, q.y); c.lineTo(q.x, q.y + r); c.lineTo(q.x - r, q.y); c.closePath(); c.stroke();
-  if (lk) { c.fillStyle = TELE.col + '1)'; c.fill(); }
+  const ax = e.x + Math.cos(e.face) * step, ay = e.y + Math.sin(e.face) * step, lk = !!e.lock;
+  teleFan(c, ax, ay, e.face, D.reach + 10, D.arc, k, lk, focus);
+  if (step > 8 && focus) teleLine(c, 0.7, lk ? 0.7 : 0.3, () => line3path(c, [e.x, e.y, 0], [ax, ay, 0]));
+  const q = P3(e.x, e.y, 84);
+  teleDia(c, q.x, q.y, 4 * q.s, (0.5 + k * 0.5) * (focus ? 1 : 0.6), lk);
+}
+// 狙いの線：先へ行くほど消えていく。lk で目盛り。横の2本は短く薄く
+function teleRay(c, x, y, z, a, L, al, lk, ticks) {
+  const A = P3(x, y, z), B = P3(x + Math.cos(a) * L, y + Math.sin(a) * L, z);
+  const g = c.createLinearGradient(A.x, A.y, B.x, B.y);
+  g.addColorStop(0, TELE.col + '1)'); g.addColorStop(0.6, TELE.col + '.8)'); g.addColorStop(1, TELE.col + '0)');
+  const gw = c.createLinearGradient(A.x, A.y, B.x, B.y);
+  gw.addColorStop(0, 'rgba(255,255,255,.55)'); gw.addColorStop(1, 'rgba(255,255,255,0)');
+  c.globalAlpha = al; c.lineWidth = (lk ? 1.1 : 0.7) + 1.6; c.strokeStyle = gw; c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.stroke();
+  c.lineWidth = lk ? 1.1 : 0.7; c.strokeStyle = g; c.stroke();
+  if (ticks) teleLine(c, 0.7, al * 0.8, () => { c.beginPath(); for (let s = 60; s < L * 0.7; s += 60) { const px = x + Math.cos(a) * s, py = y + Math.sin(a) * s, nx = -Math.sin(a) * 4, ny = Math.cos(a) * 4, q1 = P3(px + nx, py + ny, z), q2 = P3(px - nx, py - ny, z); c.moveTo(q1.x, q1.y); c.lineTo(q2.x, q2.y); } });
   c.globalAlpha = 1;
 }
-function drawTeleDrone(c, e) {
-  const D = FOE.drone, k = clamp(1 - e.t / D.charge, 0, 1), lk = e.t <= D.lock, z = 32, L = 420 * (lk ? 1 : 0.2 + k * 0.8);
-  for (const d of [-1, 0, 1]) {
-    const a = e.face + d * D.spread, ex = e.x + Math.cos(a) * L, ey = e.y + Math.sin(a) * L;
-    // 狙いの線：ドローンから静かに伸びていく。固まると先まで届き、等間隔に小さな目盛りが刻まれる
-    teleLine(c, lk ? 1.1 : 0.7, lk ? 0.9 : 0.25 + k * 0.4, () => line3path(c, [e.x, e.y, z], [ex, ey, z]));
-    if (lk) teleLine(c, 0.7, 0.7, () => { c.beginPath(); for (let s = 60; s < L; s += 60) { const x = e.x + Math.cos(a) * s, y = e.y + Math.sin(a) * s, nx = -Math.sin(a) * 4, ny = Math.cos(a) * 4, q1 = P3(x + nx, y + ny, z), q2 = P3(x - nx, y - ny, z); c.moveTo(q1.x, q1.y); c.lineTo(q2.x, q2.y); } });
-    // 線の先の小さなひし形
-    const q = P3(ex, ey, z), r = 3 * q.s;
-    c.globalAlpha = lk ? 0.9 : 0.4; c.fillStyle = TELE.col + '1)';
-    c.beginPath(); c.moveTo(q.x, q.y - r); c.lineTo(q.x + r, q.y); c.lineTo(q.x, q.y + r); c.lineTo(q.x - r, q.y); c.closePath(); c.fill(); c.globalAlpha = 1;
+function drawTeleDrone(c, e, focus = true) {
+  const D = FOE.drone, k = clamp(1 - e.t / D.charge, 0, 1), lk = e.t <= D.lock, z = 32, q = focus ? 1 : TELE.quiet;
+  const L = (lk ? 360 : 80 + k * 280);
+  teleRay(c, e.x, e.y, z, e.face, L, (lk ? 0.95 : 0.3 + k * 0.4) * q, lk, lk && focus);
+  for (const d of [-1, 1]) teleRay(c, e.x, e.y, z, e.face + d * D.spread, L * 0.6, (lk ? 0.6 : 0.2 + k * 0.25) * q, lk, false);
+  const h = P3(e.x, e.y, 52); teleDia(c, h.x, h.y, 3.5 * h.s, (0.5 + k * 0.5) * q, lk);
+}
+
+// ---------- ボスの予兆（同じ静かな計器の線） ----------
+function drawTeleBoss(c, e) {
+  const K = bossK(e), B = BOSS;
+  if (e.st === 'sweep') {   // 薙ぎ払い：大きな扇。最後の3割で閉じて目盛り
+    const k = clamp(1 - e.t / (B.sweep.windup * K), 0, 1);
+    teleFan(c, e.x, e.y, e.face, B.sweep.reach + 10, B.sweep.arc, k, k > 0.7, true);
   }
+  if (e.st === 'aim' || e.st === 'dash') {   // 突進：通り道の両脇に細い線が伸びていく。直前に横の目盛りが刻まれる
+    const k = e.st === 'aim' ? clamp(1 - e.t / (B.dash.aim * K), 0, 1) : 1, L = B.dash.speed * B.dash.time * (0.25 + 0.75 * k);
+    const fx = Math.cos(e.face), fy = Math.sin(e.face), w = e.r + 6, lk = k > 0.7;
+    c.globalAlpha = lk ? 1 : 0.6; c.fillStyle = TELE.soft;
+    const pts = [[e.x - fy * w, e.y + fx * w], [e.x + fx * L - fy * w, e.y + fy * L + fx * w], [e.x + fx * L + fy * w, e.y + fy * L - fx * w], [e.x + fy * w, e.y - fx * w]].map(([a, b]) => P3(a, b, 0));
+    c.beginPath(); pts.forEach((q, i) => i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y)); c.closePath(); c.fill(); c.globalAlpha = 1;
+    for (const sd of [-1, 1]) teleLine(c, lk ? 1.2 : 0.8, lk ? 0.95 : 0.35 + k * 0.4, () => line3path(c, [e.x - fy * w * sd, e.y + fx * w * sd, 0], [e.x + fx * L - fy * w * sd, e.y + fy * L + fx * w * sd, 0]));
+    if (lk) teleLine(c, 0.7, 0.75, () => { c.beginPath(); for (let s = 50; s < L; s += 50) { const q1 = P3(e.x + fx * s - fy * w, e.y + fy * s + fx * w, 0), q2 = P3(e.x + fx * s + fy * w, e.y + fy * s - fx * w, 0); c.moveTo(q1.x, q1.y); c.lineTo(q2.x, q2.y); } });
+    const end = P3(e.x + fx * L, e.y + fy * L, 0); teleDia(c, end.x, end.y, 4 * end.s, lk ? 0.9 : 0.5, lk);
+  }
+  if (e.st === 'ring') {   // 全方位の弾：短い放射の線と、先の小さなひし形
+    for (let i = 0; i < B.ring.n; i++) {
+      const a = i * Math.PI * 2 / B.ring.n + (e.waves % 2 ? Math.PI / B.ring.n : 0);
+      teleLine(c, 0.8, 0.6, () => line3path(c, [e.x + Math.cos(a) * 44, e.y + Math.sin(a) * 44, 0], [e.x + Math.cos(a) * 104, e.y + Math.sin(a) * 104, 0]));
+      const q = P3(e.x + Math.cos(a) * 110, e.y + Math.sin(a) * 110, 0); teleDia(c, q.x, q.y, 2.5 * q.s, 0.7, true);
+    }
+  }
+  for (const s of e.stomps) {   // 踏みつけ：細い円の中で、内側の円がひろがっていく。直前に周りへ目盛り
+    if (s.done) continue;
+    const k = clamp(1 - Math.max(0, s.t) / s.life, 0, 1), R = B.stomp.r;
+    c.fillStyle = TELE.soft; pathCircle(c, s.x, s.y, 0, R); c.fill();
+    teleLine(c, 1, 0.5 + k * 0.45, () => pathCircle(c, s.x, s.y, 0, R));
+    teleLine(c, 0.7, 0.35 + k * 0.4, () => pathCircle(c, s.x, s.y, 0, Math.max(2, R * k)));
+    if (k > 0.7) teleLine(c, 0.7, 0.8, () => { c.beginPath(); for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, q1 = P3(s.x + Math.cos(a) * R, s.y + Math.sin(a) * R, 0), q2 = P3(s.x + Math.cos(a) * (R + 6), s.y + Math.sin(a) * (R + 6), 0); c.moveTo(q1.x, q1.y); c.lineTo(q2.x, q2.y); } });
+    const q = P3(s.x, s.y, 0); teleDia(c, q.x, q.y, 3 * q.s, 0.5 + k * 0.5, k > 0.7);
+  }
+}
+// 攻撃のあとの隙（open）：足もとに、切れ目のある細い白銀の輪
+function drawOpen(c) {
+  for (const e of H.enemies) {
+    if (!(e.open > 0) || e.kind === 'boss' || e.hp <= 0) continue;
+    const al = Math.min(1, e.open / 0.3), R = e.r + 9;
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + H.t * 0.6; strokeSilver(c, 0.9, 0.8 * al, () => pathCircle(c, e.x, e.y, 1, R, a + 0.2, a + Math.PI / 2 - 0.2)); }
+  }
+  c.globalAlpha = 1;
 }
 function line3path(c, a, b) { const A = P3(...a), B = P3(...b); c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); }
