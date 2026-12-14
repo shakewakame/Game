@@ -23,6 +23,7 @@ const ICON = {
   shop: '<path d="M2 4h3l2.5 11h11L21 7H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
   quest: '<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M12 7.5l1.3 2.7 3 .4-2.2 2 .6 2.9-2.7-1.5-2.7 1.5.6-2.9-2.2-2 3-.4z"/>',
   next: '<path d="M9 5l7 7-7 7"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   play: '<path d="M3 5h18v14H3z"/><path d="M10 9v6l5-3z"/>',
   rate: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
@@ -66,8 +67,8 @@ let tab = 'home', boxFilter = 'all';
 // タブの切り替え：前のページがぼやけて消え → 何もない間 → 新しいページが静かに現れる（音は出さない）
 const TAB_FX = { out: 140, blank: 60, in: 170 };   // ミリ秒。onehand.html の #page の transition と合わせる
 let tabSeq = 0;
-function menuShow(t = tab, anim = false) {
-  const changed = t !== tab;
+function menuShow(t = tab, anim = false, force = false) {
+  const changed = t !== tab || force;
   tab = t;
   $('menu').hidden = false;
   $('tabs').innerHTML = TABS.map(([k, n]) => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${svg(k)}<span>${tr(n)}</span></button>`).join('');
@@ -75,6 +76,7 @@ function menuShow(t = tab, anim = false) {
   const fill = () => {
     $('menu').classList.toggle('isHome', tab === 'home');
     $('menu').classList.toggle('isGacha', tab === 'gacha');
+    $('menu').classList.toggle('isBattle', tab === 'battle' && sortieView === 'top');
     $('mtop').innerHTML = tab === 'home' ? '' : pageTitle(tab) + `<span class="tcur">${(TOP_CUR[tab] || []).map(curBox).join('')}</span>`;
     $('menu').classList.toggle('isBox', tab === 'box');
     pg.innerHTML = ({ home: pageHome, box: pageBox, battle: pageBattle, gacha: pageGacha, opt: pageOpt })[tab]();
@@ -218,18 +220,34 @@ function itemSheet(id, keep, view) {
 }
 
 // ---------- 3. 戦闘：ストーリーとサバイバー ----------
+// 出撃タブ：同じ大きさ・同じ決まりの2枚のパネル（背景の絵だけ違う）。ストーリーを押すとステージ選びへ
+let sortieView = 'top';   // 'top' | 'story'
+const MODES = [
+  { k: 'story', no: '01', name: 'ストーリーモード', en: 'STORY MODE', text: '物語を進め、世界の謎を解き明かす。', bg: 'art/bg/story.svg', act: 'data-sview="story"', cta: 'ステージを選ぶ' },
+  { k: 'surv', no: '02', name: 'サバイバーモード', en: 'SURVIVOR MODE', text: '押し寄せる敵を撃退し、限界まで生き残る。', bg: 'art/bg/survivor.svg', act: 'data-surv', cta: '出撃' },
+];
+const mmss = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+function modeInfo(k) {
+  if (k === 'story') { const nx = nextStage(); return nx ? `${tr('次')}　${nx.st.id} ${tr(nx.st.name)}` : tr('続きは制作中'); }
+  return `${tr('最高記録')}　${mmss(SAVE.best.survive || 0)}`;
+}
 function pageBattle() {
-  const best = SAVE.best.survive || 0;
-  return `<div class="mode story"><div class="modeHd"><b>${tr('ストーリー')}</b><small>${tr('1章　終わりの通告')}</small></div>
-    <div class="stages">${STAGES.map((st, i) => {
-      const open = !st.soon && stageOpen(i), done = SAVE.cleared[st.id];
-      const tag = st.soon ? tr('制作中') : !open ? tr('前のステージをクリア') : done ? tr('クリア済み') : `${cIc('dia')}${st.first}`;
-      return `<button class="stage ${st.kind === 'boss' || st.boss ? 'boss' : ''} ${open ? '' : 'lock'} ${done ? 'done' : ''}" ${open ? `data-stage="${i}"` : 'disabled'}>
-        <span class="sid">${st.id}</span><span class="snm">${tr(st.name)}${st.kind === 'boss' || st.boss ? ` <em>BOSS</em>` : ''}</span><span class="stag">${tag}</span></button>`;
-    }).join('')}</div></div>
-  <div class="mode surv"><div class="modeHd"><b>${tr('サバイバー')}</b><small>${tr('3分間、押し寄せる敵から生き残る')}</small></div>
-    <p class="note">${tr('倒した数に応じて装備パーツ。生き残るとボーナス。')}　${tr('最高記録')}：${Math.floor(best / 60)}:${String(best % 60).padStart(2, '0')}</p>
-    <button class="go" data-surv>${tr('出撃')}</button></div>`;
+  if (sortieView === 'story') return pageStory();
+  return `<div class="sortieP">${MODES.map(m => `<button class="mPanel m-${m.k}" ${m.act}>
+    <img class="mBg" src="${m.bg}" alt=""><span class="mShade"></span><span class="frame"></span>
+    <span class="mNo">${m.no}</span><span class="mInfo">${modeInfo(m.k)}</span>
+    <span class="mTx"><b>${tr(m.name)}</b><small>${m.en}</small><i>${tr(m.text)}</i></span>
+    <span class="mGo">${tr(m.cta)}${lnsvg('next', 'sm')}</span></button>`).join('')}</div>`;
+}
+function pageStory() {
+  return `<div class="storyHd"><button class="go small ghost" data-sview="top">${lnsvg('back', 'sm')}${tr('戻る')}</button>
+    <div><b>${tr('ストーリーモード')}</b><small>${tr('1章　終わりの通告')}</small></div></div>
+  <div class="stages">${STAGES.map((st, i) => {
+    const open = !st.soon && stageOpen(i), done = SAVE.cleared[st.id];
+    const tag = st.soon ? tr('制作中') : !open ? tr('前のステージをクリア') : done ? tr('クリア済み') : `${cIc('dia')}${st.first}`;
+    return `<button class="stage ${st.kind === 'boss' || st.boss ? 'boss' : ''} ${open ? '' : 'lock'} ${done ? 'done' : ''}" ${open ? `data-stage="${i}"` : 'disabled'}>
+      <span class="sid">${st.id}</span><span class="snm">${tr(st.name)}${st.kind === 'boss' || st.boss ? ` <em>BOSS</em>` : ''}</span><span class="stag">${tag}</span></button>`;
+  }).join('')}</div>`;
 }
 
 // ---------- 4. ガチャ ----------
@@ -354,7 +372,7 @@ function optBind() {
 document.addEventListener('click', e => {
   const b = e.target.closest('button, [data-close]'); if (!b) return;
   const d = b.dataset;
-  if (d.tab) { unlockAudio(); applyVolume(); menuShow(d.tab, true); return; }
+  if (d.tab) { unlockAudio(); applyVolume(); if (d.tab === 'battle' && (tab !== 'battle' || sortieView !== 'top')) sortieView = 'top'; menuShow(d.tab, true, d.tab === 'battle' && tab === 'battle'); return; }
   if (d.bnext !== undefined) { bannerGo(bannerI + 1); return; }
   if (d.bdot) { bannerGo(+d.bdot); return; }
   if (d.home) { document.querySelectorAll('.hbtn').forEach(x => x.classList.toggle('sel', x === b)); }
@@ -373,6 +391,7 @@ document.addEventListener('click', e => {
   if (d.itemView) { itemSheet(d.itemView, false, true); return; }
   if (d.gclose !== undefined) { ovClose('gres'); return; }
   if (d.stage !== undefined) { startRun({ kind: 'stage', stage: STAGES[+d.stage] }); return; }
+  if (d.sview) { sortieView = d.sview; menuShow('battle', true, true); return; }
   if (d.surv !== undefined) { startRun({ kind: 'survivor' }); return; }
   if (d.lang) { const u = new URL(location.href); u.searchParams.set('lang', d.lang); location.href = u.toString(); return; }
   if (d.wipe !== undefined) { if (confirm(tr('本当に消しますか？ もとに戻せません。'))) { resetGame(); menuShow('home'); } return; }
@@ -401,6 +420,8 @@ Object.assign(EN, {
   '同じ装備が出ると、その装備の強化の上限が {0} 上がります（最大 Lv{1}）。上限が最大のときは装備パーツに変わります。': 'A duplicate raises that item\'s upgrade cap by {0} (max Lv{1}). At the max cap it turns into gear parts.',
   '無料の回数は、毎日0時に戻ります。': 'Free pulls reset at midnight.', '{0} は出ません。': '{0}: not included.',
   'EQUIPMENT': 'EQUIPMENT',
+  'ストーリーモード': 'Story mode', 'サバイバーモード': 'Survivor mode', '物語を進め、世界の謎を解き明かす。': 'Advance the story and uncover the secrets of the world.',
+  '押し寄せる敵を撃退し、限界まで生き残る。': 'Repel the incoming enemies and survive to the limit.', 'ステージを選ぶ': 'Stages', '戻る': 'Back', '次': 'Next',
   '入手順': 'Newest', 'レア度順': 'Rarity', 'この種類の装備は、まだ持っていません。': 'No gear of this type yet.',
   'イベントバナー': 'Event banner', 'メインクエスト': 'Main quest', '1章': 'Ch.1', '続きは制作中': 'More coming soon',
   'お知らせ': 'News', 'ミッション': 'Missions', 'プレゼント': 'Gifts', 'ショップ': 'Shop', '{0}は準備中です': '{0}: coming soon',

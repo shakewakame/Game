@@ -81,14 +81,14 @@ h1{font-family:var(--ft);font-weight:var(--w1);font-size:clamp(22px,7vw,30px);ma
    細い二重線（外はくっきり・内は薄く）／外の線の上辺の右寄りと下辺の左寄りに切れ目／四隅に小さな角の点、左右のまん中に短い線
    中は黒に近い半透明／アイコンは線画1つまで／余白は十分に
    状態：通常／選択（.sel・.on：淡い青）／押下（:active：少し縮んで面が明るく）。ほかに .gold（無料など）・.danger・.ghost */
-.fb,.go{position:relative;border:0;--fl:rgba(255,255,255,.88);--fi:rgba(255,255,255,.26);--fa:rgba(255,255,255,.7);--ff:rgba(6,8,12,.62);
+.fb,.go,.frame{position:relative;border:0;--fl:rgba(255,255,255,.88);--fi:rgba(255,255,255,.26);--fa:rgba(255,255,255,.7);--ff:rgba(6,8,12,.62);
   background:linear-gradient(var(--fl),var(--fl)) left top/64% 1px no-repeat,linear-gradient(var(--fl),var(--fl)) right top/28% 1px no-repeat,
     linear-gradient(var(--fl),var(--fl)) right bottom/64% 1px no-repeat,linear-gradient(var(--fl),var(--fl)) left bottom/28% 1px no-repeat,
     linear-gradient(var(--fl),var(--fl)) left top/1px 100% no-repeat,linear-gradient(var(--fl),var(--fl)) right top/1px 100% no-repeat,
     linear-gradient(var(--ff),var(--ff));
   transition:transform .12s ease-out,color .15s}
-.fb::before,.go::before{content:"";position:absolute;inset:3px;border:1px solid var(--fi);pointer-events:none}
-.fb::after,.go::after{content:"";position:absolute;inset:-2px -6px;pointer-events:none;
+.fb::before,.go::before,.frame::before{content:"";position:absolute;inset:3px;border:1px solid var(--fi);pointer-events:none}
+.fb::after,.go::after,.frame::after{content:"";position:absolute;inset:-2px -6px;pointer-events:none;
   background:linear-gradient(var(--fa),var(--fa)) 5px 1px/3px 3px no-repeat,linear-gradient(var(--fa),var(--fa)) calc(100% - 5px) 1px/3px 3px no-repeat,
     linear-gradient(var(--fa),var(--fa)) 5px calc(100% - 1px)/3px 3px no-repeat,linear-gradient(var(--fa),var(--fa)) calc(100% - 5px) calc(100% - 1px)/3px 3px no-repeat,
     linear-gradient(var(--fa),var(--fa)) 0 50%/5px 1px no-repeat,linear-gradient(var(--fa),var(--fa)) 100% 50%/5px 1px no-repeat}
@@ -166,13 +166,10 @@ h1{font-family:var(--ft);font-weight:var(--w1);font-size:clamp(22px,7vw,30px);ma
 .fx{display:flex;flex-direction:column;border:1px solid var(--line)}.fx div{display:flex;justify-content:space-between;padding:var(--s2) var(--s3);font-size:var(--f1);border-top:1px solid var(--line)}.fx div:first-child{border-top:0}.fx b{color:#9fffc0}
 .gres h3{margin:0;font-size:var(--f3);text-align:center}
 /* 戦闘 */
-.mode{background:var(--panel);border:1px solid var(--line);border-top:1px solid var(--blue);padding:var(--s3);display:flex;flex-direction:column;gap:var(--s2)}
-.modeHd{display:flex;flex-direction:column}.modeHd small{color:var(--dim)}
-.mode.surv{border-top-color:var(--gold)}.mode.surv .go{align-self:center}
 .stages{display:flex;flex-direction:column;border:1px solid var(--line)}
 .stage{display:flex;align-items:center;gap:var(--s3);background:transparent;border:0;border-top:1px solid var(--line);padding:var(--s2) var(--s3);min-height:44px;color:#fff;font:var(--w2) var(--f2) var(--fu);letter-spacing:var(--ls);cursor:pointer;text-align:left}
 .stages .stage:first-child{border-top:0}
-.stage .sid{font-variant-numeric:tabular-nums;color:#8fe6ff;min-width:34px;font-size:var(--f1)}.stage .snm{flex:1;white-space:nowrap}.stage .stag{font-size:var(--f0);color:var(--dim)}
+.stage .sid{font-variant-numeric:tabular-nums;color:#8fe6ff;min-width:34px;font-size:var(--f1)}.stage .snm{flex:1;white-space:nowrap}.stage .stag{font-size:var(--f0);color:var(--dim);white-space:nowrap;letter-spacing:.06em}
 .stage em{font-style:normal;font-size:var(--f0);border:1px solid #ff4b5a;color:#ff8a96;padding:0 var(--s1);margin-left:var(--s1);letter-spacing:.08em}
 .stage.boss{border-left:2px solid #ff4b5a}.stage.lock{opacity:.4;cursor:default}.stage.done .stag{color:#9fffc0}
 /* 整備室（ガチャ） */
@@ -325,6 +322,29 @@ h1{font-family:var(--ft);font-weight:var(--w1);font-size:clamp(22px,7vw,30px);ma
 .rhd .rar{background:var(--rc);color:#0b0f18;padding:0 var(--s1);font-size:var(--f0)}.rhd b{font-size:var(--f1)}
 .rit{display:flex;justify-content:space-between;align-items:center;padding:var(--s1) var(--s3);font-size:var(--f1)}.rit b{font-variant-numeric:tabular-nums;color:#cfd6e4}
 .rit .ic{width:14px;height:14px;margin-right:var(--s2);vertical-align:-2px;color:var(--dim)}
+/* ===== 出撃：2枚のパネル（同じ大きさ・同じ決まり。背景の絵だけ違う） ===== */
+.sortieP{flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--s4);padding:var(--s1) 6px var(--s2)}
+#menu.isBattle #page{overflow:hidden}
+.mPanel{position:relative;flex:1;min-height:0;display:block;padding:0;border:0;background:#05070c;color:#fff;text-align:left;cursor:pointer;overflow:visible;transition:transform .12s ease-out;font-family:var(--fu)}
+.mBg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .6s ease-out}
+.mShade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,7,12,.88) 0%,rgba(5,7,12,.55) 48%,rgba(5,7,12,.1) 100%),linear-gradient(transparent 55%,rgba(5,7,12,.6))}
+.mPanel .frame{position:absolute;inset:0;--ff:transparent;pointer-events:none}
+.mNo{position:absolute;left:var(--s4);top:var(--s3);font-family:var(--ft);font-weight:var(--w1);font-size:var(--f5);letter-spacing:.1em;line-height:1;color:rgba(255,255,255,.9)}
+.mNo::after{content:"";display:block;width:28px;height:1px;margin-top:var(--s2);background:#fff}
+.mInfo{position:absolute;right:var(--s4);top:var(--s3);font-size:var(--f0);letter-spacing:var(--ls);color:#cfd6e4;background:rgba(5,7,12,.55);padding:2px var(--s2);white-space:nowrap}
+.mTx{position:absolute;left:var(--s4);right:var(--s4);bottom:var(--s4);display:flex;flex-direction:column;gap:2px}
+.mTx b{font-family:var(--ft);font-weight:var(--w1);font-size:var(--f4);letter-spacing:var(--ls2);line-height:1.3}
+.mTx small{font-size:9px;letter-spacing:.32em;color:#cfd6e4}
+.mTx i{font-style:normal;font-size:var(--f1);color:#e9eef7;margin-top:var(--s2);max-width:58%}
+.mGo{position:absolute;right:var(--s4);bottom:var(--s4);display:flex;align-items:center;gap:var(--s1);font-size:var(--f1);letter-spacing:var(--ls2);padding:var(--s1) var(--s2) var(--s1) var(--s3);border-bottom:1px solid #fff}
+.m-story .mGo{border-color:#bff3ff}.m-surv .mGo{border-color:#ff8a96}
+.m-surv .mNo::after{background:#ff6b7a}.m-story .mNo::after{background:#9fe9ff}
+.mPanel:active{transform:scale(.985)}.mPanel:active .frame{--ff:rgba(255,255,255,.08);--fi:rgba(255,255,255,.6)}
+.mPanel:active .mBg{transform:scale(1.03)}
+/* ストーリーのステージ選び */
+.storyHd{display:flex;align-items:center;gap:var(--s4);padding:var(--s1) 6px var(--s2)}
+.storyHd .go{min-height:36px;display:flex;align-items:center;gap:var(--s1)}
+.storyHd div{display:flex;flex-direction:column;line-height:1.4}.storyHd b{font-family:var(--ft);font-weight:var(--w1);font-size:var(--f3);letter-spacing:var(--ls2)}.storyHd small{font-size:var(--f0);color:var(--dim)}
 /* 重ねて出す画面：暗幕はフェード、中身は下からすっと上がる */
 .ov{opacity:0;transition:opacity .2s ease}
 .ov.open{opacity:1}
