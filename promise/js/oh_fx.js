@@ -19,6 +19,7 @@ ohUpdate = function (rdt) {
   _ohUpdate(rdt);
   for (const l of FX_LATER) { l.t -= rdt; if (l.t <= 0 && !l.done) { l.done = true; l.fn(); } }
   FX_LATER = FX_LATER.filter(l => !l.done);
+  for (const f of H.fx) if (f.k === 'part' && f.mag) { (f.tr = f.tr || []).push({ x: f.x, y: f.y }); if (f.tr.length > 7) f.tr.shift(); }
   for (const f of H.fx) if (f.vz !== undefined) {   // 宙を舞う破片と粒：重さで落ちて、床で少し跳ねる
     f.z += f.vz * rdt; f.vz -= (f.g || 420) * rdt; f.rot += f.vr * rdt;
     if (f.z < 1) { f.z = 1; f.vz = Math.abs(f.vz) * 0.25; }
@@ -61,11 +62,19 @@ function killFx(e, boss = false) {
   } });
 }
 
-// ---------- パーツ取得：レオの足もとに、ひし形と円環と光の線が一瞬ひらく ----------
+// ---------- パーツ取得：光の粒が胸に溶けこみ、蛍のように静かに昇って消える ----------
+// 吸い寄せられるパーツには、細い光の尾がつく（描くのは drawFx3）
 function pickFx() {
-  const f = H.fx.find(f => f.k === 'pick' && f.t > f.life - 0.12);
-  if (f) { f.n = Math.min(3, f.n + 1); return; }   // 一度にたくさん拾っても、重ねすぎない
-  H.fx.push({ k: 'pick', t: 0.5, life: 0.5, n: 1, rot: rr(0, 0.8) });
+  const young = H.fx.find(f => f.k === 'glow' && f.t > f.life - 0.12);
+  if (!young) H.fx.push({ k: 'glow', t: 0.4, life: 0.4 });
+  else young.t = young.life;   // 続けて拾うあいだは、胸の光が保たれる
+  const n = H.fx.filter(f => f.k === 'mote').length;
+  if (n > 18) return;
+  for (let i = 0; i < (young ? 1 : 2); i++) {
+    const a = rr(0, 6.28), r = rr(4, 12), life = rr(1.0, 1.6);
+    H.fx.push({ k: 'mote', x: H.pl.x + Math.cos(a) * r, y: H.pl.y + Math.sin(a) * r, z: rr(16, 30), vz: rr(18, 30), g: -8, rot: 0, vr: 0,
+      ph: rr(0, 6.28), sw: rr(4, 9), t: life, life });
+  }
 }
 
 // ---------- スロー突入：空間が一瞬「プチュン」と断ち切られる ----------
@@ -103,10 +112,6 @@ function drawFxGround3(c) {
     if (f.k === 'kring') {
       const r = f.r * (1 - Math.pow(a, 3)) + 4;
       strokeSilver(c, f.thin ? 0.7 : 1.1, a * 0.9, () => pathCircle(c, f.x, f.y, 1, r));
-    } else if (f.k === 'pick' && !p.dead) {
-      const e = 1 - Math.pow(a, 2.2), al = a * (0.55 + f.n * 0.15);
-      strokeSilver(c, 0.9, al, () => pathCircle(c, p.x, p.y, 1, 12 + e * 30));
-      strokeSilver(c, 0.6, al * 0.7, () => pathCircle(c, p.x, p.y, 1, 8 + e * 46, f.rot, f.rot + 4.4));
     }
   }
   c.globalAlpha = 1;
@@ -148,16 +153,29 @@ function drawFx3(c, f, a) {
       c.beginPath(); c.moveTo(q.x + Math.cos(ang) * 18 * q.s, q.y + Math.sin(ang) * 18 * q.s); c.lineTo(q.x + Math.cos(ang) * l, q.y + Math.sin(ang) * l * 0.8); c.stroke();
     }
     c.restore();
-  } else if (f.k === 'pick' && !H.pl.dead) {   // 取得：ひし形・円環・光の線が、一瞬ひらいて消える
-    const p = H.pl, q = P3(p.x, p.y, 24), s = q.s, e = 1 - Math.pow(a, 2.4), al = a * (0.6 + f.n * 0.13);
-    const d = (10 + e * 22) * s, R = (6 + e * 30) * s;
-    const dia = () => { c.beginPath(); for (let i = 0; i < 4; i++) { const g = f.rot + e * 0.7 + i * Math.PI / 2; c.lineTo(q.x + Math.cos(g) * d, q.y + Math.sin(g) * d * 0.9); } c.closePath(); };
-    strokeSilver(c, 0.9, al, dia);
-    strokeSilver(c, 0.6, al * 0.75, () => { c.beginPath(); c.arc(q.x, q.y, R, f.rot, f.rot + 5.2); });
-    // 細い光の線（6本）
-    strokeSilver(c, 0.6, al, () => { c.beginPath(); for (let i = 0; i < 6; i++) { const g = f.rot + 0.26 + i * Math.PI / 3, r0 = (8 + e * 22) * s, r1 = (12 + e * 44) * s; c.moveTo(q.x + Math.cos(g) * r0, q.y + Math.sin(g) * r0 * 0.9); c.lineTo(q.x + Math.cos(g) * r1, q.y + Math.sin(g) * r1 * 0.9); } });
-    c.globalAlpha = al; c.fillStyle = '#fff';
-    for (let i = 0; i < 4; i++) { const g = f.rot + e * 0.7 + i * Math.PI / 2; c.fillRect(q.x + Math.cos(g) * d - 1, q.y + Math.sin(g) * d * 0.9 - 1, 2, 2); }
+  } else if (f.k === 'glow' && !H.pl.dead) {   // 胸に溶ける、やわらかな光
+    const q = P3(H.pl.x, H.pl.y, 24), r = (14 + u * 10) * q.s;
+    c.save(); c.globalCompositeOperation = 'lighter';
+    const g = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, r);
+    g.addColorStop(0, `rgba(235,248,255,${0.55 * a})`); g.addColorStop(0.4, `rgba(170,225,255,${0.22 * a})`); g.addColorStop(1, 'rgba(150,210,255,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(q.x, q.y, r, 0, 7); c.fill(); c.restore();
+  } else if (f.k === 'mote') {   // 蛍のような光の粒：ゆらぎながら昇り、ゆっくり消える
+    const sway = Math.sin(f.ph + (f.life - f.t) * 3.2) * f.sw;
+    const q = P3(f.x + sway, f.y, f.z), s = q.s;
+    const al = Math.min(1, (f.life - f.t) / 0.15) * Math.pow(a, 0.7) * (0.75 + 0.25 * Math.sin(f.ph * 3 + f.t * 9));
+    c.save(); c.globalCompositeOperation = 'lighter';
+    const g = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, 6 * s);
+    g.addColorStop(0, `rgba(225,245,255,${0.6 * al})`); g.addColorStop(1, 'rgba(160,215,255,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(q.x, q.y, 6 * s, 0, 7); c.fill(); c.restore();
+    c.globalAlpha = al; c.fillStyle = FXC.steel + '.45)'; c.beginPath(); c.arc(q.x, q.y, 2.4 * s, 0, 7); c.fill();
+    c.fillStyle = '#f4fbff'; c.beginPath(); c.arc(q.x, q.y, 1.6 * s, 0, 7); c.fill();
+  } else if (f.k === 'part' && f.tr && f.tr.length > 1) {   // 吸い寄せられるパーツの、細い光の尾
+    c.lineCap = 'round';
+    for (let i = 1; i < f.tr.length; i++) {
+      const A = P3(f.tr[i - 1].x, f.tr[i - 1].y, 6), B = P3(f.tr[i].x, f.tr[i].y, 6), k = i / f.tr.length;
+      c.globalAlpha = k * 0.7; c.strokeStyle = 'rgba(200,235,255,1)'; c.lineWidth = 2.2 * k * B.s;
+      c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.stroke();
+    }
   }
   c.globalAlpha = 1;
 }
@@ -194,6 +212,7 @@ function drawFxScreen(c) {
     for (let i = 0; i < 12; i++) { const g = i * Math.PI / 6 + 0.13, r0 = big * 0.6 * (1 - e) + 14, r1 = r0 + 40 * a; c.moveTo(X + Math.cos(g) * r0, Y + Math.sin(g) * r0); c.lineTo(X + Math.cos(g) * r1, Y + Math.sin(g) * r1); }
     c.stroke(); c.restore();
   }
+  drawEnd(c);
   if (WHITE > 0) { c.fillStyle = `rgba(245,248,255,${Math.min(0.8, WHITE)})`; c.fillRect(0, 0, OW, OH); }
 }
 
@@ -231,3 +250,47 @@ function drawBattleText(c, x, y, q, size = 14) {
 function drawPops3(c) {
   for (const q of H.pops) { const v = P3(q.x, q.y, 56); drawBattleText(c, v.x, v.y, q, q.big ? 17 : 13); }
 }
+
+// ---------- 戦いの終わり：すぐ結果へ切り替えず、短い演出をはさむ ----------
+// kind：'clear'（ステージ・サバイバー）/ 'boss'（ボスはすでに砕ける演出があるので、短く）/ 'dead'
+const END = { on: false, t: 0, life: 0, kind: '', text: '', sub: '' };
+function endFx(kind, text, sub) {
+  Object.assign(END, { on: true, t: 0, life: kind === 'boss' ? 0.8 : kind === 'dead' ? 1.7 : 2.1, kind, text, sub });
+  if (kind === 'clear') {   // 残りの敵は、静かにすべて砕ける。弾も消える
+    H.enemies.forEach((e, i) => FX_LATER.push({ t: 0.05 + i * 0.06, fn: () => killFx(e) }));
+    H.enemies = []; H.shots = [];
+    WHITE = 0.35;
+    tone('sine', 880, 880, 1.6, 0.06); tone('sine', 1320, 1320, 1.4, 0.05, 0.12); tone('sine', 1760, 1760, 1.2, 0.035, 0.24);   // 澄んだ和音
+  } else if (kind === 'dead') tone('sine', 330, 160, 1.4, 0.12);
+}
+// 終わりの演出のあいだの更新（ゲームは止まり、演出だけが進む）
+function ohEndUpdate(rdt) {
+  END.t += rdt;
+  for (const f of H.fx) { f.t -= rdt; if (f.vx !== undefined) { f.x += f.vx * rdt; f.y += f.vy * rdt; f.vx *= 0.9; f.vy *= 0.9; } }
+  H.fx = H.fx.filter(f => f.t > 0);
+  for (const q of H.pops) { q.t -= rdt; q.y -= rdt * 26; } H.pops = H.pops.filter(q => q.t > 0);
+  for (const d of H.dmgs) d.t -= rdt; H.dmgs = H.dmgs.filter(d => d.t > 0);
+  H.shake = Math.max(0, H.shake - rdt * 30); H.flash = Math.max(0, H.flash - rdt * 3);
+  ohUpdate(rdt);   // H.over なので本体は止まったまま。あとから起こす演出・破片・光だけが進む
+  return END.t >= END.life;
+}
+function drawEnd(c) {
+  if (!END.on) return;
+  const u = Math.min(1, END.t / END.life);
+  if (END.kind === 'dead') {   // 色が沈み、まわりから暗くなる
+    const g = c.createRadialGradient(OW / 2, OH / 2, Math.min(OW, OH) * 0.2, OW / 2, OH / 2, Math.max(OW, OH) * 0.7);
+    g.addColorStop(0, `rgba(10,8,14,${0.25 * u})`); g.addColorStop(1, `rgba(10,8,14,${0.85 * u})`);
+    c.fillStyle = g; c.fillRect(0, 0, OW, OH);
+  }
+  if (!END.text) return;
+  // 細い線が左から右へ走り、そのあとに文字が静かにあらわれる
+  const y = OH * 0.42, k = Math.min(1, END.t / 0.45), e = 1 - Math.pow(1 - k, 3);
+  c.save(); c.globalCompositeOperation = END.kind === 'dead' ? 'source-over' : 'lighter';
+  const lg = c.createLinearGradient(0, 0, OW, 0);
+  lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(Math.max(0.01, e * 0.9), 'rgba(255,255,255,.9)'); lg.addColorStop(Math.min(1, e * 0.9 + 0.1), 'rgba(255,255,255,0)');
+  c.globalAlpha = 1 - Math.max(0, (END.t - 0.6) / 0.6); if (c.globalAlpha > 0) { c.fillStyle = lg; c.fillRect(0, y - 26, OW, 1); c.fillRect(0, y + 34, OW, 1); }
+  c.restore();
+  if (END.t > 0.25) drawBattleText(c, OW / 2, y, { text: END.text, sub: END.sub, col: END.kind === 'dead' ? '#e07a86' : '#ecebe8', life: 99, t: 99 - (END.t - 0.25) }, 22);
+}
+const _ohNew2 = ohNew;
+ohNew = function () { _ohNew2(); END.on = false; };

@@ -125,17 +125,25 @@ function ohDraw() {
 }
 
 // ダメージの数字（画面の座標 sx, sy）。出た瞬間に少し大きく、上へ浮いて消える
+// ダメージの数字：戦闘中の文字と同じ意匠（細い字・広い字間・下に細い線）。出るとき字間が締まり、静かに昇って消える
 function drawDmg(c, d, sx, sy) {
-  const a = d.t / d.life, age = 1 - a;
-  const pop = age < 0.12 ? 1.35 - age * 2.9 : 1;
-  const size = (d.kind === 'pl' ? 20 : d.big ? 19 : 14) * pop;
-  const col = d.kind === 'pl' ? '#ff4b5a' : d.weak ? '#9fd8ff' : d.big ? '#ffffff' : '#ffe9a0';
-  c.globalAlpha = Math.min(1, a * 2.5);
-  c.font = `500 ${size}px ${FONT_UI}`; c.textAlign = 'center';
-  c.lineWidth = 4; c.strokeStyle = d.kind === 'pl' ? 'rgba(40,0,8,.9)' : 'rgba(10,14,24,.85)';
-  const y = sy - age * 34, text = (d.kind === 'pl' ? '-' : '') + d.v;
-  c.strokeText(text, sx, y); c.fillStyle = col; c.fillText(text, sx, y);
-  c.globalAlpha = 1;
+  const a = d.t / d.life, age = 1 - a, pl = d.kind === 'pl';
+  const inA = Math.min(1, age / 0.14), ease = 1 - Math.pow(1 - inA, 3);
+  const size = pl ? 18 : d.big ? 17 : 13;
+  const col = pl ? '#f2b4bc' : d.weak ? 'rgba(196,204,216,.8)' : d.big ? '#ffffff' : '#e8e6e0';
+  const sp = size * (0.12 + (1 - ease) * 0.35), y = sy - age * 22, text = (pl ? '−' : '') + d.v;
+  c.save(); c.globalAlpha = Math.min(inA, a * 2.2);
+  c.font = `300 ${size}px ${FONT_UI}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.shadowColor = 'rgba(8,10,16,.95)'; c.shadowBlur = 6;   // 白い床でも読めるように、やわらかな暗がり（2度重ねる）
+  c.fillStyle = col;
+  for (let n = 0; n < 2; n++) { if (typeof drawSpaced === 'function') drawSpaced(c, text, sx, y, sp); else c.fillText(text, sx, y); }
+  c.shadowBlur = 0;
+  if (d.big || pl) {   // 大きな一撃と、受けた傷には、下に細い線とひし形
+    const w = (size * 0.9 + text.length * size * 0.35) * ease;
+    c.fillStyle = pl ? '#e07a86' : 'rgba(236,235,232,.85)'; c.fillRect(sx - w / 2, y + size * 0.72, w, 1);
+    c.save(); c.translate(sx, y + size * 0.72 + 0.5); c.rotate(Math.PI / 4); c.fillRect(-1.6, -1.6, 3.2, 3.2); c.restore();
+  }
+  c.restore();
 }
 
 function drawLeoTop(c, p) {

@@ -7,7 +7,7 @@ const WEAPON = {
   blade: { name: 'ブレード', range: 80, arc: 1.15, every: 0.42, dmg: 16, push: 14 },
   laser: { name: 'レーザー銃', range: 330, every: 0.13, dmg: 3, speed: 950 },
 };
-const DODGE = { time: 0.17, speed: 720, inv: 0.24, lag: 0.12, cool: 0.55, just: 0.14, near: 0.4, nearR: 16 };
+const DODGE = { time: 0.17, speed: 720, inv: 0.24, lag: 0.12, cool: 0.75, just: 0.14, near: 0.4, nearR: 16 };
 // near：この秒数のうちに当たるはずだった攻撃を、フリックで避けたらジャスト回避。nearR：当たり判定に足す余裕（px）
 // パーツ：倒したロボットから落ちる。近づくと吸い寄せられて拾える。集めると整備室で装備を組み立てられる（oh_meta.js）
 // value：拾った1つが装備パーツいくつになるか
@@ -24,12 +24,14 @@ const RUSH = {
   atkK: 0.4,      // 自動攻撃の間隔（ふつうの何倍か）
   tapDmg: 1.5,    // タップ攻撃のダメージ（ふつうの何倍か）
   tapGap: 0.07,   // タップ攻撃の最小の間隔（秒）
-  warp: 240,      // ブレード：この距離までの敵へ、一瞬で踏み込んで斬る
+  warp: 420,      // ブレード：この距離までの敵へ、一瞬で踏み込んで斬る（画面に映る敵ならほぼ届く）
+  laserReach: 480, // レーザー：この距離までの敵を狙う
+  tapBuf: 2,      // 間隔より速く連打した分を、いくつまで覚えておくか
   endT: 0.35,     // 終わる前の戻り（だんだん速さが戻る）
 };
 const FOE = {
-  drone: { hp: 22, r: 14, speed: 83, keep: 230, charge: 0.55, cool: [1.0, 1.8], shotDmg: 7, shotSpeed: 340, spread: 0.24, burst: 0.4 },
-  droid: { hp: 50, r: 16, speed: 77, reach: 58, windup: 0.42, counter: 0.3, dmg: 12, cool: [0.4, 0.9], lunge: 90, combo: 0.45 },
+  drone: { hp: 22, r: 14, speed: 83, keep: 230, charge: 0.6, lock: 0.24, cool: [1.0, 1.8], shotDmg: 7, shotSpeed: 290, spread: 0.24, burst: 0.4 },
+  droid: { hp: 50, r: 16, speed: 77, reach: 58, windup: 0.48, lock: 0.24, arc: 0.8, counter: 0.3, dmg: 12, cool: [0.4, 0.9], lunge: 90, combo: 0.45, feint: 0.45, feintT: 0.32 },
   eyeFlash: 0.28,   // 攻撃の直前に目が光る時間
 };
 const ARENA = { w: 1400, h: 2200 };
@@ -38,7 +40,7 @@ const ARENA = { w: 1400, h: 2200 };
 const OH_TYPES = {
   blade: { name: 'ブレード型', foe: '近接警戒', foeLong: '反撃し、距離をとる', col: '#7fe8ff' },
   laser: { name: 'レーザー型', foe: '射撃対策', foeLong: '横に避け、障壁で弱める', col: '#ffd36b' },
-  evade: { name: '回避型', foe: '回避先予測', foeLong: '避ける先を読んで撃つ', col: '#c9a6ff' },
+  evade: { name: '回避型', foe: '回避先予測', foeLong: '回避の癖を読んで撃ち、斬るタイミングをずらす', col: '#c9a6ff' },
 };
 const OH_KEYS = ['blade', 'laser', 'evade'];
 const OH_W = { dodge: ['evade', 1.6], just: ['evade', 1.0] };
@@ -92,9 +94,10 @@ function ohNew() {
   H = {
     t: 0, parts: 0, mode: 'survive', time: OP.time, foeMax: 0, foeGap: 0, bossDown: 0, rush: 0, rushHits: 0, tapCd: 0, shake: 0, flash: 0, over: false, spawnT: 1.2,
     pl: { x: ARENA.w / 2, y: ARENA.h / 2, r: OP.r, vx: 0, vy: 0, face: -Math.PI / 2, hp: OP.hp + GEAR.hp, maxhp: OP.hp + GEAR.hp, weapon: 'blade', cd: 0, lastAtk: -9,
-          dodge: 0, dodgeCd: 0, lag: 0, dodgeAt: -9, dx: 0, dy: -1, inv: 0, justDone: false, swing: 0, swingFace: 0, swapT: 0, dead: false },
+          dodge: 0, dodgeCd: 0, readyT: 0, lag: 0, dodgeAt: -9, dx: 0, dy: -1, inv: 0, justDone: false, swing: 0, swingFace: 0, swapT: 0, dead: false },
     enemies: [], shots: [], fx: [], pops: [], dmgs: [],
-    stats: { kills: 0, dodges: 0, justs: 0, swaps: 0, hits: 0, blade: 0, laser: 0 },
+    stats: { kills: 0, dodges: 0, justs: 0, swaps: 0, hits: 0, blade: 0, laser: 0, chain: 0 },
+    habit: { left: 0, right: 0, back: 0 },   // 回避の癖（いちばん近い敵から見て、どちらへ避けたか）。エデンの回避先予測が使う
   };
   OEDEN.reset();
 }
@@ -126,7 +129,7 @@ function ohUpdate(rdt) {
   updatePl(rdt);
   spawnFoes(wdt);
   for (const e of H.enemies) updateFoe(e, wdt);
-  updateShots(wdt);
+  updateShots(wdt, rdt);
   H.enemies = H.enemies.filter(e => e.hp > 0);
   OEDEN.update(rdt);
   for (const f of H.fx) { f.t -= rdt; if (f.vx !== undefined) { f.x += f.vx * rdt; f.y += f.vy * rdt; f.vx *= 0.9; f.vy *= 0.9; } }
@@ -143,7 +146,9 @@ function ohUpdate(rdt) {
 function updatePl(dt) {
   const p = H.pl;
   if (p.dead) return;
-  p.inv = Math.max(0, p.inv - dt); p.dodgeCd = Math.max(0, p.dodgeCd - dt); p.lag = Math.max(0, p.lag - dt);
+  const wasCd = p.dodgeCd > 0; p.readyT = Math.max(0, p.readyT - dt);
+  p.inv = Math.max(0, p.inv - dt); p.dodgeCd = Math.max(0, p.dodgeCd - dt);
+  if (wasCd && p.dodgeCd <= 0) { p.readyT = 0.35; tone('sine', 2100, 2300, 0.06, 0.035); }   // 回避の準備ができた：足もとの輪が光る p.lag = Math.max(0, p.lag - dt);
   p.swing = Math.max(0, p.swing - dt); p.swapT = Math.max(0, p.swapT - dt);
   // 入力
   let mx = GES.mx, my = GES.my;
@@ -160,7 +165,7 @@ function updatePl(dt) {
     if (p.dodgeCd <= 0 && p.dodge <= 0) {
       p.dodge = DODGE.time; p.dodgeCd = DODGE.cool * GEAR.dodgeK + DODGE.time; p.dodgeMax = p.dodgeCd; p.dodgeAt = H.t; p.justDone = false; p.dx = d.dx; p.dy = d.dy;
       p.inv = DODGE.inv; H.stats.dodges++; OEDEN.ev('dodge');
-      SFX.dash(); buzz(10);
+      SFX.dash(); buzz(10); learnDodge(p, d);
       if (justNear(p)) { p.justDone = true; H.stats.justs++; OEDEN.ev('just'); rushStart(); }
       // 回避先予測：狙っているドローンが、回避の行き先に狙いを移す
       if (OEDEN.is('evade')) for (const e of H.enemies) if (e.kind === 'drone' && e.st === 'charge') e.predict = { x: p.x + d.dx * DODGE.speed * DODGE.time, y: p.y + d.dy * DODGE.speed * DODGE.time };
@@ -178,7 +183,8 @@ function updatePl(dt) {
 
   // ラッシュ中のタップ攻撃
   H.tapCd = Math.max(0, H.tapCd - dt);
-  if (GES.taps > 0) { if (H.rush > 0 && H.tapCd <= 0 && p.dodge <= 0) rushTap(p); GES.taps = 0; }
+  if (H.rush <= 0) GES.taps = 0;
+  else if (GES.taps > 0 && H.tapCd <= 0) { GES.taps = Math.min(GES.taps - 1, RUSH.tapBuf); rushTap(p); }
   // 自動攻撃
   p.cd -= dt;
   const W = WEAPON[p.weapon];
@@ -203,6 +209,26 @@ function updatePl(dt) {
       }
     } else p.cd = 0.05;
   }
+}
+
+// 回避の癖を覚える：いちばん近い敵から見て、左・右・うしろのどれへ避けたか（だんだん忘れる）
+function learnDodge(p, d) {
+  const e = nearestFoe(p.x, p.y, 600); if (!e) return;
+  const a = angTo(e, p), fx = Math.cos(a), fy = Math.sin(a);   // 敵からレオへの向き
+  const along = d.dx * fx + d.dy * fy, side = -d.dx * fy + d.dy * fx;
+  const k = along > 0.6 ? 'back' : side > 0 ? 'right' : 'left';
+  for (const n in H.habit) H.habit[n] *= 0.85;
+  H.habit[k] += 1;
+}
+// 癖から読んだ「次に避ける先」。まだ癖が見えなければ null
+function habitPoint(p, e) {
+  const h = H.habit, tot = h.left + h.right + h.back;
+  if (tot < 2.5) return null;
+  const k = Object.keys(h).sort((a, b) => h[b] - h[a])[0];
+  if (h[k] / tot < 0.45) return null;   // 癖がばらけていれば、読めない
+  const a = angTo(e, p), D = DODGE.speed * DODGE.time;
+  const dir = k === 'back' ? a : a + (k === 'right' ? Math.PI / 2 : -Math.PI / 2);
+  return { x: p.x + Math.cos(dir) * D, y: p.y + Math.sin(dir) * D };
 }
 
 // 敵がダメージを受ける。エデンの対策で弱まることがある（無効にはしない）
@@ -273,7 +299,7 @@ function updateFoe(e, dt) {
     e.t -= dt;
     if (e.st === 'idle' && e.t <= 0 && dp < 520 && !p.dead) { e.st = 'charge'; e.t = D.charge; e.predict = null; eyeOn(e); }
     else if (e.st === 'charge') {
-      if (e.t > 0.18) {
+      if (e.t > D.lock) {   // 撃つ直前は向きを固める（ここで横へ動けば、移動だけで避けられる）
         // 回避先予測：動いている向きの先を狙う。回避した直後は、回避の行き先を狙う
         if (e.predict) e.face = Math.atan2(e.predict.y - e.y, e.predict.x - e.x);
         else if (OEDEN.is('evade')) { const k = dp / D.shotSpeed; e.face = Math.atan2(p.y + p.vy * k - e.y, p.x + p.vx * k - e.x); }
@@ -283,6 +309,8 @@ function updateFoe(e, dt) {
         e.st = 'idle'; e.t = rr(...D.cool);
         // 3方向に撃つ。ときどき、続けて2発を追い撃ちする
         for (const k of [-1, 0, 1]) droneShot(e, e.face + k * D.spread);
+        // 回避先予測：覚えた回避の癖の先へ、もう1発置いておく
+        if (OEDEN.is('evade')) { const h = habitPoint(p, e); if (h) droneShot(e, Math.atan2(h.y - e.y, h.x - e.x)); }
         if (rnd() < D.burst) { e.burstN = 2; e.burstT = 0.16; }
       }
     }
@@ -300,24 +328,32 @@ function updateFoe(e, dt) {
       inArena(e, e.r);
       if (e.t <= 0 && e.st === 'recover') { e.st = 'walk'; e.t = rr(...D.cool); }
       // 少し離れていても、踏み込み斬りで届く
-      else if (e.t <= 0 && dp < D.reach + D.lunge && !p.dead) { e.st = 'windup'; e.t = D.windup; e.counter = false; e.combo = 0; eyeOn(e); }
+      else if (e.t <= 0 && dp < D.reach + D.lunge && !p.dead) {
+        e.st = 'windup'; e.t = D.windup; e.counter = false; e.combo = 0; e.lock = null; eyeOn(e);
+        // 回避先予測：回避が多い相手には、ときどき斬るタイミングをずらす（早めの回避を空振りさせる）
+        e.feint = OEDEN.is('evade') && rnd() < D.feint; if (e.feint) e.t += D.feintT;
+      }
     } else if (e.st === 'windup') {
-      e.t -= dt; if (e.t > 0.12) e.face = ang;
+      e.t -= dt;
+      if (e.feint && e.t <= D.windup * 0.75) { e.feint = false; eyeOn(e, 0.8); }   // ずらした分のあとで、もう一度目が光る
+      // 斬る直前（lock 秒前）に、向きと踏み込む先を固める。そこから横やうしろへ動けば、移動だけでかわせる
+      if (e.t > D.lock) e.face = ang;
+      else if (!e.lock) e.lock = { x: p.x, y: p.y };
       if (e.t <= 0) {
-        // 踏み込み：届かない分だけ前へ跳ぶ
-        const step = clamp(dp - D.reach * 0.7, 0, D.lunge);
+        // 踏み込み：固めた位置へ、届かない分だけ前へ跳ぶ
+        const lk = e.lock || p, step = clamp(Math.hypot(lk.x - e.x, lk.y - e.y) - D.reach * 0.7, 0, D.lunge);
         e.x += Math.cos(e.face) * step; e.y += Math.sin(e.face) * step; inArena(e, e.r);
         if (step > 8) H.fx.push({ k: 'ring', x: e.x, y: e.y, r: 24, t: 0.2, life: 0.2 });
         const d2 = Math.hypot(p.x - e.x, p.y - e.y);
         e.st = 'strike'; e.t = 0.12;
         H.fx.push({ k: 'arc', x: e.x, y: e.y, a: e.face, t: 0.18, life: 0.18 });
-        if (d2 < D.reach + p.r && Math.abs(angDiff(e.face, angTo(e, p))) < 1.0) hitPl(D.dmg, e.face);
+        if (d2 < D.reach + p.r && Math.abs(angDiff(e.face, angTo(e, p))) < D.arc) hitPl(D.dmg, e.face);
       }
     } else if (e.st === 'strike') {
       e.t -= dt;
       if (e.t <= 0) {
         // 二段斬り：ときどき、すぐもう一度斬る
-        if (e.combo === 0 && !e.counter && rnd() < D.combo) { e.combo = 1; e.st = 'windup'; e.t = 0.26; eyeOn(e, 0.8); }
+        if (e.combo === 0 && !e.counter && rnd() < D.combo) { e.combo = 1; e.st = 'windup'; e.t = 0.3; e.lock = null; e.feint = false; eyeOn(e, 0.8); }
         else { e.st = 'recover'; e.t = 0.6; }
       }
     }
@@ -328,10 +364,11 @@ function droneShot(e, a) {
   H.shots.push({ from: 'en', x: e.x + Math.cos(a) * 16, y: e.y + Math.sin(a) * 16, vx: Math.cos(a) * D.shotSpeed, vy: Math.sin(a) * D.shotSpeed, r: 7, t: 3, dmg: D.shotDmg });
   SFX.shot();
 }
-function updateShots(dt) {
+function updateShots(dt, rdt = dt) {
   const p = H.pl;
   for (const s of H.shots) {
-    s.x += s.vx * dt; s.y += s.vy * dt; s.t -= dt;
+    const sd = s.from === 'pl' ? rdt : dt;   // レオの弾は、ラッシュのスローの影響を受けない
+    s.x += s.vx * sd; s.y += s.vy * sd; s.t -= sd;
     if (s.from === 'en') {
       if (!p.dead && Math.hypot(s.x - p.x, s.y - p.y) < s.r + p.r) { if (hitPl(s.dmg, Math.atan2(s.vy, s.vx)) !== 'none') s.t = 0; }
     } else {
@@ -339,7 +376,7 @@ function updateShots(dt) {
         if (e.hp <= 0 || e.spawnT > 0) continue;
         const d = Math.hypot(s.x - e.x, s.y - e.y);
         // 射撃対策：向かってくるレーザーを、横へステップしてかわす
-        if (OEDEN.is('laser') && e.kind !== 'boss' && d < 110 && d > e.r + 8 && e.sideCd <= 0 && !e.side && e.st !== 'strike' && e.st !== 'windup') {
+        if (OEDEN.is('laser') && H.rush <= 0 && e.kind !== 'boss' && d < 110 && d > e.r + 8 && e.sideCd <= 0 && !e.side && e.st !== 'strike' && e.st !== 'windup') {
           e.sideCd = 1.4;
           if (rnd() < 0.45) { const a = Math.atan2(s.vy, s.vx) + (rnd() < 0.5 ? 1 : -1) * Math.PI / 2; e.sx = Math.cos(a); e.sy = Math.sin(a); e.side = 0.16; ohPop(e.x, e.y - 26, 'EVADED', '#d8c79a', 0.6); }
         }
@@ -402,14 +439,16 @@ function rushStart() {
 function rushEnd() {
   const p = H.pl;
   H.rush = 0;
+  H.stats.chain = Math.max(H.stats.chain, H.rushHits);
   if (H.rushHits > 0) ohPop(p.x, p.y - 40, 'CHAIN ' + H.rushHits, '#e8d9a8', 1.2, tr('{0} 連撃', H.rushHits));
   tone('sine', 1200, 300, 0.3, 0.12);
 }
 // タップ1回ぶんの攻撃。ブレードは近くの敵へ一瞬で踏み込んで斬り、レーザーは3発まとめて撃つ
 function rushTap(p) {
   const W = WEAPON[p.weapon];
-  const t = nearestFoe(p.x, p.y, p.weapon === 'blade' ? RUSH.warp : W.range);
-  if (!t) return;
+  const t = nearestFoe(p.x, p.y, p.weapon === 'blade' ? RUSH.warp : RUSH.laserReach);
+  if (!t) { ohPop(p.x, p.y - 30, 'NO TARGET', '#9aa6bd', 0.5); H.tapCd = 0.25; return; }
+  p.dodge = 0;   // 回避中でも、タップした瞬間に攻撃へ移る
   H.tapCd = RUSH.tapGap; H.rushHits++;
   const a = angTo(p, t); p.face = a; p.lastAtk = H.t;
   if (p.weapon === 'blade') {
@@ -427,8 +466,8 @@ function rushTap(p) {
     }
   } else {
     for (const k of [-1, 0, 1]) {
-      const b = a + k * 0.06;
-      H.shots.push({ from: 'pl', x: p.x + Math.cos(b) * 14, y: p.y + Math.sin(b) * 14, vx: Math.cos(b) * W.speed, vy: Math.sin(b) * W.speed, r: 3, t: 0.5, dmg: W.dmg * GEAR.laserK * RUSH.tapDmg * GEAR.tapK });
+      const b = a + k * 0.025;   // 狙った敵に3発とも集まる
+      H.shots.push({ from: 'pl', x: p.x + Math.cos(b) * 14, y: p.y + Math.sin(b) * 14, vx: Math.cos(b) * W.speed, vy: Math.sin(b) * W.speed, r: 5, t: 0.6, dmg: W.dmg * GEAR.laserK * RUSH.tapDmg * GEAR.tapK });
     }
     SFX.laser();
   }

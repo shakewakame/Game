@@ -52,11 +52,13 @@ function bindGestures(el) {
   const pos = e => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
 
   el.addEventListener('pointerdown', e => {
-    if (f) return;           // 2本目の指は使わない
+    // ラッシュ中：押した瞬間に攻撃（離すのを待たない）。2本目の指の連打も数える
+    if (GES.rush) { e.preventDefault(); GES.taps++; GES.count.tap++; gesLog(tr('タップ（ラッシュ攻撃）')); if (f) return; }
+    else if (f) return;      // 2本目の指は使わない
     e.preventDefault();
     try { el.setPointerCapture(e.pointerId); } catch (_) { }
     const p = pos(e), t = gesNow();
-    f = { id: e.pointerId, x0: p.x, y0: p.y, t0: t, ox: p.x, oy: p.y, cx: p.x, cy: p.y, max: 0, samples: [{ x: p.x, y: p.y, t }], midAt: -9, dragged: false };
+    f = { rushTap: GES.rush, id: e.pointerId, x0: p.x, y0: p.y, t0: t, ox: p.x, oy: p.y, cx: p.x, cy: p.y, max: 0, samples: [{ x: p.x, y: p.y, t }], midAt: -9, dragged: false };
     GES.touch = f;
   });
   el.addEventListener('pointermove', e => {
@@ -94,10 +96,10 @@ function bindGestures(el) {
         gesLog(tr('フリック {0}px {1}秒', Math.round(d), dt.toFixed(2)));
         lastTap = null;
       } else if (dt <= GCFG.tapTime && f.max < GCFG.tapMove) {
-        if (GES.rush) {
-          // ラッシュ中：タップはすべて攻撃。武器の切り替えはしない
-          GES.taps++; GES.count.tap++; lastTap = null;
-          gesLog(tr('タップ（ラッシュ攻撃）'));
+        if (f.rushTap || GES.rush) {
+          // ラッシュ中：攻撃は押した瞬間に数えた。武器の切り替えはしない（押す前にラッシュが始まっていたら、ここで数える）
+          if (!f.rushTap) { GES.taps++; GES.count.tap++; }
+          lastTap = null;
         } else if (lastTap && f.t0 - lastTap.t <= GCFG.dblGap && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 80) {
           GES.swap = true; GES.count.dbl++; lastTap = null;
           gesLog(tr('ダブルタップ'));

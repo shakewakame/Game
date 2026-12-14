@@ -88,24 +88,41 @@ function ohDraw3() {
   for (const e of H.enemies) {
     if (e.kind === 'boss') { bossGround3(c, e); continue; }
     if (e.kind === 'droid' && e.st === 'windup') {
-      const k = 1 - e.t / (e.counter ? FOE.droid.counter : FOE.droid.windup);
-      // 踏み込む先の位置に、斬られる範囲を出す
-      const step = clamp(Math.hypot(p.x - e.x, p.y - e.y) - FOE.droid.reach * 0.7, 0, FOE.droid.lunge);
+      // 斬られる範囲：はじめは薄く、向きが固まったら（lock）濃くなり、ふちに線が出る。固まったあとは、そこから出れば当たらない
+      const D = FOE.droid, tgt = e.lock || p, k = clamp(1 - e.t / D.windup, 0, 1);
+      const step = clamp(Math.hypot(tgt.x - e.x, tgt.y - e.y) - D.reach * 0.7, 0, D.lunge);
       const ax = e.x + Math.cos(e.face) * step, ay = e.y + Math.sin(e.face) * step;
-      c.fillStyle = `rgba(255,40,60,${0.14 + k * 0.28})`;
-      pathCircle(c, ax, ay, 0, FOE.droid.reach + 10, e.face - 1.0, e.face + 1.0, true); c.fill();
-      if (step > 8) { c.strokeStyle = `rgba(255,40,60,${0.3 + k * 0.4})`; c.lineWidth = 2; line3(c, [e.x, e.y, 0], [ax, ay, 0]); }
+      c.fillStyle = e.lock ? 'rgba(255,40,60,.4)' : `rgba(255,40,60,${0.08 + k * 0.16})`;
+      pathCircle(c, ax, ay, 0, D.reach + 10, e.face - D.arc, e.face + D.arc, true); c.fill();
+      if (e.lock) { c.strokeStyle = 'rgba(255,70,85,.95)'; c.lineWidth = 1.5; pathCircle(c, ax, ay, 0, D.reach + 10, e.face - D.arc, e.face + D.arc, true); c.closePath(); c.stroke(); }
+      if (step > 8) { c.strokeStyle = `rgba(255,40,60,${e.lock ? 0.75 : 0.25 + k * 0.3})`; c.lineWidth = 2; line3(c, [e.x, e.y, 0], [ax, ay, 0]); }
     }
     if (e.kind === 'drone' && e.st === 'charge') {
-      const k = 1 - e.t / FOE.drone.charge, z = 32;
-      c.strokeStyle = `rgba(255,40,60,${0.2 + k * 0.55})`; c.lineWidth = 1 + k * 3; c.setLineDash([10, 8]);
+      const k = 1 - e.t / FOE.drone.charge, z = 32, lk = e.t <= FOE.drone.lock;   // lk：狙いが固まった（もう向きは変わらない）
+      c.strokeStyle = lk ? 'rgba(255,60,75,.95)' : `rgba(255,40,60,${0.15 + k * 0.4})`; c.lineWidth = lk ? 2.5 : 1 + k * 2; c.setLineDash(lk ? [] : [10, 8]);
       for (const d of [-1, 0, 1]) { const a = e.face + d * FOE.drone.spread; line3(c, [e.x, e.y, z], [e.x + Math.cos(a) * 420, e.y + Math.sin(a) * 420, z]); } c.setLineDash([]);
     }
   }
   // 足もとの輪（回避の準備・切り替え）
-  if (!p.dead && p.dodgeCd > 0) {
-    c.strokeStyle = 'rgba(111,216,255,.7)'; c.lineWidth = 2.5;
-    pathCircle(c, p.x, p.y, 0, 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - p.dodgeCd / (p.dodgeMax || DODGE.cool + DODGE.time))); c.stroke();
+  // 回避の準備：たまっているあいだは、暗い輪の上を白銀の線が一周する。たまると輪が光ってひろがり、そのあとは薄い輪が残る
+  if (!p.dead) {
+    const R = 21, a0 = -Math.PI / 2;
+    if (p.dodgeCd > 0) {
+      const r = 1 - p.dodgeCd / (p.dodgeMax || DODGE.cool + DODGE.time), a1 = a0 + Math.PI * 2 * r;
+      c.strokeStyle = 'rgba(20,28,40,.4)'; c.lineWidth = 4; pathCircle(c, p.x, p.y, 0, R); c.stroke();
+      c.strokeStyle = 'rgba(20,28,40,.55)'; c.lineWidth = 4; pathCircle(c, p.x, p.y, 0, R, a0, a1); c.stroke();
+      c.strokeStyle = '#f2f5f8'; c.lineWidth = 2; pathCircle(c, p.x, p.y, 0, R, a0, a1); c.stroke();
+      const q = P3(p.x + Math.cos(a1) * R, p.y + Math.sin(a1) * R, 0);   // 線の先の小さなひし形
+      c.fillStyle = '#ffffff'; c.save(); c.translate(q.x, q.y); c.rotate(Math.PI / 4); c.fillRect(-2.5, -2.5, 5, 5); c.restore();
+    } else {
+      c.strokeStyle = 'rgba(20,28,40,.25)'; c.lineWidth = 3; pathCircle(c, p.x, p.y, 0, R); c.stroke();
+      c.strokeStyle = 'rgba(242,245,248,.55)'; c.lineWidth = 1.2; pathCircle(c, p.x, p.y, 0, R); c.stroke();
+    }
+    if (p.readyT > 0) {
+      const k = p.readyT / 0.35;
+      c.globalAlpha = k; c.strokeStyle = 'rgba(20,28,40,.35)'; c.lineWidth = 3.5; pathCircle(c, p.x, p.y, 0, R + (1 - k) * 14); c.stroke();
+      c.strokeStyle = '#ffffff'; c.lineWidth = 1.6; pathCircle(c, p.x, p.y, 0, R + (1 - k) * 14); c.stroke(); c.globalAlpha = 1;
+    }
   }
   if (p.swapT > 0) {
     c.globalAlpha = p.swapT / 0.5; c.strokeStyle = p.weapon === 'blade' ? '#7fe8ff' : '#ffd36b'; c.lineWidth = 3;

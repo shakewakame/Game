@@ -184,6 +184,32 @@ h1{font-family:var(--ft);font-weight:var(--w1);font-size:clamp(22px,7vw,30px);ma
 .ad{margin:auto;width:80%;aspect-ratio:9/12;background:#e8ecf3;color:#333;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s3)}.ad b{font-size:48px;font-weight:var(--w1)}
 #rewCard:empty{display:none}
 .rew{display:flex;justify-content:space-between}.rew b{color:#8fe6ff}.rew b.pt{color:#dfe8f5}
+/* ===== リザルト：上から順番にあらわれる。スコアは数がのぼる ===== */
+#result{background:rgba(6,8,14,.94);justify-content:flex-start;padding-top:max(48px,env(safe-area-inset-top));gap:var(--s4)}
+#result .rr{opacity:0}
+#result.show .rr{animation:rrIn .5s cubic-bezier(.2,.8,.3,1) both;animation-delay:var(--d,0s)}
+@keyframes rrIn{from{opacity:0;transform:translateX(-14px);letter-spacing:.3em}to{opacity:1;transform:none}}
+.resHd{display:flex;flex-direction:column;align-items:center;gap:var(--s1);width:min(380px,100%)}
+.resHd small{font-size:var(--f0);letter-spacing:var(--ls3);color:var(--dim)}
+.resHd h1{margin:0;font:var(--w1) clamp(24px,7.4vw,32px) var(--ft);letter-spacing:var(--ls3);text-indent:var(--ls3);color:#ecebe8;white-space:nowrap}
+.resHd i{display:block;width:100%;height:1px;background:linear-gradient(90deg,transparent,rgba(236,235,232,.8),transparent);position:relative}
+.resHd i::after{content:"";position:absolute;left:50%;top:-2px;width:5px;height:5px;margin-left:-2.5px;background:#ecebe8;transform:rotate(45deg)}
+#result.lost .resHd h1{color:#e8b4bb}#result.lost .resHd i{background:linear-gradient(90deg,transparent,rgba(224,122,134,.8),transparent)}
+.resScore{display:flex;flex-direction:column;align-items:center;gap:2px}
+.resScore small{font-size:var(--f0);letter-spacing:var(--ls3);color:var(--dim);text-indent:var(--ls3)}
+.resScore b{font:var(--w1) 40px var(--fu);letter-spacing:.12em;color:#fff;font-variant-numeric:tabular-nums;line-height:1.1}
+.resScore em{font-style:normal;font-size:var(--f0);letter-spacing:var(--ls2);color:var(--dim);min-height:1.7em;transition:color .3s}
+.resScore em.new{color:#ffe08a;text-shadow:0 0 8px rgba(255,224,138,.6)}
+.resBox{width:min(380px,100%);display:flex;flex-direction:column;gap:var(--s1);text-align:left}
+.resBox .rh{font-size:var(--f0);letter-spacing:var(--ls3);color:var(--dim);display:flex;align-items:center;gap:var(--s2);margin-top:var(--s1)}
+.resBox .rh::after{content:"";flex:1;height:1px;background:var(--line)}
+.resBox .rw{display:flex;justify-content:space-between;align-items:baseline;padding:2px var(--s1);border-bottom:1px solid rgba(255,255,255,.06);font-size:var(--f1)}
+.resBox .rw b{font-weight:var(--w2);color:#fff;letter-spacing:.08em}.resBox .rw b.c{color:#8fe6ff}
+.resBox .note{font-size:var(--f0);color:var(--dim);line-height:1.6}
+.resBox details{font-size:var(--f0);color:var(--dim)}.resBox summary{letter-spacing:var(--ls3);cursor:pointer;list-style:none}
+.resBtns{display:flex;gap:var(--s4);justify-content:center;flex-wrap:nowrap;margin-top:var(--s2)}
+.resBtns .go{letter-spacing:var(--ls2);font-size:var(--f1);min-width:0;padding:var(--s2) var(--s3)}
+.resBtns .go[hidden]{display:none}
 /* 見出し：ニューセザンヌ、細く、字の間を広く */
 .heroName b,.modeHd b,.sheetHd h3,.card h3,.gres h3,#page h4,.gtitle,#eden .hd b,#bossHud .bn b{font-family:var(--ft)}
 .heroName b,.modeHd b,.gtitle{font-weight:var(--w1);letter-spacing:var(--ls3)}
@@ -452,10 +478,11 @@ input[type=checkbox]:checked::after{content:"";width:10px;height:10px;background
   </section>
 
   <section class="screen" id="result" hidden>
-    <h1 id="resTitle" style="font-size:clamp(24px,7vw,34px)"></h1>
-    <div class="card" id="resCard"></div>
-    <div class="card" id="rewCard"></div>
-    <div class="btnrow"><button class="go small" id="again" data-t>もう一度</button><button class="go small" id="toMenu" data-t>メニューへ</button></div>
+    <div class="resHd rr"><small id="resSub"></small><h1 id="resTitle"></h1><i></i></div>
+    <div class="resScore rr"><small>SCORE</small><b id="resScore">0</b><em id="resBest"></em></div>
+    <div class="resBox" id="resCard"></div>
+    <div class="resBox" id="rewCard"></div>
+    <div class="resBtns rr" id="resBtns"><button class="go small on" id="next">NEXT STAGE</button><button class="go small" id="again">RETRY</button><button class="go small ghost" id="toMenu">HOME</button></div>
   </section>
 </div>
 <div id="rotate"><div style="font-size:40px">📱</div><div data-t>縦向きにして遊んでください</div></div>
@@ -496,7 +523,7 @@ Object.assign(EN, {
   '縦向きにして遊んでください': 'Please hold your phone upright', '解析中…': 'Analyzing…', '解析不能': 'UNREADABLE',
   '敵：{0}（{1}）': 'Enemies: {0} ({1})', '敵：ふだんの動き': 'Enemies: normal', '撃破 {0}': 'Kills {0}',
   '3分間 生き残った！': 'Survived 3 minutes!', '{0}を倒した！': '{0} destroyed!', 'かかった時間': 'Time', 'ボスと戦う（重装警備メカ）': 'Fight the boss (Heavy Guard Mech)', '装甲パージ': 'Armor purged', 'やられた…': 'Defeated…',
-  '撃破': 'Kills', '回避': 'Dodges', 'ジャスト回避': 'Perfect dodges', '武器の切り替え': 'Weapon switches', '被弾': 'Hits taken',
+  '撃破': 'Kills', '回避': 'Dodges', 'ジャスト回避': 'Perfect dodges', '武器の切り替え': 'Weapon switches', '被弾': 'Hits taken', '最大連撃': 'Best chain', '生き残った時間': 'Survived',
   'エデンに見せた型': 'Styles EDEN saw', 'あなたの戦い方': 'Your style',
   '操作の判定の回数': 'Gestures recognized', 'タップ': 'Taps', 'フリック（移動中）': 'Flicks while moving',
   '意図しない判定があれば、⚙ の数値を調整してください。': 'If anything triggered by mistake, adjust the values in ⚙.',
@@ -580,6 +607,7 @@ function startRun(run) {
   }, VEIL.dark);
 }
 function beginRun(run) {
+  ending = false; cancelAnimationFrame(countRaf);
   unlockAudio(); applyVolume();
   try { if (matchMedia('(pointer:coarse)').matches && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => { })).catch(() => { }); } catch (e) { }
   gearApply();
@@ -598,27 +626,79 @@ function beginRun(run) {
 }
 window.startRun = startRun;
 $('again').addEventListener('click', () => startRun(lastRun));
-$('toMenu').addEventListener('click', () => { $('result').hidden = true; menuShow('battle'); });
+$('toMenu').addEventListener('click', () => { cancelAnimationFrame(countRaf); $('result').hidden = true; menuShow('home'); });
 
+// 戦いの終わり：短い演出（oh_fx.js の endFx）→ 暗転 → リザルト
+let ending = false;
+function beginEnding() {
+  ending = true;
+  const run = H.run || { kind: 'survivor' }, clear = H.over === 'clear';
+  if (!clear) endFx('dead', 'SIGNAL LOST', '');
+  else if (H.mode === 'boss') endFx('boss', '', '');
+  else endFx('clear', run.kind === 'stage' ? 'STAGE CLEAR' : 'SURVIVED', run.kind === 'stage' ? `STAGE ${run.stage.id}　${tr(run.stage.name)}` : 'SURVIVOR MODE');
+}
+function finishEnding() {
+  running = false;
+  const v = $('veil'); v.classList.remove('out'); v.classList.add('on');
+  setTimeout(() => { END.on = false; H.pops = []; showResult(); v.classList.add('out'); v.classList.remove('on'); ending = false; }, 700);
+}
+// スコア：倒した数・ジャスト回避・いちばん長い連撃・クリア・無傷。ボスは早いほど、サバイバーは長いほど高い
+function calcScore(run) {
+  const s = H.stats, clear = H.over === 'clear';
+  let sc = s.kills * 100 + s.justs * 300 + s.chain * 50;
+  if (clear) sc += 2000 + Math.max(0, 1000 - s.hits * 100);
+  if (H.mode === 'boss' && clear) sc += Math.max(0, Math.round((240 - H.t) * 20));
+  if (run.kind === 'survivor') sc += Math.floor(Math.min(H.t, SURVIVOR.time)) * 10;
+  return sc;
+}
+let countRaf = 0;
+function countUp(el, to, delay, dur, done) {
+  cancelAnimationFrame(countRaf); el.textContent = '0';
+  const t0 = performance.now() + delay * 1000; let lastTick = 0;
+  const step = now => {
+    const k = clamp((now - t0) / (dur * 1000), 0, 1), v = Math.round(to * (1 - Math.pow(1 - k, 3)));
+    el.textContent = v.toLocaleString('en-US');
+    if (k > 0 && k < 1 && now - lastTick > 55) { lastTick = now; tone('sine', 1800 + k * 900, 1900 + k * 900, 0.025, 0.025); }   // 細かく刻む音
+    if (k < 1) countRaf = requestAnimationFrame(step); else done && done();
+  };
+  countRaf = requestAnimationFrame(step);
+}
 function showResult() {
   running = false;
   const s = H.stats, { tot } = OEDEN.shares(OEDEN.all);
-  const tm = `${Math.floor(H.t / 60)}:${String(Math.floor(H.t % 60)).padStart(2, '0')}`;
-  const run = H.run || { kind: 'survivor' };
-  $('resTitle').textContent = H.over !== 'clear' ? tr('やられた…') : H.mode === 'boss' ? tr('{0}を倒した！', tr(BOSS.name))
-    : run.kind === 'stage' ? tr('ステージクリア！') : tr('3分間 生き残った！');
-  const rw = battleReward(run);
-  $('rewCard').innerHTML = rw.lines.length ? `<h3>${tr('報酬')}</h3>` + rw.lines.map(([a, b, k]) => `<div class="rew"><span>${a}</span><b class="${k ? 'pt' : ''}">${k === 'lv' || k === 'xp' ? '' : lnsvg(k === 'cr' ? 'credit' : 'epart', 'sm')}${k === 'lv' ? b : '+' + b}</b></div>`).join('')
-    + `<div class="rew" style="margin-top:4px"><span>${tr('持っている数')}</span><b>${tr('装備パーツ')} ${SAVE.dia.toLocaleString('en-US')}　${tr('クレジット')} ${(SAVE.cr || 0).toLocaleString('en-US')}</b></div>` : '';
-  const rows = [...(H.mode === 'boss' ? [['かかった時間', tm]] : []),['撃破', s.kills], ['回避', s.dodges], ['ジャスト回避', s.justs], ['武器の切り替え', s.swaps], ['被弾', s.hits]];
+  const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  const run = H.run || { kind: 'survivor' }, clear = H.over === 'clear', R = $('result');
+  $('resTitle').textContent = !clear ? 'SIGNAL LOST' : run.kind === 'stage' ? 'STAGE CLEAR' : 'SURVIVED';
+  $('resSub').textContent = run.kind === 'stage' ? `STAGE ${run.stage.id}　${tr(run.stage.name)}` : 'SURVIVOR MODE';
+  R.classList.toggle('lost', !clear);
+  // スコアと自己ベスト
+  const sc = calcScore(run), key = 'score:' + (run.kind === 'stage' ? run.stage.id : 'survivor'), best = SAVE.best[key] || 0, isNew = sc > best;
+  if (isNew) { SAVE.best[key] = sc; }
+  const rw = battleReward(run);   // ここで保存もされる
+  const be = $('resBest'); be.className = ''; be.textContent = best ? `BEST ${best.toLocaleString('en-US')}` : '';
+  // 項目：上から順番にあらわれる（--d：あらわれるまでの秒）
+  let d = 0.15; const D = () => `style="--d:${(d += 0.08).toFixed(2)}s"`;
+  const rows = [
+    ...(H.mode === 'boss' ? [['かかった時間', fmt(H.t)]] : run.kind === 'survivor' ? [['生き残った時間', fmt(Math.min(H.t, SURVIVOR.time))]] : []),
+    ['撃破', s.kills], ['ジャスト回避', s.justs], ['最大連撃', s.chain], ['被弾', s.hits]];
   const style = OH_KEYS.map(k => `${tr(OH_TYPES[k].name)} ${tot ? Math.round(OEDEN.all[k] / tot * 100) : 0}%`).join('　');
   const seen = [...OEDEN.seen].map(k => tr(OH_TYPES[k].name)).join('・') || '—';
   const g = GES.count;
-  $('resCard').innerHTML = `<div class="ops">${rows.map(r => `<b>${tr(r[0])}</b><span>${r[1]}</span>`).join('')}</div>
-    <div style="margin-top:8px"><b>${tr('あなたの戦い方')}</b>：${style}<br><b>${tr('エデンに見せた型')}</b>：${seen}</div>
-    <div style="margin-top:8px"><b>${tr('操作の判定の回数')}</b>：${tr('タップ')} ${g.tap}　${tr('ダブルタップ')} ${g.dbl}　${tr('フリック')} ${g.flick}　${tr('フリック（移動中）')} ${g.mid}</div>
-    <div class="note" style="margin-top:6px">${tr('意図しない判定があれば、⚙ の数値を調整してください。')}</div>`;
-  $('result').hidden = false;
+  d = 0.55;   // スコアのあとから
+  $('resCard').innerHTML = `<div class="rh rr" ${D()}>RECORD</div>` + rows.map(r => `<div class="rw rr" ${D()}><span>${tr(r[0])}</span><b>${r[1]}</b></div>`).join('')
+    + `<div class="note rr" ${D()}>${tr('あなたの戦い方')}：${style}<br>${tr('エデンに見せた型')}：${seen}</div>`
+    + `<details class="rr" ${D()}><summary>DETAIL ›</summary>${tr('操作の判定の回数')}：${tr('タップ')} ${g.tap}　${tr('ダブルタップ')} ${g.dbl}　${tr('フリック')} ${g.flick}　${tr('フリック（移動中）')} ${g.mid}　${tr('回避')} ${s.dodges}　${tr('武器の切り替え')} ${s.swaps}<br>${tr('意図しない判定があれば、⚙ の数値を調整してください。')}</details>`;
+  $('rewCard').innerHTML = rw.lines.length ? `<div class="rh rr" ${D()}>REWARD</div>` + rw.lines.map(([a, b, k]) => `<div class="rw rr" ${D()}><span>${a}</span><b class="${k ? '' : 'c'}">${k === 'lv' || k === 'xp' ? '' : lnsvg(k === 'cr' ? 'credit' : 'epart', 'sm')}${k === 'lv' ? b : '+' + b}</b></div>`).join('')
+    + `<div class="rw rr" ${D()}><span>${tr('持っている数')}</span><b>${tr('装備パーツ')} ${SAVE.dia.toLocaleString('en-US')}　${tr('クレジット')} ${(SAVE.cr || 0).toLocaleString('en-US')}</b></div>` : '';
+  // ボタン：ストーリーでクリアして、次のステージが遊べるときだけ NEXT STAGE
+  const i = run.kind === 'stage' ? STAGES.indexOf(run.stage) : -1, nx = clear && i >= 0 && STAGES[i + 1] && !STAGES[i + 1].soon ? STAGES[i + 1] : null;
+  $('next').hidden = !nx; $('next').onclick = nx ? () => startRun({ kind: 'stage', stage: nx }) : null;
+  $('again').classList.toggle('on', !nx);
+  $('resBtns').style.setProperty('--d', (d + 0.15).toFixed(2) + 's');
+  document.querySelector('.resHd').style.setProperty('--d', '0s');
+  document.querySelector('.resScore').style.setProperty('--d', '0.2s');
+  R.classList.remove('show'); R.hidden = false; void R.offsetWidth; R.classList.add('show');
+  countUp($('resScore'), sc, 0.35, 1.1, () => { if (isNew && sc > 0) { be.textContent = 'NEW RECORD'; be.className = 'new'; tone('sine', 1320, 1320, 0.5, 0.06); tone('sine', 1980, 1980, 0.6, 0.05, 0.08); } });
 }
 
 // ---------- HUD ----------
@@ -665,8 +745,9 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (running && !paused) {
-    ohUpdate(dt);
-    if (H.over) showResult();
+    if (!H.over) ohUpdate(dt);
+    else if (!ending) beginEnding();
+    else if (ohEndUpdate(dt)) { running = false; finishEnding(); }
   }
   (GCFG.flat ? ohDraw : ohDraw3)(); hud();
   requestAnimationFrame(frame);
