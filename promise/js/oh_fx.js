@@ -124,6 +124,8 @@ function drawFx3(c, f, a) {
   const u = 1 - a;
   if (f.k === 'beam' || f.k === 'mline') { drawBeam(c, f, a); return; }
   if (f.k === 'hbul') { drawBullet(c, f); return; }
+  if (f.k === 'orb') { drawOrb(c, f, f.t < 0.2 ? f.t / 0.2 : 1); return; }
+  if (f.k === 'bcut') { drawBossCut(c, f, a); return; }
   if (f.k === 'kflash') {   // 撃破の瞬間：白い光が一瞬ふくらむ
     const q = P3(f.x, f.y, f.z), r = f.r * q.s * (0.7 + u * 0.6);
     c.save(); c.globalCompositeOperation = 'lighter';
@@ -301,15 +303,22 @@ ohNew = function () { _ohNew2(); END.on = false; };
 
 // ---------- レーザーのラッシュ：止まった世界に照準を刻み、終わりに一斉に撃つ ----------
 // ブレードは「一撃ずつ、すぐ当たる」。レーザーは「刻んで、ためて、最後に一斉」
-const MARK = { perMark: 22, max: 8, ring: 30, speed0: 260, speed1: 1250, turn0: 4, turn1: 26 };
+const MARK = { perMark: 22, max: 8, ring: 30, speed0: 620, speed1: 2900, accel: 9000, turn0: 10, turn1: 70, wait: 0.1, gapMax: 0.03, gapAll: 0.35,
+  orbR: 46, orbSpeed: 1800 };   // orbR・orbSpeed：ボスのまわりに並ぶ球の距離と、終わりにボスへ飛ぶ速さ
 // perMark：1発のダメージ（装備の倍率がかかる）。ring：レオのまわりに弾が並ぶ半径。speed・turn：放ったあと、速く・鋭く曲がって敵へ向かう
 // 照準：近い敵から順に、1つずつ刻む（いちばん近い → 2番目 → … → また近い敵へ）。レオの向きは変えない
 function laserMark(p) {
-  const list = H.enemies.filter(e => e.spawnT <= 0 && e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) - e.r < RUSH.laserReach && (e.marks || 0) < MARK.max);
+  const list = H.enemies.filter(e => e.spawnT <= 0 && e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) - e.r < RUSH.laserReach && (e.kind === 'boss' || (e.marks || 0) < MARK.max));
   if (!list.length) { ohPop(p.x, p.y - 30, 'NO TARGET', '#9aa6bd', 0.5); H.tapCd = 0.25; return; }
   list.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
   const t = list[H.rushHits % list.length];   // 1つめはいちばん近い敵、2つめは2番目…と順に
   t.marks = (t.marks || 0) + 1; t.markT = 0.25; H.rushHits++; p.lastAtk = H.t;
+  if (t.kind === 'boss') {   // ボス：照準のかわりに、ボスのまわりへ光の球を1つずつ置いていく（等間隔に並びなおす）
+    const ang = -Math.PI / 2 + (t.marks - 1) * 2.4;
+    H.fx.push({ k: 'orb', tgt: t, i: t.marks - 1, x: t.x + Math.cos(ang) * (t.r + MARK.orbR), y: t.y + Math.sin(ang) * (t.r + MARK.orbR), z: 40, ang, go: 0, sp: 0, age: 0, born: 0, tr: [], t: 99, life: 99 });
+    tone('sine', 1800 + t.marks * 120, 1800 + t.marks * 120, 0.08, 0.06); noise(0.03, 0.1, 5000, 3);
+    return;
+  }
   H.fx.push({ k: 'mline', x: t.x, y: t.y, t: 0.22, life: 0.22 });   // レオから印へ、細い線が一瞬
   tone('sine', 2400 + Math.min(H.rushHits, 12) * 90, 2400 + Math.min(H.rushHits, 12) * 90, 0.04, 0.05); noise(0.02, 0.12, 7000, 4);
 }
@@ -317,19 +326,24 @@ function laserMark(p) {
 // 放たれた弾は外へ広がってから、鋭く曲がって印の敵へ向かう（近い敵の分から順に）
 function laserRelease(p, list) {
   list.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
-  const tg = []; for (const e of list) for (let i = 0; i < e.marks; i++) tg.push(e);
+  const tg = []; for (const e of list) if (e.kind !== 'boss') for (let i = 0; i < e.marks; i++) tg.push(e);
+  const orbs = H.fx.filter(f => f.k === 'orb' && f.t > 0 && !f.go);
   for (const e of list) e.marks = 0;
-  const n = tg.length, gap = Math.min(0.05, 0.75 / n);
-  ohPop(p.x, p.y - 40, 'RELEASE', '#bfe9ff', 1.3, tr('{0} 連撃', n), true);
+  // ボスのまわりの球：ラッシュの終わりと同時に、すべてが一斉にボスへ
+  for (const f of orbs) { f.go = 1; f.sp = 300; }
+  if (orbs.length) { tone('sine', 500, 2200, 0.22, 0.1); noise(0.15, 0.12, 3000, 2); }
+  const n = tg.length, gap = Math.min(MARK.gapMax, MARK.gapAll / Math.max(1, n));
+  ohPop(p.x, p.y - 40, 'RELEASE', '#bfe9ff', 1.3, tr('{0} 連撃', n + orbs.length), true);
   H.fx.push({ k: 'kring', x: p.x, y: p.y, r: MARK.ring + 26, t: 0.5, life: 0.5 });
   tone('sine', 700, 1400, 0.3, 0.1);
   tg.forEach((e, i) => {
     const a = -Math.PI / 2 + i * Math.PI * 2 / n;   // 上から時計回り
-    H.fx.push({ k: 'hbul', tgt: e, a, wait: 0.18 + i * gap, i, n, x: p.x, y: p.y, z: 20, sp: 0, bx: 0, by: 0, age: 0, tr: [], t: 4, life: 4 });
+    H.fx.push({ k: 'hbul', tgt: e, a, wait: MARK.wait + i * gap, i, n, x: p.x, y: p.y, z: 20, sp: 0, bx: 0, by: 0, age: 0, tr: [], t: 4, life: 4 });
   });
 }
 function updateBullets(rdt) {
   const p = H.pl;
+  updateOrbs(rdt);
   for (const f of H.fx) {
     if (f.k !== 'hbul' || f.t <= 0) continue;
     if (f.wait > 0) {   // 放たれる前：レオのまわりの円に並び、ゆっくり回る
@@ -343,16 +357,86 @@ function updateBullets(rdt) {
     if (!f.tgt) { f.t = Math.min(f.t, 0.25); f.x += f.bx * f.sp * rdt; f.y += f.by * f.sp * rdt; continue; }
     const want = Math.atan2(f.tgt.y - f.y, f.tgt.x - f.x), cur = Math.atan2(f.by, f.bx);
     const turn = (MARK.turn0 + f.age * MARK.turn1) * rdt, d = angDiff(cur, want), na = cur + clamp(d, -turn, turn);
-    f.bx = Math.cos(na); f.by = Math.sin(na); f.sp = Math.min(MARK.speed1, f.sp + 2600 * rdt);
+    f.bx = Math.cos(na); f.by = Math.sin(na); f.sp = Math.min(MARK.speed1, f.sp + MARK.accel * rdt);
     f.x += f.bx * f.sp * rdt; f.y += f.by * f.sp * rdt;
     f.tr.push({ x: f.x, y: f.y }); if (f.tr.length > 9) f.tr.shift();
-    if (Math.hypot(f.tgt.x - f.x, f.tgt.y - f.y) < f.tgt.r + 8 || f.age > 1.6) {
+    if (Math.hypot(f.tgt.x - f.x, f.tgt.y - f.y) < f.tgt.r + 8 || f.age > 1.2) {
       const e = f.tgt; f.t = 0;
-      H.fx.push({ k: 'kflash', x: e.x, y: e.y, z: 30, r: 26, t: 0.12, life: 0.12 });
+      H.fx.push({ k: 'kflash', x: e.x, y: e.y, z: 30, r: 30, t: 0.14, life: 0.14 });
+      for (let j = 0; j < 3; j++) H.fx.push({ k: 'dust', x: e.x, y: e.y, z: 26, vx: f.bx * 160 + rr(-90, 90), vy: f.by * 160 + rr(-90, 90), vz: rr(40, 140), g: 300, rot: 0, vr: 0, t: 0.35, life: 0.35 });
       hurtFoe(e, MARK.perMark * GEAR.laserK * GEAR.tapK, Math.atan2(f.by, f.bx), 'laser');
       tone('triangle', 2200, 1500, 0.08, 0.05); H.shake = Math.max(H.shake, 2.5);
     }
   }
+}
+// ボスのまわりの球：置かれた順に等間隔へ並びなおし、ゆっくり回る。放たれると全部が同時にボスの中心へ
+function updateOrbs(rdt) {
+  const all = H.fx.filter(f => f.k === 'orb' && f.t > 0);
+  for (const f of all) {
+    const b = f.tgt; f.age += rdt; f.born = Math.min(1, f.born + rdt * 5);
+    if (!b || b.hp <= 0) { f.t = Math.min(f.t, 0.2); f.go = 0; continue; }
+    if (!f.go) {
+      const mine = all.filter(o => o.tgt === b && !o.go), n = mine.length, k = mine.indexOf(f);
+      const want = -Math.PI / 2 + k * Math.PI * 2 / n + H.t * 0.6;
+      f.ang += angDiff(f.ang, want) * Math.min(1, rdt * 10);
+      const R = b.r + MARK.orbR;
+      f.x = b.x + Math.cos(f.ang) * R; f.y = b.y + Math.sin(f.ang) * R; f.z = 40 + Math.sin(H.t * 3 + f.i) * 4;
+      continue;
+    }
+    f.sp = Math.min(MARK.orbSpeed, f.sp + 7000 * rdt);
+    const a = Math.atan2(b.y - f.y, b.x - f.x), d = Math.hypot(b.x - f.x, b.y - f.y);
+    const st = Math.min(d, f.sp * rdt); f.x += Math.cos(a) * st; f.y += Math.sin(a) * st; f.z = lerp(f.z, 50, Math.min(1, rdt * 10));
+    f.tr.push({ x: f.x, y: f.y, z: f.z }); if (f.tr.length > 7) f.tr.shift();
+    if (d < 10) {
+      f.t = 0;
+      H.fx.push({ k: 'kflash', x: b.x, y: b.y, z: 50, r: 60, t: 0.18, life: 0.18 });
+      hurtFoe(b, MARK.perMark * GEAR.laserK * GEAR.tapK, a, 'laser');
+      if (!H.orbBoom || H.t - H.orbBoom > 0.05) {   // 同時に当たる球の音と揺れは、1回にまとめる
+        H.orbBoom = H.t; H.shake = Math.max(H.shake, 9); buzz(30);
+        tone('sine', 160, 40, 0.5, 0.25); noise(0.35, 0.25, 900, 1); tone('triangle', 2600, 900, 0.2, 0.08);
+        H.fx.push({ k: 'kring', x: b.x, y: b.y, r: b.r + 70, t: 0.6, life: 0.6 });
+      }
+    }
+  }
+}
+function drawOrb(c, f, a) {
+  const q = P3(f.x, f.y, f.z), s = q.s, r = (5 + (f.go ? 1.5 : 0)) * s * (0.4 + f.born * 0.6);
+  c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+  for (let i = 1; i < f.tr.length; i++) {
+    const A = P3(f.tr[i - 1].x, f.tr[i - 1].y, f.tr[i - 1].z), B = P3(f.tr[i].x, f.tr[i].y, f.tr[i].z), k = i / f.tr.length;
+    c.globalAlpha = k * 0.9 * a; c.strokeStyle = 'rgba(190,230,255,1)'; c.lineWidth = 5 * k * B.s; c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.stroke();
+  }
+  const g = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, r * 3.4); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(0.3, 'rgba(200,235,255,.45)'); g.addColorStop(1, 'rgba(170,215,255,0)');
+  c.globalAlpha = a; c.fillStyle = g; c.beginPath(); c.arc(q.x, q.y, r * 3.4, 0, 7); c.fill();
+  c.restore();
+  if (!f.go) strokeSilver(c, 0.8, 0.7 * a, () => { c.beginPath(); c.arc(q.x, q.y, r * 1.9, 0, 7); });   // 細い銀の輪
+  c.globalAlpha = a; c.fillStyle = '#fff'; c.beginPath(); c.arc(q.x, q.y, r * 0.75, 0, 7); c.fill(); c.globalAlpha = 1;
+}
+// ブレード：ボスには、各方向から斬りつける。タップのたびにボスのまわりを跳び、反対側へ抜ける細い斬線が残る
+function bossSlash(p, b) {
+  const W = WEAPON.blade;
+  if (!H.rushHome) H.rushHome = { x: p.x, y: p.y };
+  H.slashA = (H.slashA == null ? angTo(b, p) : H.slashA) + 2.4;   // 黄金角ずつ回るので、毎回ちがう方向から
+  const a = H.slashA, R = b.r + 30, ox = p.x, oy = p.y;
+  p.x = b.x + Math.cos(a) * R; p.y = b.y + Math.sin(a) * R; inArena(p, OP.r);
+  for (let i = 0; i < 3; i++) H.fx.push({ k: 'ghost', x: lerp(ox, p.x, i / 3), y: lerp(oy, p.y, i / 3), t: 0.2, life: 0.2 });
+  const f = angTo(p, b); p.face = f; p.lastAtk = H.t;
+  const sa = f + (H.rushHits % 2 ? 0.5 : -0.5);
+  p.swing = 0.12; p.swingFace = sa; SFX.slash(H.rushHits % 3);
+  H.fx.push({ k: 'slash', x: p.x, y: p.y, a: sa, t: 0.12, life: 0.12 });
+  // ボスを貫く斬線：少し斜めに、ボスの反対側まで
+  const L = b.r + 60, ca = f + (H.rushHits % 2 ? 0.25 : -0.25);
+  H.fx.push({ k: 'bcut', x1: b.x - Math.cos(ca) * L, y1: b.y - Math.sin(ca) * L, x2: b.x + Math.cos(ca) * L, y2: b.y + Math.sin(ca) * L, x: b.x, y: b.y, t: 0.35, life: 0.35 });
+  hurtFoe(b, W.dmg * GEAR.bladeK * RUSH.tapDmg * GEAR.tapK, f, 'blade');
+  H.shake = Math.max(H.shake, 3);
+}
+function drawBossCut(c, f, a) {
+  const A = P3(f.x1, f.y1, 40), B = P3(f.x2, f.y2, 40), k = f.t / f.life, g = Math.min(1, (1 - k) * 8);   // 一瞬で伸び、ゆっくり消える
+  const Bx = lerp(A.x, B.x, g), By = lerp(A.y, B.y, g);
+  c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+  c.globalAlpha = k * 0.5; c.strokeStyle = 'rgba(200,230,255,1)'; c.lineWidth = 7 * k; c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(Bx, By); c.stroke(); c.restore();
+  strokeSilver(c, 1.6 * k + 0.4, k, () => { c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(Bx, By); });
+  c.globalAlpha = 1;
 }
 function drawBullet(c, f) {
   if (f.wait > 0) {   // 並んで待つ弾：小さなひし形。放たれる直前に明るくなる
@@ -375,7 +459,7 @@ function drawBullet(c, f) {
 // 照準の印：敵の上に、細いひし形が重なっていく（重ねるほど濃く、多く）
 function drawMarks(c) {
   for (const e of H.enemies) {
-    const n = e.marks || 0; if (!n || e.hp <= 0) continue;
+    const n = e.marks || 0; if (!n || e.hp <= 0 || e.kind === 'boss') continue;   // ボスは球で示す
     e.markT = Math.max(0, (e.markT || 0) - 1 / 60);
     const q = P3(e.x, e.y, e.kind === 'boss' ? 60 : 34), s = q.s, pop = 1 + (e.markT || 0) * 1.2;
     const dia = r => () => { c.beginPath(); c.moveTo(q.x, q.y - r); c.lineTo(q.x + r, q.y); c.lineTo(q.x, q.y + r); c.lineTo(q.x - r, q.y); c.closePath(); };

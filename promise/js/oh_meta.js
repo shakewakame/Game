@@ -16,15 +16,15 @@ const ITEMS = [
   // 光刃（ブレードの攻撃力）
   { id: 'b0', slot: 'blade', r: 'N', name: '支給品の光刃警棒', fx: {}, start: true, text: '警察の支給品。手になじんでいる' },
   { id: 'b1', slot: 'blade', r: 'N', name: '青光の警棒', fx: { bladeK: 0.08 } },
-  { id: 'b2', slot: 'blade', r: 'R', name: '白銀の警棒', fx: { bladeK: 0.15 } },
-  { id: 'b3', slot: 'blade', r: 'SR', name: '双光刃', fx: { bladeK: 0.25 } },
-  { id: 'b4', slot: 'blade', r: 'SSR', name: '約束の光刃', fx: { bladeK: 0.4, rushT: 0.5 }, text: '光の刃が、かすかに温かい' },
+  { id: 'b2', slot: 'blade', r: 'R', name: '白銀の警棒', fx: { bladeK: 0.15, rushCap: 1 } },
+  { id: 'b3', slot: 'blade', r: 'SR', name: '双光刃', fx: { bladeK: 0.25, rushCap: 2 } },
+  { id: 'b4', slot: 'blade', r: 'SSR', name: '約束の光刃', fx: { bladeK: 0.4, rushT: 0.5, rushCap: 3 }, text: '光の刃が、かすかに温かい' },
   // レーザー銃（レーザーの攻撃力）
   { id: 'g0', slot: 'gun', r: 'N', name: '支給品のレーザー銃', fx: {}, start: true },
   { id: 'g1', slot: 'gun', r: 'N', name: '速射レーザー', fx: { laserK: 0.08 } },
-  { id: 'g2', slot: 'gun', r: 'R', name: '収束レーザー', fx: { laserK: 0.15 } },
-  { id: 'g3', slot: 'gun', r: 'SR', name: '拡散レーザー', fx: { laserK: 0.25 } },
-  { id: 'g4', slot: 'gun', r: 'SSR', name: '蒼星の銃', fx: { laserK: 0.4, tapK: 0.15 } },
+  { id: 'g2', slot: 'gun', r: 'R', name: '収束レーザー', fx: { laserK: 0.15, rushCap: 1 } },
+  { id: 'g3', slot: 'gun', r: 'SR', name: '拡散レーザー', fx: { laserK: 0.25, rushCap: 2 } },
+  { id: 'g4', slot: 'gun', r: 'SSR', name: '蒼星の銃', fx: { laserK: 0.4, tapK: 0.15, rushCap: 3 } },
   // 外套（体力）
   { id: 'c0', slot: 'coat', r: 'N', name: '支給品の外套', fx: {}, start: true },
   { id: 'c1', slot: 'coat', r: 'N', name: '防刃の外套', fx: { hp: 10 } },
@@ -38,7 +38,7 @@ const ITEMS = [
   { id: 'm4', slot: 'charm', r: 'SR', name: '署のバッジ', fx: { dodgeK: -0.15 } },
   { id: 'm5', slot: 'charm', r: 'SSR', name: '銀色のペン', fx: { rushT: 1.0, tapK: 0.2 }, text: '誰かの名前が刻まれている' },
   // 限定（lim）：限定合成のピックアップの間だけ出る。ほかの合成には入らない
-  { id: 'x1', slot: 'blade', r: 'SSR', lim: true, name: '暁の光刃', fx: { bladeK: 0.45, rushT: 0.6 }, text: '夜明けの色をした刃。触れると、少しだけ冷たい' },
+  { id: 'x1', slot: 'blade', r: 'SSR', lim: true, name: '暁の光刃', fx: { bladeK: 0.45, rushT: 0.6, rushCap: 4 }, text: '夜明けの色をした刃。触れると、少しだけ冷たい' },
   { id: 'x2', slot: 'charm', r: 'SR', lim: true, name: '暁の徽章', fx: { dodgeK: -0.15, justHeal: 2 }, text: '配属の日にもらった徽章を、誰かが磨き直した' },
 ];
 const ITEM = Object.fromEntries(ITEMS.map(i => [i.id, i]));
@@ -48,6 +48,7 @@ const FX_NAME = {
   hp: ['体力', v => `+${Math.round(v)}`],
   rushT: ['ラッシュの時間', v => `+${v.toFixed(1)}${tr('秒')}`],
   tapK: ['ラッシュの攻撃', v => `+${Math.round(v * 100)}%`],
+  rushCap: ['ラッシュの上限', v => `+${Math.floor(v)}${tr('回')}`],   // 武器だけにつく。レベルで少し増える（小数は切り捨て）
   dodgeK: ['回避の準備時間', v => `${Math.round(v * 100)}%`],
   justHeal: ['ジャスト回避で回復', v => `+${(Math.round(v * 10) / 10)}`],
 };
@@ -125,7 +126,7 @@ function applyVolume() { if (master) master.gain.value = SAVE.opt.vol; }
 
 // ---------- 装備の効果 ----------
 function gearStats() {
-  const g = { hp: 0, bladeK: 1, laserK: 1, rushT: 0, tapK: 1, dodgeK: 1, justHeal: 0 };
+  const g = { hp: 0, bladeK: 1, laserK: 1, rushT: 0, tapK: 1, dodgeK: 1, justHeal: 0, rushCap: 0 };
   for (const slot in SAVE.eq) {
     const id = SAVE.eq[slot]; if (!id || !SAVE.inv[id]) continue;
     const it = ITEM[id], lv = SAVE.inv[id].lv;
@@ -243,7 +244,7 @@ Object.assign(EN, {
   '古いお守り': 'Old charm', 'リコの鈴': "Riko's bell", '白い花のしおり': 'White flower bookmark', '署のバッジ': 'Station badge', '銀色のペン': 'Silver pen',
   '警察の支給品。手になじんでいる': 'Police issue. It fits his hand.', '光の刃が、かすかに温かい': 'The light blade feels faintly warm.',
   'ちりん、と小さく鳴る': 'It rings softly.', '誰かの名前が刻まれている': "Someone's name is engraved on it.",
-  'ブレードの攻撃': 'Blade damage', 'レーザーの攻撃': 'Laser damage', '体力': 'HP', 'ラッシュの時間': 'Rush time', 'ラッシュの攻撃': 'Rush damage',
+  'ブレードの攻撃': 'Blade damage', 'レーザーの攻撃': 'Laser damage', '体力': 'HP', 'ラッシュの時間': 'Rush time', 'ラッシュの攻撃': 'Rush damage', 'ラッシュの上限': 'Rush limit', '回': '',
   '回避の準備時間': 'Dodge recharge', 'ジャスト回避で回復': 'Heal on perfect dodge',
   '大通り': 'Main street', '広場': 'Plaza', '裏通り': 'Back alley', '交差点': 'Crossing',
   '警察署・入口': 'Station entrance', '警察署・ロビー': 'Station lobby', '警察署・記録室': 'Records room', '警察署・屋上': 'Station roof', 'リコ': 'Riko',

@@ -16,7 +16,7 @@ function dropParts(x, y, n) {
   for (let i = 0; i < n; i++) { const a = rr(0, 6.28), sp = rr(60, 200) * (n > 3 ? 1.8 : 1); H.fx.push({ k: 'part', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: PART.life, life: PART.life, spin: rr(0, 6) }); }
 }
 // 装備で変わる値（oh_meta.js の gearApply が、戦いの前に書きこむ）
-const GEAR = { hp: 0, bladeK: 1, laserK: 1, rushT: 0, tapK: 1, dodgeK: 1, justHeal: 0 };
+const GEAR = { hp: 0, bladeK: 1, laserK: 1, rushT: 0, tapK: 1, dodgeK: 1, justHeal: 0, rushCap: 0 };
 // ラッシュ：ぎりぎりで避けると、まわりがほぼ止まり、タップで攻撃を連打できる
 const RUSH = {
   time: 3.0,      // 続く時間（実際の秒）
@@ -26,6 +26,7 @@ const RUSH = {
   tapGap: 0.07,   // タップ攻撃の最小の間隔（秒）
   warp: 420,      // ブレード：この距離までの敵へ、一瞬で踏み込んで斬る（画面に映る敵ならほぼ届く）
   laserReach: 480, // レーザー：この距離までの敵を狙う
+  cap: 8,         // ラッシュ1回で攻撃できる回数の上限（武器の効果 rushCap で増える）。上限に達したら、すぐラッシュが終わる
   tapBuf: 2,      // 間隔より速く連打した分を、いくつまで覚えておくか
   endT: 0.35,     // 終わる前の戻り（だんだん速さが戻る）
 };
@@ -195,7 +196,7 @@ function updatePl(dt) {
 
   // ラッシュ中のタップ攻撃
   H.tapCd = Math.max(0, H.tapCd - dt);
-  if (H.rush <= 0) GES.taps = 0;
+  if (H.rush <= 0 || H.rushHits >= rushCap()) GES.taps = 0;
   else if (GES.taps > 0 && H.tapCd <= 0) { GES.taps = Math.min(GES.taps - 1, RUSH.tapBuf); rushTap(p); }
   // 自動攻撃
   p.cd -= dt;
@@ -465,15 +466,24 @@ function rushK() {
 }
 function rushStart() {
   const p = H.pl;
-  H.rush = H.rushMax = RUSH.time + GEAR.rushT; H.rushHits = 0;
+  H.rush = H.rushMax = RUSH.time + GEAR.rushT; H.rushHits = 0; H.rushHome = null; H.slashA = null;
   if (GEAR.justHeal) { p.hp = Math.min(p.maxhp, p.hp + GEAR.justHeal); ohPop(p.x, p.y - 22, '+' + GEAR.justHeal, '#a8d8b8', 0.8); } H.tapCd = 0; p.inv = Math.max(p.inv, 0.4);
   ohPop(p.x, p.y - 40, 'STILLNESS', '#bfe9ff', 1.4, tr(p.weapon === 'blade' ? 'タップで連打' : 'タップで照準を刻む'), true);
   cutFx();   // 空間が一瞬「プチュン」と断ち切られる（oh_fx.js）
   SFX.just(); SFX.rush(); buzz(25); H.shake = Math.max(H.shake, 4);
 }
+const rushCap = () => RUSH.cap + Math.floor(GEAR.rushCap || 0);
+// 上限に達したら、少しの余韻のあとでラッシュを終える
+function rushCapCheck() { if (H.rushHits >= rushCap()) { H.rush = Math.min(H.rush, 0.18); GES.taps = 0; } }
 function rushEnd() {
   const p = H.pl;
   H.rush = 0;
+  if (H.rushHome) {   // ボスを各方向から斬ったあとは、もとの位置へ戻る
+    const o = H.rushHome; H.rushHome = null;
+    for (let i = 0; i < 4; i++) H.fx.push({ k: 'ghost', x: lerp(p.x, o.x, i / 4), y: lerp(p.y, o.y, i / 4), t: 0.25, life: 0.25 });
+    p.x = o.x; p.y = o.y;
+  }
+  H.pops = H.pops.filter(q => q.text !== 'STILLNESS');   // 上限で早く終わったとき、次の文字と重ならないように
   H.stats.chain = Math.max(H.stats.chain, H.rushHits);
   const marked = H.enemies.filter(e => e.marks > 0 && e.hp > 0);
   if (marked.length) laserRelease(p, marked);   // レーザー：刻んだ照準のすべてへ、一斉に（oh_fx.js）
@@ -487,8 +497,9 @@ function rushTap(p) {
   if (!t) { ohPop(p.x, p.y - 30, 'NO TARGET', '#9aa6bd', 0.5); H.tapCd = 0.25; return; }
   p.dodge = 0;   // 回避中でも、タップした瞬間に攻撃へ移る
   H.tapCd = RUSH.tapGap;
-  if (p.weapon !== 'blade') { laserMark(p); buzz(6); return; }
+  if (p.weapon !== 'blade') { laserMark(p); rushCapCheck(); buzz(6); return; }
   H.rushHits++;
+  if (t.kind === 'boss') { bossSlash(p, t); rushCapCheck(); buzz(8); return; }   // ボス：各方向から斬りつける（oh_fx.js）
   const a = angTo(p, t); p.face = a; p.lastAtk = H.t;
   if (p.weapon === 'blade') {
     const d = Math.hypot(t.x - p.x, t.y - p.y) - t.r - 18;
@@ -504,6 +515,7 @@ function rushTap(p) {
       if (Math.hypot(e.x - p.x, e.y - p.y) - e.r < W.range && Math.abs(angDiff(a, angTo(p, e))) < W.arc) hurtFoe(e, W.dmg * GEAR.bladeK * RUSH.tapDmg * GEAR.tapK, angTo(p, e), 'blade');
     }
   }
+  rushCapCheck();
   buzz(6);
 }
 

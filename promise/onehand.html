@@ -585,7 +585,7 @@ window.renderSets = renderSets;   // オプションのタブ（oh_menu.js）で
 let paused = false;
 $('gear').addEventListener('click', () => { renderSets(); $('settings').hidden = false; paused = true; });
 $('close').addEventListener('click', () => { $('settings').hidden = true; $('sets').innerHTML = ''; paused = false; });
-$('quit').addEventListener('click', () => { $('settings').hidden = true; $('sets').innerHTML = ''; paused = false; running = false; menuShow('battle'); });
+$('quit').addEventListener('click', () => { $('settings').hidden = true; $('sets').innerHTML = ''; paused = false; running = false; veilTo(() => menuShow('battle')); });
 
 // ---------- 開始と結果 ----------
 // run：{ kind: 'stage', stage } | { kind: 'survivor' }
@@ -627,7 +627,14 @@ function beginRun(run) {
 }
 window.startRun = startRun;
 $('again').addEventListener('click', () => startRun(lastRun));
-$('toMenu').addEventListener('click', () => { cancelAnimationFrame(countRaf); $('result').hidden = true; menuShow('home'); });
+// ホームなどへ戻るとき：ゆっくり暗転 → 画面を切りかえ → フェードイン（出撃と同じ幕を使う）
+function veilTo(fn) {
+  if (veiling) return;
+  veiling = true;
+  const v = $('veil'); v.classList.remove('out'); v.classList.add('on');
+  setTimeout(() => { fn(); v.classList.add('out'); v.classList.remove('on'); veiling = false; }, VEIL.dark);
+}
+$('toMenu').addEventListener('click', () => { cancelAnimationFrame(countRaf); veilTo(() => { $('result').hidden = true; menuShow('home'); }); });
 
 // 戦いの終わり：短い演出（oh_fx.js の endFx）→ 暗転 → リザルト
 let ending = false;
