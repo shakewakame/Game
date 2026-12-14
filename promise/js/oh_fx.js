@@ -120,6 +120,7 @@ function drawFxGround3(c) {
 // ---------- 描く：宙（光・破片・粒・取得の幾何学） ----------
 function drawFx3(c, f, a) {
   const u = 1 - a;
+  if (f.k === 'beam' || f.k === 'mline') { drawBeam(c, f, a); return; }
   if (f.k === 'kflash') {   // 撃破の瞬間：白い光が一瞬ふくらむ
     const q = P3(f.x, f.y, f.z), r = f.r * q.s * (0.7 + u * 0.6);
     c.save(); c.globalCompositeOperation = 'lighter';
@@ -294,3 +295,112 @@ function drawEnd(c) {
 }
 const _ohNew2 = ohNew;
 ohNew = function () { _ohNew2(); END.on = false; };
+
+// ---------- レーザーのラッシュ：止まった世界に照準を刻み、終わりに一斉に撃つ ----------
+// ブレードは「一撃ずつ、すぐ当たる」。レーザーは「刻んで、ためて、最後に一斉」
+const MARK = { perMark: 22, max: 8, gap: 0.035 };   // perMark：印1つのダメージ（装備の倍率がかかる）。gap：一斉射撃の間隔（秒）
+function laserMark(p) {
+  // 印の少ない敵から順に刻む（散らしてから重ねる）。同じなら近い敵
+  const list = H.enemies.filter(e => e.spawnT <= 0 && e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) - e.r < RUSH.laserReach && (e.marks || 0) < MARK.max);
+  if (!list.length) { ohPop(p.x, p.y - 30, 'NO TARGET', '#9aa6bd', 0.5); H.tapCd = 0.25; return; }
+  list.sort((a, b) => (a.marks || 0) - (b.marks || 0) || Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+  const t = list[0];
+  t.marks = (t.marks || 0) + 1; t.markT = 0.25; H.rushHits++;
+  p.face = angTo(p, t); p.lastAtk = H.t;
+  H.fx.push({ k: 'mline', x: t.x, y: t.y, t: 0.22, life: 0.22 });   // レオから印へ、細い線が一瞬
+  tone('sine', 2400 + Math.min(t.marks, 8) * 140, 2400 + Math.min(t.marks, 8) * 140, 0.04, 0.05); noise(0.02, 0.12, 7000, 4);
+}
+function laserRelease(p, list) {
+  const W = WEAPON.laser, n = list.reduce((a, e) => a + e.marks, 0);
+  ohPop(p.x, p.y - 40, 'RELEASE', '#bfe9ff', 1.3, tr('{0} 連撃', n), true);
+  tone('sine', 900, 1800, 0.25, 0.12); noise(0.3, 0.25, 5200, 1.2);
+  list.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+  list.forEach((e, i) => FX_LATER.push({ t: i * MARK.gap, fn: () => {
+    if (e.hp <= 0) return;
+    H.fx.push({ k: 'beam', x: e.x, y: e.y, t: 0.42, life: 0.42, w: Math.min(1, 0.4 + e.marks * 0.12) });
+    const m = e.marks; e.marks = 0;
+    hurtFoe(e, MARK.perMark * m * GEAR.laserK * GEAR.tapK, angTo(p, e), 'laser');
+    tone('triangle', 1600 + i * 60, 1200, 0.12, 0.05);
+  } }));
+  H.shake = Math.max(H.shake, 3 + Math.min(6, n * 0.3));
+}
+// 照準の印：敵の上に、細いひし形が重なっていく（重ねるほど濃く、多く）
+function drawMarks(c) {
+  for (const e of H.enemies) {
+    const n = e.marks || 0; if (!n || e.hp <= 0) continue;
+    e.markT = Math.max(0, (e.markT || 0) - 1 / 60);
+    const q = P3(e.x, e.y, e.kind === 'boss' ? 60 : 34), s = q.s, pop = 1 + (e.markT || 0) * 1.2;
+    const dia = r => () => { c.beginPath(); c.moveTo(q.x, q.y - r); c.lineTo(q.x + r, q.y); c.lineTo(q.x, q.y + r); c.lineTo(q.x - r, q.y); c.closePath(); };
+    c.save(); c.globalCompositeOperation = 'lighter';   // 印のまわりの、ほのかな光
+    const g = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, (18 + Math.min(n, 4) * 6) * s);
+    g.addColorStop(0, `rgba(210,235,255,${0.25 + Math.min(n, 6) * 0.06})`); g.addColorStop(1, 'rgba(180,220,255,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(q.x, q.y, (18 + Math.min(n, 4) * 6) * s, 0, 7); c.fill(); c.restore();
+    for (let i = 0; i < Math.min(n, 4); i++) strokeSilver(c, i ? 1 : 1.5, 1 - i * 0.15, dia((11 + i * 6) * s * pop));
+    // 十字の細い線（照準）と、まん中の点
+    strokeSilver(c, 0.7, 0.8, () => { const a = 6 * s, b = (14 + Math.min(n, 4) * 5) * s; c.beginPath(); c.moveTo(q.x - b, q.y); c.lineTo(q.x - a, q.y); c.moveTo(q.x + a, q.y); c.lineTo(q.x + b, q.y); c.moveTo(q.x, q.y - b); c.lineTo(q.x, q.y - a); c.moveTo(q.x, q.y + a); c.lineTo(q.x, q.y + b); });
+    c.globalAlpha = 1; c.fillStyle = '#fff'; c.fillRect(q.x - 1, q.y - 1, 2, 2);
+    if (n > 1) { c.font = `300 ${Math.round(12 * Math.max(0.9, s))}px ${FONT_UI}`; c.textAlign = 'left'; c.textBaseline = 'middle'; c.shadowColor = 'rgba(8,10,16,.9)'; c.shadowBlur = 4; c.fillStyle = '#ecebe8'; c.fillText('×' + n, q.x + (16 + Math.min(n, 4) * 5) * s, q.y - 8 * s); c.shadowBlur = 0; }
+  }
+  c.globalAlpha = 1;
+}
+// 光線：レオから印の敵へ、細く鋭い光（mline は刻んだときの一瞬の線）
+function drawBeam(c, f, a) {
+  const p = H.pl, A = P3(p.x, p.y, 17), B = P3(f.x, f.y, 30);
+  const k = f.k === 'beam' ? Math.pow(a, 0.6) : a;
+  c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+  if (f.k === 'beam') {
+    c.globalAlpha = k * 0.5; c.strokeStyle = 'rgba(170,220,255,1)'; c.lineWidth = 6 * f.w; c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.stroke();
+    const g = c.createRadialGradient(B.x, B.y, 0, B.x, B.y, 22 * B.s); g.addColorStop(0, `rgba(255,255,255,${k})`); g.addColorStop(1, 'rgba(200,230,255,0)');
+    c.globalAlpha = 1; c.fillStyle = g; c.beginPath(); c.arc(B.x, B.y, 22 * B.s, 0, 7); c.fill();
+  }
+  c.restore();
+  c.globalAlpha = k; c.strokeStyle = FXC.steel + '.4)'; c.lineWidth = f.k === 'beam' ? 3 : 2; c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.stroke();
+  c.strokeStyle = '#ffffff'; c.lineWidth = f.k === 'beam' ? 1.4 : 0.7; c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.stroke();
+  c.globalAlpha = 1;
+}
+
+// ---------- 敵の攻撃の予兆：静かで無機質な、計器の線 ----------
+// 赤く塗りつぶさない。くすんだ紅の細い線が、時間とともに描かれていく。向きが固まる（lock）と線が閉じ、目盛りが刻まれる
+const TELE = { col: 'rgba(150,40,56,', soft: 'rgba(150,40,56,.06)', lockFill: 'rgba(150,40,56,.13)' };
+function teleLine(c, w, al, draw) {   // 下に白い光を薄く敷いて、上にくすんだ紅の細い線（白い床でも、暗い床でも読める）
+  c.globalAlpha = al; c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = w + 1.6; draw(); c.stroke();
+  c.strokeStyle = TELE.col + '1)'; c.lineWidth = w; draw(); c.stroke(); c.globalAlpha = 1;
+}
+function drawTeleDroid(c, e, p) {
+  const D = FOE.droid, tgt = e.lock || p, k = clamp(1 - e.t / (D.windup + (e.feint ? D.feintT : 0)), 0, 1);
+  const step = clamp(Math.hypot(tgt.x - e.x, tgt.y - e.y) - D.reach * 0.7, 0, D.lunge);
+  const ax = e.x + Math.cos(e.face) * step, ay = e.y + Math.sin(e.face) * step, R = D.reach + 10, a0 = e.face - D.arc, a1 = e.face + D.arc;
+  const lk = !!e.lock;
+  // 面：ごく薄く。固まると、すこしだけ濃く
+  c.fillStyle = lk ? TELE.lockFill : TELE.soft; pathCircle(c, ax, ay, 0, R, a0, a1, true); c.fill();
+  // 外の弧：まん中から左右へ、時間とともに描かれていく。固まると閉じる
+  const h = lk ? D.arc : D.arc * (0.15 + k * 0.85);
+  teleLine(c, lk ? 1.3 : 0.9, lk ? 0.95 : 0.35 + k * 0.4, () => pathCircle(c, ax, ay, 0, R, e.face - h, e.face + h));
+  if (lk) {
+    teleLine(c, 0.7, 0.6, () => pathCircle(c, ax, ay, 0, R * 0.62, a0, a1));   // 内側の弧
+    // 両脇の線と、外の弧の目盛り（計器のように）
+    teleLine(c, 0.9, 0.85, () => { c.beginPath(); for (const a of [a0, a1]) { const o = P3(ax, ay, 0), q = P3(ax + Math.cos(a) * R, ay + Math.sin(a) * R, 0); c.moveTo(o.x, o.y); c.lineTo(q.x, q.y); } });
+    teleLine(c, 0.7, 0.8, () => { c.beginPath(); for (let i = 1; i < 8; i++) { const a = a0 + (a1 - a0) * i / 8, q1 = P3(ax + Math.cos(a) * R, ay + Math.sin(a) * R, 0), q2 = P3(ax + Math.cos(a) * (R - 6), ay + Math.sin(a) * (R - 6), 0); c.moveTo(q1.x, q1.y); c.lineTo(q2.x, q2.y); } });
+  }
+  if (step > 8) teleLine(c, 0.7, lk ? 0.7 : 0.3, () => line3path(c, [e.x, e.y, 0], [ax, ay, 0]));
+  // 頭の上：小さなひし形の輪郭。固まると中が埋まる
+  const q = P3(e.x, e.y, 84), r = 4 * q.s;
+  c.globalAlpha = 0.5 + k * 0.5; c.strokeStyle = TELE.col + '1)'; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(q.x, q.y - r); c.lineTo(q.x + r, q.y); c.lineTo(q.x, q.y + r); c.lineTo(q.x - r, q.y); c.closePath(); c.stroke();
+  if (lk) { c.fillStyle = TELE.col + '1)'; c.fill(); }
+  c.globalAlpha = 1;
+}
+function drawTeleDrone(c, e) {
+  const D = FOE.drone, k = clamp(1 - e.t / D.charge, 0, 1), lk = e.t <= D.lock, z = 32, L = 420 * (lk ? 1 : 0.2 + k * 0.8);
+  for (const d of [-1, 0, 1]) {
+    const a = e.face + d * D.spread, ex = e.x + Math.cos(a) * L, ey = e.y + Math.sin(a) * L;
+    // 狙いの線：ドローンから静かに伸びていく。固まると先まで届き、等間隔に小さな目盛りが刻まれる
+    teleLine(c, lk ? 1.1 : 0.7, lk ? 0.9 : 0.25 + k * 0.4, () => line3path(c, [e.x, e.y, z], [ex, ey, z]));
+    if (lk) teleLine(c, 0.7, 0.7, () => { c.beginPath(); for (let s = 60; s < L; s += 60) { const x = e.x + Math.cos(a) * s, y = e.y + Math.sin(a) * s, nx = -Math.sin(a) * 4, ny = Math.cos(a) * 4, q1 = P3(x + nx, y + ny, z), q2 = P3(x - nx, y - ny, z); c.moveTo(q1.x, q1.y); c.lineTo(q2.x, q2.y); } });
+    // 線の先の小さなひし形
+    const q = P3(ex, ey, z), r = 3 * q.s;
+    c.globalAlpha = lk ? 0.9 : 0.4; c.fillStyle = TELE.col + '1)';
+    c.beginPath(); c.moveTo(q.x, q.y - r); c.lineTo(q.x + r, q.y); c.lineTo(q.x, q.y + r); c.lineTo(q.x - r, q.y); c.closePath(); c.fill(); c.globalAlpha = 1;
+  }
+}
+function line3path(c, a, b) { const A = P3(...a), B = P3(...b); c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); }

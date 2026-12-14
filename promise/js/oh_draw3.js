@@ -87,21 +87,9 @@ function ohDraw3() {
   }
   for (const e of H.enemies) {
     if (e.kind === 'boss') { bossGround3(c, e); continue; }
-    if (e.kind === 'droid' && e.st === 'windup') {
-      // 斬られる範囲：はじめは薄く、向きが固まったら（lock）濃くなり、ふちに線が出る。固まったあとは、そこから出れば当たらない
-      const D = FOE.droid, tgt = e.lock || p, k = clamp(1 - e.t / D.windup, 0, 1);
-      const step = clamp(Math.hypot(tgt.x - e.x, tgt.y - e.y) - D.reach * 0.7, 0, D.lunge);
-      const ax = e.x + Math.cos(e.face) * step, ay = e.y + Math.sin(e.face) * step;
-      c.fillStyle = e.lock ? 'rgba(255,40,60,.4)' : `rgba(255,40,60,${0.08 + k * 0.16})`;
-      pathCircle(c, ax, ay, 0, D.reach + 10, e.face - D.arc, e.face + D.arc, true); c.fill();
-      if (e.lock) { c.strokeStyle = 'rgba(255,70,85,.95)'; c.lineWidth = 1.5; pathCircle(c, ax, ay, 0, D.reach + 10, e.face - D.arc, e.face + D.arc, true); c.closePath(); c.stroke(); }
-      if (step > 8) { c.strokeStyle = `rgba(255,40,60,${e.lock ? 0.75 : 0.25 + k * 0.3})`; c.lineWidth = 2; line3(c, [e.x, e.y, 0], [ax, ay, 0]); }
-    }
-    if (e.kind === 'drone' && e.st === 'charge') {
-      const k = 1 - e.t / FOE.drone.charge, z = 32, lk = e.t <= FOE.drone.lock;   // lk：狙いが固まった（もう向きは変わらない）
-      c.strokeStyle = lk ? 'rgba(255,60,75,.95)' : `rgba(255,40,60,${0.15 + k * 0.4})`; c.lineWidth = lk ? 2.5 : 1 + k * 2; c.setLineDash(lk ? [] : [10, 8]);
-      for (const d of [-1, 0, 1]) { const a = e.face + d * FOE.drone.spread; line3(c, [e.x, e.y, z], [e.x + Math.cos(a) * 420, e.y + Math.sin(a) * 420, z]); } c.setLineDash([]);
-    }
+    if (e.kind === 'droid' && e.st === 'windup') drawTeleDroid(c, e, p);   // 予兆：静かな計器の線（oh_fx.js）
+    if (e.kind === 'drone' && e.st === 'charge') drawTeleDrone(c, e);
+
   }
   // 足もとの輪（回避の準備・切り替え）
   // 回避の準備：たまっているあいだは、暗い輪の上を白銀の線が一周する。たまると輪が光ってひろがり、そのあとは薄い輪が残る
@@ -174,12 +162,12 @@ function ohDraw3() {
     if (e.spawnT > 0 || e.kind === 'boss') continue;   // ボスの体力は画面の上の棒
     const top = e.kind === 'drone' ? 52 : 78, q = P3(e.x, e.y, top);
     if (e.hp < e.maxhp) { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(q.x - 15, q.y, 30, 4); c.fillStyle = '#ff5a6a'; c.fillRect(q.x - 15, q.y, 30 * Math.max(0, e.hp / e.maxhp), 4); }
-    if (e.kind === 'droid' && e.st === 'windup') { c.font = '900 16px sans-serif'; c.fillStyle = '#ffd23b'; c.fillText('!', q.x, q.y - 18); }
     if (T) { c.font = '500 11px ' + FONT_UI; c.lineWidth = 3; c.strokeStyle = 'rgba(10,10,20,.8)'; c.strokeText(tr(T.foe), q.x, q.y - 4); c.fillStyle = '#ff8a96'; c.fillText(tr(T.foe), q.x, q.y - 4); }
   }
   // ダメージの数字
   for (const d of H.dmgs) { const v = P3(d.x, d.y, d.kind === 'pl' ? 52 : 44); drawDmg(c, d, v.x, v.y); }
   // 文字のポップ
+  drawMarks(c);   // レーザーのラッシュの照準（oh_fx.js）
   drawPops3(c);   // 戦闘中の文字は、すべて同じ意匠（oh_fx.js）
   c.globalAlpha = 1;
   c.restore();

@@ -255,7 +255,9 @@ function drawRush(c) {
   // 文字：戦闘中の文字と同じ意匠（oh_fx.js）
   // 「STILLNESS」の文字が消えるまでは出さない
   if (typeof drawBattleText === 'function' && (H.rushHits > 0 || (H.rushMax || 0) - H.rush > 1.1)) {
-    const q = H.rushHits > 0 ? { text: 'CHAIN ' + H.rushHits, sub: tr('{0} 連撃', H.rushHits), col: '#e8d9a8' } : { text: 'STRIKE', sub: tr('タップで連打'), col: '#bfe9ff' };
+    const lz = H.pl.weapon !== 'blade';   // レーザーは照準を刻む
+    const q = lz ? (H.rushHits > 0 ? { text: 'MARK ' + H.rushHits, sub: tr('終わりに一斉に撃つ'), col: '#bfe9ff' } : { text: 'MARK', sub: tr('タップで照準を刻む'), col: '#bfe9ff' })
+      : H.rushHits > 0 ? { text: 'CHAIN ' + H.rushHits, sub: tr('{0} 連撃', H.rushHits), col: '#e8d9a8' } : { text: 'STRIKE', sub: tr('タップで連打'), col: '#bfe9ff' };
     q.still = k;   // 出てくる動きはなく、ラッシュの終わりに合わせて消える
     drawBattleText(c, OW / 2, y - 30, q, 15);
   }
