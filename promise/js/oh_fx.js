@@ -303,7 +303,7 @@ ohNew = function () { _ohNew2(); END.on = false; };
 
 // ---------- レーザーのラッシュ：止まった世界に照準を刻み、終わりに一斉に撃つ ----------
 // ブレードは「一撃ずつ、すぐ当たる」。レーザーは「刻んで、ためて、最後に一斉」
-const MARK = { perMark: 22, max: 8, ring: 30, speed0: 620, speed1: 2900, accel: 9000, turn0: 10, turn1: 70, wait: 0.1, gapMax: 0.03, gapAll: 0.35,
+const MARK = { perMark: 52, max: 8, ring: 30, speed0: 620, speed1: 2900, accel: 9000, turn0: 10, turn1: 70, wait: 0.1, gapMax: 0.03, gapAll: 0.35,
   orbR: 46, orbSpeed: 1800 };   // orbR・orbSpeed：ボスのまわりに並ぶ球の距離と、終わりにボスへ飛ぶ速さ
 // perMark：1発のダメージ（装備の倍率がかかる）。ring：レオのまわりに弾が並ぶ半径。speed・turn：放ったあと、速く・鋭く曲がって敵へ向かう
 // 照準：近い敵から順に、1つずつ刻む（いちばん近い → 2番目 → … → また近い敵へ）。レオの向きは変えない
@@ -326,6 +326,16 @@ function laserMark(p) {
 // 放たれた弾は外へ広がってから、鋭く曲がって印の敵へ向かう（近い敵の分から順に）
 function laserRelease(p, list) {
   list.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+  // 取りこぼさない：印を「倒すのに要る数」へ配り直す。多すぎる印は、足りない敵と、印のない近くの敵へまわす
+  const per = MARK.perMark * GEAR.laserK * GEAR.tapK, need = e => Math.max(1, Math.ceil(e.hp / per));
+  let pool = 0;
+  for (const e of list) if (e.kind !== 'boss' && e.marks > need(e)) { pool += e.marks - need(e); e.marks = need(e); }
+  if (pool > 0) {
+    const more = H.enemies.filter(e => e.kind !== 'boss' && e.spawnT <= 0 && e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) - e.r < RUSH.laserReach + 120)
+      .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+    for (const e of more) { const k = Math.min(pool, need(e) - (e.marks || 0)); if (k > 0) { e.marks = (e.marks || 0) + k; pool -= k; if (!list.includes(e)) list.push(e); } if (!pool) break; }
+    if (pool > 0) { const b = list.find(e => e.kind !== 'boss') || more[0]; if (b) b.marks += pool; }   // それでも余れば、いちばん近い敵へ重ねる
+  }
   const tg = []; for (const e of list) if (e.kind !== 'boss') for (let i = 0; i < e.marks; i++) tg.push(e);
   const orbs = H.fx.filter(f => f.k === 'orb' && f.t > 0 && !f.go);
   for (const e of list) e.marks = 0;
@@ -364,7 +374,7 @@ function updateBullets(rdt) {
       const e = f.tgt; f.t = 0;
       H.fx.push({ k: 'kflash', x: e.x, y: e.y, z: 30, r: 30, t: 0.14, life: 0.14 });
       for (let j = 0; j < 3; j++) H.fx.push({ k: 'dust', x: e.x, y: e.y, z: 26, vx: f.bx * 160 + rr(-90, 90), vy: f.by * 160 + rr(-90, 90), vz: rr(40, 140), g: 300, rot: 0, vr: 0, t: 0.35, life: 0.35 });
-      hurtFoe(e, MARK.perMark * GEAR.laserK * GEAR.tapK, Math.atan2(f.by, f.bx), 'laser');
+      hurtFoe(e, MARK.perMark * GEAR.laserK * GEAR.tapK, Math.atan2(f.by, f.bx), 'laser', true);
       tone('triangle', 2200, 1500, 0.08, 0.05); H.shake = Math.max(H.shake, 2.5);
     }
   }
@@ -390,7 +400,7 @@ function updateOrbs(rdt) {
     if (d < 10) {
       f.t = 0;
       H.fx.push({ k: 'kflash', x: b.x, y: b.y, z: 50, r: 60, t: 0.18, life: 0.18 });
-      hurtFoe(b, MARK.perMark * GEAR.laserK * GEAR.tapK, a, 'laser');
+      hurtFoe(b, MARK.perMark * GEAR.laserK * GEAR.tapK, a, 'laser', true);
       if (!H.orbBoom || H.t - H.orbBoom > 0.05) {   // 同時に当たる球の音と揺れは、1回にまとめる
         H.orbBoom = H.t; H.shake = Math.max(H.shake, 9); buzz(30);
         tone('sine', 160, 40, 0.5, 0.25); noise(0.35, 0.25, 900, 1); tone('triangle', 2600, 900, 0.2, 0.08);
@@ -427,7 +437,7 @@ function bossSlash(p, b) {
   // ボスを貫く斬線：少し斜めに、ボスの反対側まで
   const L = b.r + 60, ca = f + (H.rushHits % 2 ? 0.25 : -0.25);
   H.fx.push({ k: 'bcut', x1: b.x - Math.cos(ca) * L, y1: b.y - Math.sin(ca) * L, x2: b.x + Math.cos(ca) * L, y2: b.y + Math.sin(ca) * L, x: b.x, y: b.y, t: 0.35, life: 0.35 });
-  hurtFoe(b, W.dmg * GEAR.bladeK * RUSH.tapDmg * GEAR.tapK, f, 'blade');
+  hurtFoe(b, W.dmg * GEAR.bladeK * RUSH.tapDmg * GEAR.tapK, f, 'blade', true);
   H.shake = Math.max(H.shake, 3);
 }
 function drawBossCut(c, f, a) {
@@ -610,4 +620,19 @@ function drawFoeShot(c, s) {
   c.fillStyle = TELE.col + '.95)'; c.fill();
   c.fillStyle = '#fff'; c.fillRect(-1, -1, 2, 2);
   c.restore();
+}
+
+// ---------- レオの体力：足もとの輪のすぐ下に、細い線で ----------
+// 白銀の細い線。減ったぶんは白く残ってから、ゆっくり縮む。少なくなると、くすんだ紅になって静かに脈打つ
+function drawLeoHp(c) {
+  const p = H.pl; if (p.dead) return;
+  const k = Math.max(0, p.hp / p.maxhp);
+  p.hpShow = p.hpShow == null ? k : (p.hpShow > k ? Math.max(k, p.hpShow - 0.5 / 60) : k);
+  const q = P3(p.x, p.y + 27, 0), w = 46, x = Math.round(q.x - w / 2), y = Math.round(q.y + 3), low = k < 0.35;
+  c.fillStyle = 'rgba(8,10,16,.55)'; c.fillRect(x - 1, y - 1, w + 2, 5);
+  c.fillStyle = 'rgba(255,255,255,.85)'; c.fillRect(x, y, w * p.hpShow, 3);   // 減った直後のぶん
+  const pulse = low ? 0.65 + 0.35 * Math.sin(H.t * 6) : 1;
+  c.globalAlpha = pulse; c.fillStyle = low ? '#c23a4e' : '#dfe7ee'; c.fillRect(x, y, w * k, 3); c.globalAlpha = 1;
+  c.fillStyle = 'rgba(8,10,16,.7)'; for (let i = 1; i < 4; i++) c.fillRect(x + Math.round(w * i / 4), y, 1, 3);   // 4分の1ごとの目盛り
+  c.fillStyle = low ? '#c23a4e' : '#ffffff'; c.save(); c.translate(x - 5, y + 1.5); c.rotate(Math.PI / 4); c.fillRect(-1.8, -1.8, 3.6, 3.6); c.restore();   // 左の小さなひし形
 }

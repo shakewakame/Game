@@ -20,7 +20,8 @@ const BOSS = {
   phase2: 0.5,         // 体力がこの割合を切ると第2段階
   fast2: 0.8,          // 第2段階の予告の長さ（ふつうの何倍か）
   stunK: 1.6,          // 動けないときに受けるダメージ（何倍か）
-  shieldK: 0.35,       // レーザー型への対策：前から撃たれたときのダメージ（何倍か）
+  shieldK: 0.2,         // EDEN がレーザー型と解析したとき、前から撃たれたときのダメージ（何倍か）
+  parryK: 0.25,        // EDEN がブレード型と解析したとき、前から斬られたときのダメージ（何倍か）
   armorK: 0.65,        // 第1段階は装甲が厚い：ふだんのダメージ（何倍か）。動けないときと、装甲が外れたあとは、ふつうに通る
   minions: 3,          // 第2段階で呼ぶドロイドの最大の数
 };
@@ -181,10 +182,10 @@ function bossBegin(e, kind, K) {
 function bossRest(e, extra = 0) { e.st = 'walk'; e.t = rr(...BOSS.rest) * (e.phase === 2 ? 0.75 : 1) + extra; }
 
 // ボスへのダメージの倍率と、出す文字（hurtFoe から呼ぶ）
-function bossDmgK(e, ang, weapon) {
+function bossDmgK(e, ang, weapon, rush = false) {
   if (e.st === 'stun') return [BOSS.stunK, tr('弱点！')];
   const front = Math.abs(angDiff(e.face, ang + Math.PI)) < 1.1;
-  if (weapon === 'laser' && OEDEN.is('laser') && front) return [BOSS.shieldK * (e.phase === 1 ? BOSS.armorK : 1), tr('障壁')];
+  if (!rush && front && OEDEN.is(weapon)) { edenHint(); return [(weapon === 'laser' ? BOSS.shieldK : BOSS.parryK) * (e.phase === 1 ? BOSS.armorK : 1), tr(weapon === 'laser' ? '障壁' : '受け流し')]; }
   return e.phase === 1 ? [BOSS.armorK, null] : [1, null];
 }
 // たおしたとき

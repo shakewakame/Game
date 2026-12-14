@@ -22,7 +22,7 @@ const RUSH = {
   time: 3.0,      // 続く時間（実際の秒）
   slowK: 0.1,     // 敵と弾の速さ（1 = ふつう）
   atkK: 0.4,      // 自動攻撃の間隔（ふつうの何倍か）
-  tapDmg: 1.5,    // タップ攻撃のダメージ（ふつうの何倍か）
+  tapDmg: 2.2,    // タップ攻撃のダメージ（ふつうの何倍か）。ドローンは1回、ドロイドは2回で倒れる（旧 1.5）
   tapGap: 0.07,   // タップ攻撃の最小の間隔（秒）
   warp: 420,      // ブレード：この距離までの敵へ、一瞬で踏み込んで斬る（画面に映る敵ならほぼ届く）
   laserReach: 480, // レーザー：この距離までの敵を狙う
@@ -246,14 +246,26 @@ function habitPoint(p, e) {
 }
 
 // 敵がダメージを受ける。エデンの対策で弱まることがある（無効にはしない）
-function hurtFoe(e, dmg, ang, weapon) {
+// エデンの対策（EDEN_K）：解析された武器は、正面から当てるとほとんど通らない。
+// 崩し方は4つ：①背後・横から当てる ②攻撃のあとの隙（OPEN）を突く ③武器を持ちかえる ④ラッシュ（ジャスト回避のごほうび。対策を貫く）
+const EDEN_K = { parry: 0.2, barrier: 0.2, droneBarrier: 0.35 };
+// 対策に当たったとき：解析が変わるごとに1回だけ、崩し方をそっと示す
+function edenHint() {
+  if (H.edenHint === OEDEN.changedAt) return; H.edenHint = OEDEN.changedAt;
+  const p = H.pl; ohPop(p.x, p.y - 58, 'RESISTED', '#ff8a96', 1.6, tr(OEDEN.is('blade') ? '背後・隙・レーザーで崩せ' : '背後・隙・ブレードで崩せ'));
+}
+function hurtFoe(e, dmg, ang, weapon, rush = false) {
   if (e.hp <= 0) return;
   const front = Math.abs(angDiff(e.face, ang + Math.PI)) < 1.2;
   let k = 1, label = null;
-  if (weapon === 'blade' && OEDEN.is('blade') && e.kind === 'droid' && front && e.st !== 'strike') { k = 0.6; label = 'PARRIED'; }
-  if (weapon === 'laser' && OEDEN.is('laser') && e.kind === 'droid' && front) { k = 0.5; label = 'BARRIER'; }
-  if (e.kind === 'boss') [k, label] = bossDmgK(e, ang, weapon);
-  else if (e.open > 0) { k *= FOE.openK; if (k >= 1) label = label || 'OPEN'; }   // 攻撃のあとの隙：よく通る
+  if (!rush && !(e.open > 0)) {
+    if (weapon === 'blade' && OEDEN.is('blade') && e.kind === 'droid' && front && e.st !== 'strike') { k = EDEN_K.parry; label = 'PARRIED'; }
+    if (weapon === 'laser' && OEDEN.is('laser') && e.kind === 'droid' && front) { k = EDEN_K.barrier; label = 'BARRIER'; }
+    if (weapon === 'laser' && OEDEN.is('laser') && e.kind === 'drone' && front) { k = EDEN_K.droneBarrier; label = 'BARRIER'; }
+    if (k < 1) edenHint();
+  }
+  if (e.kind === 'boss') [k, label] = bossDmgK(e, ang, weapon, rush);
+  else if (e.open > 0) { k = FOE.openK; label = 'OPEN'; }   // 攻撃のあとの隙：対策も効かず、よく通る
   e.hp -= dmg * k; e.hurt = 0.1; H.stats[weapon]++;
   dmgPop(e.x, e.y, dmg * k, weapon, k < 1);
   if (k > 1) H.dmgs[H.dmgs.length - 1].big = true;
@@ -269,7 +281,7 @@ function hurtFoe(e, dmg, ang, weapon) {
     return;
   }
   // 近接警戒：斬られたドロイドが、すばやく反撃する
-  if (weapon === 'blade' && OEDEN.is('blade') && e.kind === 'droid' && !(e.open > 0) && (e.st === 'walk' || e.st === 'recover') && rnd() < 0.45) {
+  if (!rush && weapon === 'blade' && OEDEN.is('blade') && e.kind === 'droid' && !(e.open > 0) && (e.st === 'walk' || e.st === 'recover') && rnd() < 0.45) {
     e.st = 'windup'; e.t = e.wt = FOE.droid.counter; e.counter = true; eyeOn(e);
   }
 }
@@ -512,7 +524,7 @@ function rushTap(p) {
     H.fx.push({ k: 'slash', x: p.x, y: p.y, a: sa, t: 0.12, life: 0.12 });
     for (const e of H.enemies) {
       if (e.spawnT > 0) continue;
-      if (Math.hypot(e.x - p.x, e.y - p.y) - e.r < W.range && Math.abs(angDiff(a, angTo(p, e))) < W.arc) hurtFoe(e, W.dmg * GEAR.bladeK * RUSH.tapDmg * GEAR.tapK, angTo(p, e), 'blade');
+      if (Math.hypot(e.x - p.x, e.y - p.y) - e.r < W.range && Math.abs(angDiff(a, angTo(p, e))) < W.arc) hurtFoe(e, W.dmg * GEAR.bladeK * RUSH.tapDmg * GEAR.tapK, angTo(p, e), 'blade', true);
     }
   }
   rushCapCheck();
@@ -597,5 +609,5 @@ Object.assign(EN, {
   '近接警戒': 'MELEE GUARD', '射撃対策': 'ANTI-SHOT', '回避先予測': 'DODGE READ',
   '反撃し、距離をとる': 'counter and back off', '横に避け、障壁で弱める': 'sidestep, barrier', '避ける先を読んで撃つ': 'aim where you dodge',
   'エデン：解析完了 ― {0}': 'EDEN: analysis complete — {0}', 'エデン：解析不能': 'EDEN: cannot read you',
-  '受け流し': 'DEFLECT', '障壁': 'BARRIER', '回避': 'EVADE', 'お茶 +20': 'Tea +20', 'ジャスト回避！': 'Perfect dodge!', 'ラッシュ！ タップで連打': 'RUSH! Tap to strike', '{0} 連撃': '{0}-hit rush', '見切った': 'Read it', 'タップで連打': 'Tap to strike', 'タップで照準を刻む': 'Tap to mark targets', '終わりに一斉に撃つ': 'All fire at the end', '当たる直前にフリック': 'Flick just before it hits', 'お茶': 'Tea', '今だ': 'Now', '目が光った！ 当たる直前にフリック': 'Eyes flashed! Flick just before it hits', 'タップで連打！': 'Tap to strike!', '回避の準備中': 'Dodge recharging',
+  '受け流し': 'DEFLECT', '障壁': 'BARRIER', '回避': 'EVADE', 'お茶 +20': 'Tea +20', 'ジャスト回避！': 'Perfect dodge!', 'ラッシュ！ タップで連打': 'RUSH! Tap to strike', '{0} 連撃': '{0}-hit rush', '見切った': 'Read it', 'タップで連打': 'Tap to strike', '背後・隙・レーザーで崩せ': 'Break it: flank, punish, or switch to laser', '背後・隙・ブレードで崩せ': 'Break it: flank, punish, or switch to blade', 'タップで照準を刻む': 'Tap to mark targets', '終わりに一斉に撃つ': 'All fire at the end', '当たる直前にフリック': 'Flick just before it hits', 'お茶': 'Tea', '今だ': 'Now', '目が光った！ 当たる直前にフリック': 'Eyes flashed! Flick just before it hits', 'タップで連打！': 'Tap to strike!', '回避の準備中': 'Dodge recharging',
 });

@@ -357,6 +357,11 @@ h1{font-family:var(--ft);font-weight:var(--w1);font-size:clamp(22px,7vw,30px);ma
 .ginfo{display:flex;align-items:center;gap:var(--s1);color:#e9eef7;padding:var(--s2) var(--s3);font:var(--w2) var(--f0) var(--fu);letter-spacing:var(--ls);cursor:pointer}
 .gArt{flex:1;min-height:120px;border:1px dashed var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s1);color:var(--dim)}
 .gArt span{font-family:var(--ft);font-weight:var(--w1);font-size:var(--f4);letter-spacing:var(--ls3);color:rgba(255,255,255,.35)}.gArt small{font-size:var(--f0)}
+.gCeil{padding:0 6px;display:flex;flex-direction:column;gap:5px}
+.gcT{display:flex;align-items:baseline;gap:var(--s2);font-size:var(--f0);letter-spacing:var(--ls1);color:var(--ink)}
+.gcT span{color:var(--mute,#9aa6bd);letter-spacing:var(--ls2)}.gcT b{font-weight:400;flex:1}.gcT em{font-style:normal;color:#ffc94a}
+.gcBar{position:relative;height:3px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.gcBar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,rgba(255,201,74,.35),#ffc94a)}
 .gPull{display:grid;grid-template-columns:1fr 1fr;gap:var(--s4);padding:0 6px}
 .gInfo{padding-right:6px}
 /* ピックアップ */
@@ -435,7 +440,7 @@ input[type=checkbox]:checked::after{content:"";width:10px;height:10px;background
   <canvas id="cv"></canvas>
   <div class="hud" id="top">
     <div class="row1">
-      <div class="hp"><b>LEO</b><div class="bar"><i id="hpFill"></i></div><div class="sub"><span id="kills"></span><span id="partsN"></span></div></div>
+      <div class="hp"><b hidden>LEO</b><div class="bar" hidden><i id="hpFill"></i></div><div class="sub"><span id="kills"></span><span id="partsN"></span></div></div>
       <div class="clock"><span id="clock">3:00</span><small id="clockLab"></small></div>
       <div class="rt"><button id="gear" aria-label="設定">⚙</button></div>
     </div>

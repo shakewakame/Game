@@ -341,9 +341,16 @@ function gArt(kind) {
       return `<button class="pkItem" data-item-view="${id}" style="--rc:${R.col}"><span class="rar">${R.name}</span>${it.lim ? `<span class="limTag">${tr('限定')}</span>` : ''}${svg(it.slot)}<b>${tr(it.name)}</b><small>${tr('提供割合UP')}</small></button>`; }).join('')}</div>
     <small class="pkNote">${tr('イラスト予定')}</small></div>`;
 }
+// 天井までの残り：細い線のゲージと、あと何回
+function gCeil(kind) {
+  const set = GSET[kind], left = ceilLeft(kind), k = 1 - left / set.ceil, pk = ceilItem(set);
+  const what = pk ? tr(pk.name) : tr('{0} 確定', topR(set));
+  return `<div class="gCeil"><div class="gcT"><span>${tr('天井')}</span><b>${what}</b><em>${tr('あと {0} 回', left)}</em></div><div class="gcBar"><i style="width:${(k * 100).toFixed(1)}%"></i></div></div>`;
+}
 function gBody(kind) {
   return `<div class="gInfo"><button class="ginfo fb" data-ginfo="detail">${lnsvg('mission', 'sm')}${tr('ガチャの詳細')}</button><button class="ginfo fb" data-ginfo="rate">${lnsvg('rate', 'sm')}${tr('提供割合')}</button></div>
   ${gArt(kind)}
+  ${gCeil(kind)}
   <div class="gPull">${gButtons(kind)}</div>`;
 }
 function pageGacha() {
@@ -373,12 +380,14 @@ function gInfo(what) {
       <div><span>${tr('1回合成')}</span><b>${tr('1日1回 無料')} → ${tr('広告を見て 無料')} → ${cur} ${c1.toLocaleString('en-US')}</b></div>
       <div><span>${tr('10回合成')}</span><b>${cur} ${c10.toLocaleString('en-US')}</b></div>
       <div><span>${tr('10回合成の確定')}</span><b>${tr('{0}以上 1つ', set.guar)}</b></div>
+      <div><span>${tr('天井')}</span><b>${tr('{0} 回目で {1} 確定', set.ceil, ceilItem(set) ? tr(ceilItem(set).name) : topR(set))}</b></div>
       ${pk ? `<div><span>${tr('ピックアップ')}</span><b>${RORDER.slice().reverse().filter(r => set.pick.items[r]).map(r => `${r} ${tr(ITEM[set.pick.items[r]].name)}`).join('、')}</b></div>
       <div><span>${tr('期間')}</span><b>${endText(set.pick.end)}</b></div>` : ''}
     </div>
     <p class="note">${tr(DESC[gTab])}</p>
     ${pk ? `<p class="note">${tr('ピックアップの装備は、そのレア度が出たときの {0}% を占めます。', Math.round(set.pick.share * 100))}</p>` : ''}
     <p class="note">${tr('同じ装備が出ると、その装備の強化の上限が {0} 上がります（最大 Lv{1}）。上限が最大のときは装備パーツに変わります。', LV.capStep, LV.capMax)}</p>
+    <p class="note">${tr(ceilItem(set) ? '天井：ピックアップの {0} が出ないまま {1} 回引くと、{1} 回目で必ず出ます。出たら数え直します。' : '天井：{0} が出ないまま {1} 回引くと、{1} 回目で必ず出ます。出たら数え直します。', ceilItem(set) ? tr(ceilItem(set).name) : topR(set), set.ceil)}</p>
     <p class="note">${tr('無料の回数は、毎日0時に戻ります。')}</p>`;
   } else {
     const tb = rateTable(set);
@@ -471,7 +480,7 @@ Object.assign(EN, {
   '10回は SR以上が1つ確定。装備パーツは敵を倒すと落ちるほか、ストーリーとサバイバーのクリアで手に入ります。': '×10 guarantees one SR or better. Enemies drop gear parts; you also get them by clearing Story and Survivor.',
   '装備パーツより弱い装備が出やすい。10回は R以上が1つ確定。': 'Mostly weaker gear than with gear parts. ×10 guarantees one R or better.',
   '限定合成': 'Limited build', '通常合成': 'Standard build', 'ガチャの詳細': 'Details', '提供割合': 'Rates', 'イラスト予定': 'Illustration coming',
-  '1回合成': 'Build ×1', '10回合成': 'Build ×10', '1日1回 無料': 'Free once a day', '広告を見て 無料': 'Free with an ad', '10回合成の確定': '×10 guarantee',
+  '天井': 'Pity', 'あと {0} 回': '{0} left', '{0} 確定': '{0} guaranteed', '{0} 回目で {1} 確定': '{1} guaranteed on pull {0}', '天井：ピックアップの {0} が出ないまま {1} 回引くと、{1} 回目で必ず出ます。出たら数え直します。': 'Pity: if the pick-up {0} has not appeared in {1} pulls, pull {1} gives it. The count restarts when it appears.', '天井：{0} が出ないまま {1} 回引くと、{1} 回目で必ず出ます。出たら数え直します。': 'Pity: if no {0} has appeared in {1} pulls, pull {1} gives one. The count restarts when it appears.', '1回合成': 'Build ×1', '10回合成': 'Build ×10', '1日1回 無料': 'Free once a day', '広告を見て 無料': 'Free with an ad', '10回合成の確定': '×10 guarantee',
   '{0}以上 1つ': 'One {0} or better', '精密合成': 'Precision build', 'ピックアップ': 'Pickup', '期間': 'Period', '提供割合UP': 'Rate up',
   '{0}/{1} {2}:{3} まで': 'Until {0}/{1} {2}:{3}',
   '装備パーツで組み立てる、強い装備が出やすい合成です。期間中はピックアップの装備が出やすくなります。': 'Built with gear parts. Strong gear is more likely, and pickup gear even more so during the event.',

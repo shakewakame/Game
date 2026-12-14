@@ -92,15 +92,21 @@ const SURVIVOR = { time: 180, perKills: 5, clear: 40, max: 120 };
 // rates：レア度の確率（%）。guar：10回合成で1つ確定するレア度（以上）
 // cost：払って1回・10回の値段。cur：'dia'＝装備パーツ / 'cr'＝クレジット
 const GSET = {
-  lim: { name: '限定合成', cur: 'dia', cost: [300, 2700], rates: { N: 0, R: 82, SR: 15, SSR: 3 }, guar: 'SR', day: ['freeDay', 'adDay'] },
-  pre: { name: '精密合成', cur: 'dia', cost: [300, 2700], rates: { N: 0, R: 82, SR: 15, SSR: 3 }, guar: 'SR', day: ['preFreeDay', 'preAdDay'] },
-  nor: { name: '通常合成', cur: 'cr', cost: [500, 4500], rates: { N: 80, R: 18, SR: 2, SSR: 0 }, guar: 'R', day: ['crFreeDay', 'crAdDay'] },
+  lim: { name: '限定合成', cur: 'dia', cost: [300, 2700], rates: { N: 0, R: 82, SR: 15, SSR: 3 }, guar: 'SR', day: ['freeDay', 'adDay'], ceil: 80 },
+  pre: { name: '精密合成', cur: 'dia', cost: [300, 2700], rates: { N: 0, R: 82, SR: 15, SSR: 3 }, guar: 'SR', day: ['preFreeDay', 'preAdDay'], ceil: 80 },
+  nor: { name: '通常合成', cur: 'cr', cost: [500, 4500], rates: { N: 80, R: 18, SR: 2, SSR: 0 }, guar: 'R', day: ['crFreeDay', 'crAdDay'], ceil: 50 },
 };
 // ピックアップ：そのレア度が出たとき、share の割合でこの装備になる（例：SSR 3% × 0.5 ＝ 1.5%）
 // items には限定（lim: true）の装備を入れる
 const PICKUP = { title: '暁の光刃', end: '2027-01-31T23:59', items: { SSR: 'x1', SR: 'x2' }, share: 0.5 };
 GSET.lim.pick = PICKUP;
 const RORDER = ['N', 'R', 'SR', 'SSR'];
+// 天井：ceil 回目までに最高レア度が出なければ、ceil 回目で必ず出る。
+// 限定合成は、ピックアップの最高レア度（暁の光刃）が出るまで数える（ほかの SSR では戻らない）。精密・通常は、最高レア度のどれかが出たら 0 に戻る
+const topR = set => RORDER.slice().reverse().find(r => set.rates[r] > 0);
+const ceilItem = set => { const r = topR(set), pk = pickOn(set) && set.pick.items[r]; return pk ? ITEM[pk] : null; };
+const ceilLeft = kind => GSET[kind].ceil - ((SAVE.gacha.ceil || {})[kind] || 0);
+function ceilHit(set, it) { const pk = ceilItem(set); return pk ? it.id === pk.id : it.r === topR(set); }
 
 // ---------- セーブ ----------
 const SAVE_KEY = 'promise.save';
@@ -181,9 +187,16 @@ function pull(kind, how) {
     if ((SAVE[cur] || 0) < c) return null; SAVE[cur] -= c;
   } else return null;
   const n = how === 'ten' ? 10 : 1, items = [];
-  for (let i = 0; i < n; i++) items.push(rollFrom(set));
+  const C = G.ceil = G.ceil || {};
+  for (let i = 0; i < n; i++) {
+    C[kind] = (C[kind] || 0) + 1;
+    let it = rollFrom(set);
+    if (C[kind] >= set.ceil && !ceilHit(set, it)) it = ceilItem(set) || rollFrom(set, topR(set));   // 天井
+    if (ceilHit(set, it)) C[kind] = 0;
+    items.push(it);
+  }
   const gi = RORDER.indexOf(set.guar);
-  if (n === 10 && !items.some(it => RORDER.indexOf(it.r) >= gi)) items[9] = rollFrom(set, set.guar);
+  if (n === 10 && !items.some(it => RORDER.indexOf(it.r) >= gi)) { items[9] = rollFrom(set, set.guar); if (ceilHit(set, items[9])) C[kind] = 0; }
   const res = items.map(gain);
   saveGame();
   return res;

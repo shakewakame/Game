@@ -171,6 +171,7 @@ function ohDraw3() {
   // ダメージの数字
   for (const d of H.dmgs) { const v = P3(d.x, d.y, d.kind === 'pl' ? 52 : 44); drawDmg(c, d, v.x, v.y); }
   // 文字のポップ
+  drawLeoHp(c);   // レオの体力は足もとに（oh_fx.js）
   drawMarks(c);   // レーザーのラッシュの照準（oh_fx.js）
   drawPops3(c);   // 戦闘中の文字は、すべて同じ意匠（oh_fx.js）
   c.globalAlpha = 1;
