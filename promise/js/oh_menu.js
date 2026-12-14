@@ -32,7 +32,7 @@ const ICON = {
   epart: '<path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/><circle cx="12" cy="12" r="3.2"/>',
   cr: '<path d="M3 3h18v18H3zM5 5v14h14V5z" fill-rule="evenodd"/><path d="M12 7l5 5-5 5-5-5z"/>',
 };
-const lnsvg = (k, cls = '') => `<svg class="ic ln ${cls}" viewBox="0 0 24 24">${ICON[k]}</svg>`;
+const lnsvg = (k, cls = '') => EMB[k] ? emsvg(k, cls) : `<svg class="ic ln ${cls}" viewBox="0 0 24 24">${ICON[k]}</svg>`;
 // ひし形の枠（白い線・黒っぽい面）
 const CUR = { cr: ['credit', () => SAVE.cr || 0, 'クレジット'], dia: ['epart', () => SAVE.dia || 0, '装備パーツ'] };
 // 所持数の四角い枠。左端に通貨のアイコンが重なる。＋はショップ（準備中）
@@ -60,7 +60,74 @@ const DIAMOND2 = `<svg class="dmd2" viewBox="0 0 100 100" preserveAspectRatio="n
   <path class="acc" d="M-9 50H-2M102 50H109"/>
   <polygon class="orn" points="50,-9 53,-6 50,-3 47,-6"/><polygon class="orn" points="50,103 53,106 50,109 47,106"/>
 </svg>`;
-const svg = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24">${ICON[k]}</svg>`;
+// ---------- 紋章のアイコン ----------
+// 「機能を説明する絵」ではなく「この世界に昔からある紋章・刻印」として描く。
+// 決まり：48×48 の中に、細い線（基本 1.35、細線 .th は 0.9）だけで描く。塗りは小さな点（.f）だけ。
+//         左右対称にしすぎない。枝・枯れた花・羽根・天体・幾何学を少しずつ。余白を多く。
+//         .dt は「細かな飾り」：選ばれていないときは薄く、選ばれると浮かび上がる（形は変えない）。
+const EMB = {
+  // ホーム：小さな門のアーチと尖塔の星、左下に枝
+  home: '<path d="M11 37H37"/><path d="M14 37V25.5A10 10 0 0 1 34 25.5V37"/><path class="th" d="M18.5 37V27A5.5 5.5 0 0 1 29.5 27V37"/>'
+    + '<path class="th" d="M24 15.5V9.5"/><circle class="f" cx="24" cy="8" r="1.1"/><circle class="f" cx="24" cy="31.5" r=".85"/>'
+    + '<path class="th" d="M9.5 37q-1.6-5 1.8-9.2"/><path class="th" d="M10.6 31.6q-2.7-.3-3.5-2.6q2.5-.1 3.5 2.6z"/>'
+    + '<path class="th dt" d="M14 25.5h-2.6M34 25.5h3.6"/><circle class="f dt" cx="39.5" cy="12" r=".7"/><circle class="f dt" cx="36.2" cy="8.6" r=".45"/>',
+  // 装備：細い刃と、枝のように伸びる鍔。柄に結んだ葉
+  box: '<path d="M24 5.5L26.1 29H21.9Z"/><path class="th" d="M24 9.5V26.5"/><path d="M15.5 30.6Q24 27.6 32.5 30.6"/>'
+    + '<path d="M24 30.2V38.4"/><circle cx="24" cy="40.6" r="1.7"/><path class="th" d="M32.5 30.6q4.2.2 5.8-3.6"/>'
+    + '<path class="th" d="M37.1 28.3q2.6-1.4 2.2-4.2q-2.3 1.4-2.2 4.2z"/><path class="th" d="M15.5 30.6q-2.1 1.8-1.3 4.1"/>'
+    + '<circle class="f dt" cx="24" cy="18" r=".8"/><path class="th dt" d="M21.6 34.3h4.8"/><circle class="f dt" cx="40.6" cy="21.4" r=".55"/>',
+  // 出撃：方位の線と、片側だけの翼
+  battle: '<path class="th" d="M24 6.5V41.5"/><path d="M24 16.5L27.2 24L24 31.5L20.8 24Z"/><path class="th" d="M14.5 24H20.8M27.2 24H28.6"/>'
+    + '<path class="th" d="M13.4 31.4A11.5 11.5 0 0 1 17.2 14.5"/>'
+    + '<path d="M28 21.4Q34.2 14.2 41.6 14.6Q37 19.2 29.2 22.8"/><path class="th" d="M29.2 22.8Q35.6 20.6 40.2 22.2Q35.2 25.6 28.6 25.2"/><path class="th" d="M28.6 25.2Q33.6 26 36.6 29.6Q31.6 29.6 27.6 26.6"/>'
+    + '<circle class="f" cx="24" cy="6" r="1"/><circle class="f dt" cx="24" cy="42" r=".7"/><path class="th dt" d="M11.6 24h1.6"/><circle class="f dt" cx="10.8" cy="15.6" r=".55"/>',
+  // 整備室：欠けた歯車の輪と、そこを抜けて伸びる蔓とつぼみ
+  gacha: '<path d="M13.6 31.1A11 11 0 1 1 28.3 33"/>'
+    + '<path class="th" d="M11 24H8.4M12.7 18.2l-2.2-1.4M17.2 14.1l-1.2-2.3M23.2 13.1l.2-2.6M28.8 15.3l1.6-2M32.3 20.2l2.5-.9M32.8 26.3l2.5.5"/>'
+    + '<circle cx="22" cy="24" r="3.2"/><path class="th" d="M33 42Q31 34 36 30Q41 26 37.5 19.2"/>'
+    + '<path class="th" d="M35.8 31.2q3.4-.4 4.4-3.2q-3.2.1-4.4 3.2z"/><path d="M37.5 19.2q-2.3-2.5 0-5.4q2.3 2.9 0 5.4z"/>'
+    + '<circle class="f dt" cx="22" cy="24" r=".9"/><path class="th dt" d="M33.6 38.4q-2.7-.8-3.5-3.1"/><circle class="f dt" cx="41" cy="12.6" r=".5"/>',
+  // オプション：天体と、傾いた軌道。内に三日月
+  opt: '<circle cx="24" cy="24" r="8.5"/><ellipse class="th" cx="24" cy="24" rx="17" ry="5.6" transform="rotate(-22 24 24)"/>'
+    + '<path class="th" d="M26.6 17.4A7 7 0 0 1 26.6 30.6A9.6 9.6 0 0 0 26.6 17.4Z"/><circle class="f" cx="38.1" cy="16.2" r="1.3"/>'
+    + '<path class="th dt" d="M24 6.4v2.6M24 39v2.6M8.4 24H11"/><circle class="f dt" cx="11.2" cy="33.4" r=".6"/><circle class="f dt" cx="36" cy="37" r=".45"/>',
+  // お知らせ：吊られた鐘と、吊り金具から伸びる小枝
+  bell: '<path class="th" d="M24 7V12.6"/><path d="M17.2 30Q17.6 14.2 24 13Q30.4 14.2 30.8 30Z"/><path class="th" d="M14.6 30H33.4"/>'
+    + '<circle class="f" cx="24" cy="33.6" r="1.2"/><path class="th" d="M24 10.4Q30 8 34.4 11.2"/><path class="th" d="M31.2 9.8q1.6-2.6 4.2-2.6q-1 2.6-4.2 2.6z"/>'
+    + '<path class="th dt" d="M19.6 22.4h8.8"/><circle class="f dt" cx="37.4" cy="14.4" r=".55"/>',
+  // ミッション：刻みの入った石板と、羽根ペン
+  mission: '<path d="M13 39V14Q20 8.6 27 12"/><path d="M13 39H29V21"/><path class="th" d="M17 20h7M17 25h8M17 30h5.5"/>'
+    + '<path d="M38.6 7.4Q31 18 26.6 34.4"/><path class="th" d="M38.6 7.4q-1.6 8-9.2 13.8M38.6 7.4q-6 3.2-9.6 10.2"/>'
+    + '<circle class="f dt" cx="26.4" cy="35.4" r=".8"/><path class="th dt" d="M17 35h3.5"/>',
+  // プレゼント：リボンで束ねた枯れ花
+  gift: '<path class="th" d="M24 40.5L22 22.2M24 40.5L26.6 21M24 40.5L19.2 25.2"/><circle cx="22" cy="19.5" r="2.7"/><circle cx="27" cy="18" r="2.2"/>'
+    + '<path class="th" d="M19.2 25.2q-3-3-1.8-6.6q2.8 2.4 1.8 6.6z"/><path d="M20.4 33.6Q24 32 27.6 33.6"/><path class="th" d="M24 33.2l-4.4 6M24 33.2l3.6 6.6"/>'
+    + '<circle class="f dt" cx="22" cy="19.5" r=".8"/><circle class="f dt" cx="27" cy="18" r=".7"/><circle class="f dt" cx="31.6" cy="12.8" r=".5"/>',
+  // ショップ：少し傾いた天秤
+  shop: '<path class="th" d="M24 9V38"/><path d="M18 39h12"/><path d="M11 15.6L37 12.4"/><path class="th" d="M11 15.6L8 25M11 15.6L14 25M37 12.4L34 21M37 12.4L40 21"/>'
+    + '<path d="M7 25Q11 28.6 15 25"/><path d="M33 21Q37 24.6 41 21"/><circle class="f" cx="24" cy="8.4" r="1.1"/>'
+    + '<circle class="f dt" cx="11" cy="24.2" r=".7"/><path class="th dt" d="M21 34.4h6"/>',
+  // メインクエスト：三日月と、遠くへ続く道
+  quest: '<path d="M27 8A13 13 0 1 0 38.4 29.6A10.4 10.4 0 1 1 27 8Z"/><path class="th" d="M9.6 40.4Q17 34.4 22 36.2T36.4 32"/><circle class="f" cx="36.4" cy="32" r="1"/>'
+    + '<path class="th" d="M34 12.4l1.1 2.3 2.3 1.1-2.3 1.1-1.1 2.3-1.1-2.3-2.3-1.1 2.3-1.1z"/>',
+  // クレジット：刻印のある古い硬貨
+  credit: '<circle cx="24" cy="24" r="13.5"/><circle class="th" cx="24" cy="24" r="10.4"/><path class="th" d="M24 16.6l2 5.4 5.4 2-5.4 2-2 5.4-2-5.4-5.4-2 5.4-2z"/><circle class="f" cx="31.4" cy="15.4" r=".9"/>',
+  // 装備パーツ：六角の部品に刻まれた輪と小枝
+  epart: '<path d="M24 9.5L36.6 16.8V31.2L24 38.5L11.4 31.2V16.8Z"/><circle class="th" cx="24" cy="24" r="5.6"/><path class="th" d="M29.6 24q4-1 5-4.6"/><circle class="f" cx="24" cy="24" r="1"/>',
+  // 装備の種類（タイルの仮の絵）
+  blade: '<path d="M24 5.5L26.1 29H21.9Z"/><path class="th" d="M24 9.5V26.5"/><path d="M15.5 30.6Q24 27.6 32.5 30.6"/><path d="M24 30.2V38.4"/><circle cx="24" cy="40.6" r="1.7"/><path class="th" d="M32.5 30.6q4.2.2 5.8-3.6"/>',
+  gun: '<path d="M8 30.4L34 17.4L37 19.4L12 33.2Z"/><path d="M37 19.4L41.4 17.6"/><path d="M18.2 29.6L17 36.4H20.6L22.2 27.8"/><path class="th" d="M22.2 27.8q3 3 7 2"/><path class="th" d="M25.6 21.6q3-5 8.4-5.6"/><circle class="f" cx="9.8" cy="31.2" r=".8"/>',
+  coat: '<path d="M19 9L24 13L29 9L35 13L33 22L31 21V40H17V21L15 22L13 13Z"/><path class="th" d="M24 13V40M21 17.6l3 3 3-3"/><circle class="f" cx="25.8" cy="26" r=".7"/><circle class="f" cx="25.8" cy="31.4" r=".7"/><path class="th" d="M31 30q4.4 1.6 5.4 6.2"/>',
+  charm: '<path class="th" d="M24 5.6V12"/><circle cx="24" cy="13.6" r="1.6"/><path d="M24 15.2Q33 25 30 33A7 7 0 0 1 18 33Q15 25 24 15.2Z"/><path class="th" d="M24 33q-3-4 0-8q3 4 0 8zM24 33q-4-1-5-4.2M24 33q4-1 5-4.2"/>',
+  // 小さな印
+  play: '<path d="M7 24Q24 9.6 41 24Q24 38.4 7 24Z"/><circle class="th" cx="24" cy="24" r="5"/><circle class="f" cx="24" cy="24" r="1.4"/>',
+  rate: '<path class="th" d="M9 38.5H39"/><path d="M15 38.5V24M24 38.5V13M33 38.5V28"/><circle class="f" cx="15" cy="22.4" r="1"/><circle class="f" cx="24" cy="11.4" r="1"/><circle class="f" cx="33" cy="26.4" r="1"/><path class="th" d="M15 22.4L24 11.4L33 26.4"/>',
+  next: '<path d="M19 13l11 11-11 11"/>',
+  back: '<path d="M29 13L18 24l11 11"/>',
+  plus: '<path d="M24 13v22M13 24h22"/>',
+};
+const emsvg = (k, cls = '') => `<svg class="ic em ${cls}" viewBox="0 0 48 48" aria-hidden="true">${EMB[k]}</svg>`;
+const svg = (k, cls = '') => EMB[k] ? emsvg(k, cls) : `<svg class="ic ${cls}" viewBox="0 0 24 24">${ICON[k]}</svg>`;
 const TABS = [['home', 'ホーム'], ['box', '装備'], ['battle', '出撃'], ['gacha', '整備室'], ['opt', 'オプション']];
 let tab = 'home', boxFilter = 'all';
 
