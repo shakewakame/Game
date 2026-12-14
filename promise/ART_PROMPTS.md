@@ -151,3 +151,17 @@ A creepy tall, gaunt humanoid security droid that looks like a white mannequin: 
 - 可愛くなりすぎる → `unsettling, uncanny, eerie` を前に出す。怖くなりすぎる → `minimal, clean, not gory` を足す。
 - 斜め上からにならない → `seen from above at a 55 degree angle, like an isometric game` を足す。
 - 背景が透明にならない → `plain pure white background` にして、あとで背景を消す。
+
+## 6. 出撃タブの背景（ストーリー・サバイバー）
+
+どちらも横長（16:9、1600×900 以上）。パネルの左側に文字が乗るので、**左側は暗く、モチーフは右寄せ**にする。人物は入れない。色は抑えめ（無機質で洗練された世界観）。できたら `promise/art/bg/story.jpg`・`survivor.jpg` として置き、`oh_menu.js` の MODES の bg を書き換える。
+
+**01 ストーリーモード**
+```
+A desolate futuristic city in ruins, wrapped in thick morning fog. Broken skyscrapers, a giant ring-shaped tower structure in the distance, overgrown vines on concrete, soft diffused light from the upper right. Muted gray-blue palette, quiet and mysterious atmosphere of exploration, cinematic wide shot, painterly digital art, high detail. Composition: main structures on the right half, left third darker and simpler for text overlay. No people, no text, no logo.
+```
+
+**02 サバイバーモード**
+```
+A dark combat zone inside a destroyed industrial facility at night. Collapsed steel girders, hazard stripes on the floor, a faint red emergency glow from below, searchlight beams through smoke. Silhouettes of many hostile robots in the distance: floating eyeball-like drones and thin mannequin-like androids, each with small glowing red eyes. Tense, dangerous atmosphere, near-black palette with deep red accents, cinematic wide shot, painterly digital art. Composition: enemies and light on the right half, left third very dark for text overlay. No people, no text, no logo.
+```
