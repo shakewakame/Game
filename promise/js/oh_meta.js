@@ -69,10 +69,10 @@ function upgrade(id) {
 // 1章：市街地。kind：survive（時間まで生き残る）/ boss
 const STAGES = [
   // tele：敵の予兆の長さ（何倍か）。はじめの章は長く、だんだん今の長さ（1）へ
-  { id: '1-1', name: '大通り', kind: 'survive', tele: 1.45, time: 60, foeMax: 4, foeGap: 3.0, first: 50, again: 10 },
-  { id: '1-2', name: '広場', kind: 'survive', tele: 1.35, time: 75, foeMax: 6, foeGap: 2.6, first: 50, again: 10 },
-  { id: '1-3', name: '裏通り', kind: 'survive', tele: 1.25, time: 90, foeMax: 8, foeGap: 2.2, first: 60, again: 12 },
-  { id: '1-4', name: '交差点', kind: 'survive', tele: 1.15, time: 90, foeMax: 10, foeGap: 1.8, first: 60, again: 12 },
+  { id: '1-1', name: '大通り', kind: 'survive', tele: 1.45, time: 90, foeMax: 4, foeGap: 3.0, first: 50, again: 10 },
+  { id: '1-2', name: '広場', kind: 'survive', tele: 1.35, time: 120, foeMax: 6, foeGap: 2.6, first: 50, again: 10 },
+  { id: '1-3', name: '裏通り', kind: 'survive', tele: 1.25, time: 150, foeMax: 8, foeGap: 2.2, first: 60, again: 12 },
+  { id: '1-4', name: '交差点', kind: 'survive', tele: 1.15, time: 150, foeMax: 10, foeGap: 1.8, first: 60, again: 12 },
   { id: '1-5', name: '重装警備メカ', kind: 'boss', first: 150, again: 30 },
   { id: '1-6', name: '警察署・入口', soon: true },
   { id: '1-7', name: '警察署・ロビー', soon: true },
@@ -80,8 +80,9 @@ const STAGES = [
   { id: '1-9', name: '警察署・屋上', soon: true },
   { id: '1-10', name: 'リコ', soon: true, boss: true },
 ];
-// サバイバーモード：3分間。倒した数と、生き残ったかで報酬
-const SURVIVOR = { time: 180, perKills: 5, clear: 40, max: 120 };
+// サバイバーモード：1回5分。生き残ると、次は続きの時点（5:00、10:00…）から始まる（SAVE.survAt）。敵は通算の時間で増える
+// ステージの time は最大3分（180）まで
+const SURVIVOR = { time: 300, grow: 600, gapAll: 900, maxK: 2.5, perKills: 5, clear: 40, max: 120 };
 
 // ---------- ガチャ（整備室で装備を組み立てる） ----------
 // ---------- 合成（ガチャ）の種類 ----------
@@ -217,9 +218,11 @@ function battleReward(run) {
   } else if (run.kind === 'survivor') {
     const k = Math.floor(H.stats.kills / SURVIVOR.perKills);
     if (k) { out.dia += k; out.lines.push([tr('撃破 {0}', H.stats.kills), k]); }
-    if (H.over === 'clear') { out.dia += SURVIVOR.clear; out.lines.push([tr('3分間 生き残った'), SURVIVOR.clear]); }
+    if (H.over === 'clear') { out.dia += SURVIVOR.clear; out.lines.push([tr('5分間 生き残った'), SURVIVOR.clear]); }
     out.dia = Math.min(out.dia, SURVIVOR.max);
-    SAVE.best.survive = Math.max(SAVE.best.survive || 0, Math.floor(Math.min(H.t, SURVIVOR.time)));
+    const t0 = H.t0 || 0;
+    SAVE.best.survive = Math.max(SAVE.best.survive || 0, Math.floor(t0 + Math.min(H.t, SURVIVOR.time)));
+    if (H.over === 'clear') SAVE.survAt = t0 + SURVIVOR.time;   // 次は、ここから
   }
   // 拾ったパーツ：1つが装備パーツ PART.value 個。クリアしたときは、落ちたままの分も回収する
   let parts = H.parts;
@@ -261,5 +264,5 @@ Object.assign(EN, {
   '回避の準備時間': 'Dodge recharge', 'ジャスト回避で回復': 'Heal on perfect dodge',
   '大通り': 'Main street', '広場': 'Plaza', '裏通り': 'Back alley', '交差点': 'Crossing',
   '警察署・入口': 'Station entrance', '警察署・ロビー': 'Station lobby', '警察署・記録室': 'Records room', '警察署・屋上': 'Station roof', 'リコ': 'Riko',
-  'はじめてのクリア': 'First clear', '回収したパーツ': 'Parts salvaged', 'クリア': 'Clear', '3分間 生き残った': 'Survived 3 minutes',
+  'はじめてのクリア': 'First clear', '回収したパーツ': 'Parts salvaged', 'クリア': 'Clear', '5分間 生き残った': 'Survived 5 minutes',
 });

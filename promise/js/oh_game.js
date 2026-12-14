@@ -55,6 +55,9 @@ const OH_TYPES = {
 };
 const OH_KEYS = ['blade', 'laser', 'evade'];
 const OH_W = { dodge: ['evade', 1.6], just: ['evade', 1.0] };
+// rate：武器ごとの解析の進みやすさ。レーザーは遠くから撃ち続けるので「攻撃している時間」が長い。ブレードは近づいたときだけ。
+// そのままだとレーザーばかり早く読まれるので、時間あたりの重みを変えて、ふつうに戦えばどちらも同じくらいで読まれるようにする
+const OH_RATE = { blade: 1.6, laser: 0.6 };
 const OH_P = { half: 8, attackPerSec: 1.0, min: 4, hold: 1.0, gap: 3, unreadTop: 0.5, unreadGap: 0.15 };
 
 const OEDEN = {
@@ -75,7 +78,7 @@ const OEDEN = {
     const decay = Math.pow(0.5, dt / OH_P.half);
     for (const k of OH_KEYS) this.sc[k] *= decay;
     // 武器で攻撃しているあいだ、その武器の点数
-    if (H.t - H.pl.lastAtk < 0.6) this.add(H.pl.weapon, OH_P.attackPerSec * dt);
+    if (H.t - H.pl.lastAtk < 0.6) this.add(H.pl.weapon, OH_P.attackPerSec * OH_RATE[H.pl.weapon] * dt);
     const { tot, list } = this.shares();
     let cand;
     if (tot < OH_P.min) cand = this.state;
@@ -291,9 +294,10 @@ function spawnFoes(dt) {
   H.spawnT -= dt;
   // 設定画面：foeMax＝同時に出る最大の数、foeGap＝出てくる間隔（秒。時間がたつと最後は4割まで短くなる）
   if (H.mode === 'boss') return;   // ボス戦では、ボスが呼ぶ分だけ
-  const max = Math.round(H.foeMax || GCFG.foeMax || 6);   // ステージで決まっていれば、そちらを使う
+  const sv = H.t0 != null, total = (H.t0 || 0) + H.t;   // サバイバー：通算の時間で、敵が増えて間隔が短くなる
+  const max = Math.round((H.foeMax || GCFG.foeMax || 6) * (sv ? Math.min(SURVIVOR.maxK, 1 + total / SURVIVOR.grow) : 1));   // ステージで決まっていれば、そちらを使う
   if (H.spawnT > 0 || H.enemies.length >= max) return;
-  const prog = Math.min(1, H.t / H.time);
+  const prog = sv ? Math.min(1, total / SURVIVOR.gapAll) : Math.min(1, H.t / H.time);
   H.spawnT = (H.foeGap || GCFG.foeGap || 3) * lerp(1, 0.4, prog);
   const n = Math.min(max - H.enemies.length, 1 + (rnd() < prog ? 1 : 0) + (rnd() < prog * 0.5 ? 1 : 0));
   const p = H.pl;

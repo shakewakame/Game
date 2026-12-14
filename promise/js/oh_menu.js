@@ -296,7 +296,7 @@ const MODES = [
 const mmss = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 function modeInfo(k) {
   if (k === 'story') { const nx = nextStage(); return nx ? `${tr('次')}　${nx.st.id} ${tr(nx.st.name)}` : tr('続きは制作中'); }
-  return `${tr('最高記録')}　${mmss(SAVE.best.survive || 0)}`;
+  return `${SAVE.survAt ? tr('つぎは {0} から', mmss(SAVE.survAt)) + '　' : ''}${tr('最高記録')}　${mmss(SAVE.best.survive || 0)}`;
 }
 function pageBattle() {
   if (sortieView === 'story') return pageStory();

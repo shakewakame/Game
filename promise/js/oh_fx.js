@@ -634,7 +634,11 @@ function drawLeoHp(c) {
   const pulse = low ? 0.65 + 0.35 * Math.sin(H.t * 6) : 1;
   c.globalAlpha = pulse; c.fillStyle = low ? '#c23a4e' : '#dfe7ee'; c.fillRect(x, y, w * k, 3); c.globalAlpha = 1;
   c.fillStyle = 'rgba(8,10,16,.7)'; for (let i = 1; i < 4; i++) c.fillRect(x + Math.round(w * i / 4), y, 1, 3);   // 4分の1ごとの目盛り
-  c.fillStyle = low ? '#c23a4e' : '#ffffff'; c.save(); c.translate(x - 5, y + 1.5); c.rotate(Math.PI / 4); c.fillRect(-1.8, -1.8, 3.6, 3.6); c.restore();   // 左の小さなひし形
+  // 左に、いまの武器の紋章（画面下の切り替えパネルのかわり）。切り替えた直後は少し大きく光る
+  const sw = p.swapT > 0 ? p.swapT / 0.5 : 0, sc = 0.3 * (1 + sw * 0.4), P = EDEN_EMB[p.weapon === 'blade' ? 'blade' : 'laser'];
+  c.save(); c.translate(x - 9 - 24 * sc, y + 1.5 - 24 * sc); c.scale(sc, sc); c.lineJoin = 'round';
+  c.strokeStyle = 'rgba(8,10,16,.8)'; c.lineWidth = 4 / sc; c.stroke(P);
+  c.strokeStyle = p.weapon === 'blade' ? '#bff6ff' : '#ffe9a0'; c.lineWidth = 1.6 / sc; c.stroke(P); c.restore();
 }
 
 // =====================================================================
@@ -655,10 +659,7 @@ ohNew = function () { _ohNewE(); EW.wave = null; EW.noise = 0; EW.scanAt = 3; EW
 function edenFx(s) {
   if (OH_TYPES[s]) {
     // ② 解析完了の波：画面が一瞬色を失い、紅い輪がレオへ縮み、そこから外へ広がる波が敵の目を順に灯す
-    EW.wave = { t: 0, hit: new Set() };
-    const cv = document.getElementById('cv');
-    if (cv) { cv.style.transition = 'filter .08s'; cv.style.filter = 'grayscale(.9) brightness(1.08)'; setTimeout(() => { cv.style.transition = 'filter .7s'; cv.style.filter = ''; }, 260); }
-    tone('sine', 90, 60, 0.6, 0.12); tone('triangle', 1800, 1800, 0.05, 0.04, 0.32);
+    // （解析完了の波は、なくした。解析が決まったことは、レーダーの紋章が紅く灯ることで示す）
   } else if (s === 'unread') {
     EW.noise = 0.8;   // ⑤ 解析不能のノイズ
     for (const e of H.enemies) e.flick = 0.7;
@@ -693,9 +694,9 @@ function drawEdenGround(c) {
   const p = H.pl;
   for (const e of H.enemies) {   // ① 正面の弧（床）
     const g = edenGuard(e); if (!g) continue;
-    const hot = (e.guardT || 0) > 0, A = e.kind === 'drone' ? 1.2 : 1.2, R = e.r + 9;
-    c.globalAlpha = hot ? 0.9 : 0.45; c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 2.6; pathCircle(c, e.x, e.y, 0, R, e.face - A, e.face + A); c.stroke();
-    c.strokeStyle = TELE.col + '1)'; c.lineWidth = hot ? 1.8 : 1.1; pathCircle(c, e.x, e.y, 0, R, e.face - A, e.face + A); c.stroke(); c.globalAlpha = 1;
+    const hot = (e.guardT || 0) > 0, A = 1.2, R = e.r + 10;
+    c.globalAlpha = hot ? 1 : 0.75; c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 5; pathCircle(c, e.x, e.y, 0, R, e.face - A, e.face + A); c.stroke();
+    c.strokeStyle = TELE.col + '1)'; c.lineWidth = hot ? 3.4 : 2.6; pathCircle(c, e.x, e.y, 0, R, e.face - A, e.face + A); c.stroke(); c.globalAlpha = 1;
   }
   const W = EW.wave;   // ② 解析完了：縮む輪 → 広がる波
   if (W) {
@@ -707,16 +708,20 @@ function drawEdenAir(c) {
   for (const e of H.enemies) {   // ① 正面の紋章（宙）
     const g = edenGuard(e); if (!g) continue;
     e.guardT = Math.max(0, (e.guardT || 0) - 1 / 60);
-    const hot = e.guardT > 0, d = e.r + (e.kind === 'boss' ? 16 : 12);
-    const q = P3(e.x + Math.cos(e.face) * d, e.y + Math.sin(e.face) * d, e.kind === 'boss' ? 46 : 24), s = q.s * (hot ? 1.35 : 1), r = 5.5 * s;
-    const al = hot ? 1 : 0.7;
-    if (g === 'barrier') {
-      teleLine(c, 1, al, () => { c.beginPath(); c.moveTo(q.x, q.y - r); c.lineTo(q.x + r, q.y); c.lineTo(q.x, q.y + r); c.lineTo(q.x - r, q.y); c.closePath(); });
-      teleLine(c, 0.7, al * 0.8, () => { c.beginPath(); c.moveTo(q.x - r * 0.45, q.y); c.lineTo(q.x + r * 0.45, q.y); });
-    } else {
-      teleLine(c, 1, al, () => { c.beginPath(); c.moveTo(q.x - r, q.y - r); c.lineTo(q.x + r, q.y + r); c.moveTo(q.x + r, q.y - r); c.lineTo(q.x - r, q.y + r); });
-      teleLine(c, 0.7, al * 0.7, () => { c.beginPath(); c.arc(q.x, q.y, r * 1.35, Math.PI * 1.15, Math.PI * 1.85); });
+    const hot = e.guardT > 0, d = e.r + (e.kind === 'boss' ? 18 : 14);
+    const q = P3(e.x + Math.cos(e.face) * d, e.y + Math.sin(e.face) * d, e.kind === 'boss' ? 46 : 24), s = q.s * (hot ? 1.3 : 1) * (e.kind === 'boss' ? 1.4 : 1), r = 9 * s;
+    const al = hot ? 1 : 0.92, dia = rr => { c.beginPath(); c.moveTo(q.x, q.y - rr); c.lineTo(q.x + rr, q.y); c.lineTo(q.x, q.y + rr); c.lineTo(q.x - rr, q.y); c.closePath(); };
+    // 台座：暗い、塗りのひし形（白い床でも、暗い床でも形が読める）
+    c.globalAlpha = al * 0.8; c.fillStyle = 'rgba(14,10,14,.72)'; dia(r * 1.45); c.fill();
+    teleLine(c, 1, al * 0.8, () => dia(r * 1.45));
+    if (g === 'barrier') {   // 障壁：盾のような、二重のひし形
+      c.globalAlpha = al * (hot ? 0.6 : 0.35); c.fillStyle = TELE.col + '1)'; dia(r * 0.8); c.fill(); c.globalAlpha = 1;
+      teleLine(c, 2.2, al, () => dia(r * 0.8));
+      teleLine(c, 1.6, al, () => { c.beginPath(); c.moveTo(q.x - r * 0.38, q.y); c.lineTo(q.x + r * 0.38, q.y); });
+    } else {   // 受け流し：太い交差の線
+      teleLine(c, 2.4, al, () => { c.beginPath(); c.moveTo(q.x - r * 0.62, q.y - r * 0.62); c.lineTo(q.x + r * 0.62, q.y + r * 0.62); c.moveTo(q.x + r * 0.62, q.y - r * 0.62); c.lineTo(q.x - r * 0.62, q.y + r * 0.62); });
     }
+    c.globalAlpha = 1;
   }
   // ④ スキャン：細い光の線が、レオの頭から足もとへ通り抜ける
   const u = (H.t - EW.scanAt) / 0.7;
@@ -752,7 +757,6 @@ function drawEdenRadar() {
   // ③ 書き換えの予兆
   const cand = OEDEN.cand, rew = cand !== st && OH_TYPES[cand] && tot >= OH_P.min;
   const prog = rew ? Math.min(1, Math.min(OEDEN.candT / OH_P.hold, (H.t - OEDEN.changedAt) / OH_P.gap)) : 0;
-  if (rew) { const v = V(cand); c.strokeStyle = 'rgba(194,58,78,.9)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(cx, cy); c.lineTo(lerp(cx, v.x, prog), lerp(cy, v.y, prog)); c.stroke(); }
   // 光の点：割合の重心へ、ゆっくり寄る。通った跡が薄く残る
   let tx = cx, ty = cy;
   if (tot > 0.5) { tx = 0; ty = 0; for (const k of OH_KEYS) { const v = V(k), r = OEDEN.sc[k] / tot; tx += v.x * r; ty += v.y * r; } }

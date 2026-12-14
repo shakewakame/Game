@@ -452,7 +452,7 @@ input[type=checkbox]:checked::after{content:"";width:10px;height:10px;background
   </div>
   <div class="hud" id="bottom">
     <div id="glog"></div>
-    <div class="weapons"><span class="blade" id="wBlade" data-t>ブレード</span><span class="laser" id="wLaser" data-t>レーザー銃</span></div>
+    <!-- 武器の切り替えパネルはなくした：いまの武器は、レオの足もとの体力の線の左の紋章で示す -->
     <div class="hint" id="hint" data-t>ドラッグ：移動　ダブルタップ：切り替え　フリック：回避</div>
   </div>
 
@@ -522,7 +522,7 @@ Object.assign(EN, {
   'ドラッグ：移動　ダブルタップ：切り替え　フリック：回避': 'Drag: move · Double tap: switch · Flick: dodge',
   '縦向きにして遊んでください': 'Please hold your phone upright', '解析中…': 'Analyzing…', '解析不能': 'UNREADABLE',
   '敵：{0}（{1}）': 'Enemies: {0} ({1})', '敵：ふだんの動き': 'Enemies: normal', '撃破 {0}': 'Kills {0}',
-  '3分間 生き残った！': 'Survived 3 minutes!', '{0}を倒した！': '{0} destroyed!', 'かかった時間': 'Time', 'ボスと戦う（重装警備メカ）': 'Fight the boss (Heavy Guard Mech)', '装甲パージ': 'Armor purged', 'やられた…': 'Defeated…',
+  '{0} から再開': 'Resuming from {0}', '5分間 生き残れ': 'Survive 5 minutes', '通算 {0}': 'Total {0}', 'つぎは {0} から': 'Next from {0}', '{0}を倒した！': '{0} destroyed!', 'かかった時間': 'Time', 'ボスと戦う（重装警備メカ）': 'Fight the boss (Heavy Guard Mech)', '装甲パージ': 'Armor purged', 'やられた…': 'Defeated…',
   '撃破': 'Kills', '回避': 'Dodges', 'ジャスト回避': 'Perfect dodges', '武器の切り替え': 'Weapon switches', '被弾': 'Hits taken', '最大連撃': 'Best chain', '生き残った時間': 'Survived',
   'エデンに見せた型': 'Styles EDEN saw', 'あなたの戦い方': 'Your style',
   '操作の判定の回数': 'Gestures recognized', 'タップ': 'Taps', 'フリック（移動中）': 'Flicks while moving',
@@ -621,7 +621,10 @@ function beginRun(run) {
     if (st.kind === 'boss') bossStart();
     else { H.time = st.time; H.foeMax = st.foeMax; H.foeGap = st.foeGap; }
     ohPop(H.pl.x, H.pl.y - 70, `STAGE  ${st.id}`, '#ecebe8', 2.4, tr(st.name), true);
-  } else H.time = SURVIVOR.time;   // サバイバーの敵の量は、オプションの「敵の最大の数」「敵が出てくる間隔」
+  } else {   // サバイバー：1回5分。前回生き残っていれば、その続き（5:00、10:00…）から。敵の量は通算の時間で増える
+    H.time = SURVIVOR.time; H.t0 = SAVE.survAt || 0;
+    ohPop(H.pl.x, H.pl.y - 70, 'SURVIVOR', '#ecebe8', 2.4, H.t0 ? tr('{0} から再開', mmssG(H.t0)) : tr('5分間 生き残れ'), true);
+  }
   H.run = run; lastRun = run;
   running = true;
 }
@@ -710,12 +713,13 @@ function showResult() {
 }
 
 // ---------- HUD ----------
+const mmssG = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 function hud() {
   const p = H.pl;
   $('hpFill').style.width = (p.hp / p.maxhp * 100) + '%'; $('hpFill').classList.toggle('low', p.hp < p.maxhp * 0.35);
   const left = H.mode === 'boss' ? Math.floor(H.t) : Math.max(0, Math.ceil(H.time - H.t));   // ボス戦は、かかった時間
   $('clock').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-  $('clockLab').textContent = H.mode === 'boss' ? tr('経過') : tr('残り時間');
+  $('clockLab').textContent = H.mode === 'boss' ? tr('経過') : H.t0 != null ? tr('通算 {0}', mmssG(H.t0 + Math.min(H.t, H.time))) : tr('残り時間');
   $('clock').parentNode.classList.toggle('low', H.mode !== 'boss' && left <= 30 && left > 10);
   $('clock').parentNode.classList.toggle('end', H.mode !== 'boss' && left <= 10);
   $('partsN').textContent = tr('装備パーツ {0}', H.parts * PART.value);
@@ -723,7 +727,6 @@ function hud() {
   $('bossHud').hidden = !(B && running);
   if (B) { $('bossName').textContent = tr(BOSS.name); $('bossPh').textContent = B.phase === 2 ? tr('装甲パージ') : ''; $('bossFill').style.width = Math.max(0, B.hp / B.maxhp * 100) + '%'; }
   $('kills').textContent = tr('撃破 {0}', H.stats.kills);
-  $('wBlade').classList.toggle('on', p.weapon === 'blade'); $('wLaser').classList.toggle('on', p.weapon === 'laser');
   drawEdenRadar();   // 三つの紋章のレーダー（oh_fx.js）
   const now = gesNow();
   $('glog').innerHTML = GCFG.showLog ? GES.log.filter(l => now - l.t < 3).map(l => `<div style="opacity:${Math.max(0.2, 1 - (now - l.t) / 3)}">${l.text}</div>`).join('') : '';
