@@ -431,7 +431,7 @@ function teleFan(c, x, y, face, R, arc, k, lk, focus) {
   teleLine(c, 0.7, 0.8, () => { c.beginPath(); for (let i = 1; i < 8; i++) { const a = a0 + (a1 - a0) * i / 8, q1 = P3(x + Math.cos(a) * R, y + Math.sin(a) * R, 0), q2 = P3(x + Math.cos(a) * (R - 6), y + Math.sin(a) * (R - 6), 0); c.moveTo(q1.x, q1.y); c.lineTo(q2.x, q2.y); } });
 }
 function drawTeleDroid(c, e, p, focus = true) {
-  const D = FOE.droid, tgt = e.lock || p, k = clamp(1 - e.t / (D.windup + (e.feint ? D.feintT : 0)), 0, 1);
+  const D = FOE.droid, tgt = e.lock || p, k = clamp(1 - e.t / (e.wt || D.windup), 0, 1);
   const step = clamp(Math.hypot(tgt.x - e.x, tgt.y - e.y) - D.reach * 0.7, 0, D.lunge);
   const ax = e.x + Math.cos(e.face) * step, ay = e.y + Math.sin(e.face) * step, lk = !!e.lock;
   teleFan(c, ax, ay, e.face, D.reach + 10, D.arc, k, lk, focus);
@@ -452,7 +452,7 @@ function teleRay(c, x, y, z, a, L, al, lk, ticks) {
   c.globalAlpha = 1;
 }
 function drawTeleDrone(c, e, focus = true) {
-  const D = FOE.drone, k = clamp(1 - e.t / D.charge, 0, 1), lk = e.t <= D.lock, z = 32, q = focus ? 1 : TELE.quiet;
+  const D = FOE.drone, k = clamp(1 - e.t / (e.wt || D.charge), 0, 1), lk = e.t <= D.lock * teleK(), z = 32, q = focus ? 1 : TELE.quiet;
   const L = (lk ? 360 : 80 + k * 280);
   teleRay(c, e.x, e.y, z, e.face, L, (lk ? 0.95 : 0.3 + k * 0.4) * q, lk, lk && focus);
   for (const d of [-1, 1]) teleRay(c, e.x, e.y, z, e.face + d * D.spread, L * 0.6, (lk ? 0.6 : 0.2 + k * 0.25) * q, lk, false);

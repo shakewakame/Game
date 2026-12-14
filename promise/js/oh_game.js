@@ -38,6 +38,8 @@ const FOE = {
 };
 // 攻撃の順番：同時に攻撃の構え（ため）に入れる敵の数。ほかの敵は間合いの外で待つ
 // 敵が増えても予兆が重なりすぎず、回避の連発ではなく位置取りで捌けるようにする
+// 予兆の長さ：はじめの章ほど長く、慣れたころに今の長さ（ステージの tele。oh_meta.js の STAGES）
+const teleK = () => (H && H.teleK) || 1;
 const ATK = { base: 1, per: 4, max: 3 };   // 同時の数 = base + 敵の数/per（max まで）
 function atkSlots() { const n = H.enemies.filter(e => e.kind !== 'boss' && e.spawnT <= 0).length; return Math.min(ATK.max, ATK.base + Math.ceil(n / ATK.per)); }
 function attacking() { let n = 0; for (const e of H.enemies) if (e.kind !== 'boss' && (e.st === 'windup' || e.st === 'strike' || e.st === 'charge')) n++; return n; }
@@ -267,7 +269,7 @@ function hurtFoe(e, dmg, ang, weapon) {
   }
   // 近接警戒：斬られたドロイドが、すばやく反撃する
   if (weapon === 'blade' && OEDEN.is('blade') && e.kind === 'droid' && !(e.open > 0) && (e.st === 'walk' || e.st === 'recover') && rnd() < 0.45) {
-    e.st = 'windup'; e.t = FOE.droid.counter; e.counter = true; eyeOn(e);
+    e.st = 'windup'; e.t = e.wt = FOE.droid.counter; e.counter = true; eyeOn(e);
   }
 }
 
@@ -319,9 +321,9 @@ function updateFoe(e, dt) {
     e.x += mx * sp * dt; e.y += my * sp * dt; inArena(e, e.r);
     e.t -= dt;
     if (e.st === 'idle' && e.t <= 0 && dp < 520 && !p.dead && !mayAttack()) e.t = rr(0.3, 0.6);   // 順番待ち
-    else if (e.st === 'idle' && e.t <= 0 && dp < 520 && !p.dead) { e.st = 'charge'; e.t = D.charge; e.predict = null; eyeOn(e); }
+    else if (e.st === 'idle' && e.t <= 0 && dp < 520 && !p.dead) { e.st = 'charge'; e.t = e.wt = D.charge * teleK(); e.predict = null; eyeOn(e); }
     else if (e.st === 'charge') {
-      if (e.t > D.lock) {   // 撃つ直前は向きを固める（ここで横へ動けば、移動だけで避けられる）
+      if (e.t > D.lock * teleK()) {   // 撃つ直前は向きを固める（ここで横へ動けば、移動だけで避けられる）
         // 回避先予測：動いている向きの先を狙う。回避した直後は、回避の行き先を狙う
         if (e.predict) e.face = Math.atan2(e.predict.y - e.y, e.predict.x - e.x);
         else if (OEDEN.is('evade')) { const k = dp / D.shotSpeed; e.face = Math.atan2(p.y + p.vy * k - e.y, p.x + p.vx * k - e.x); }
@@ -356,15 +358,15 @@ function updateFoe(e, dt) {
       if (e.t <= 0 && e.st === 'recover') { e.st = 'walk'; e.t = rr(...D.cool); }
       // 少し離れていても、踏み込み斬りで届く
       else if (e.t <= 0 && dp < D.reach + D.lunge && !p.dead && mayAttack()) {
-        e.st = 'windup'; e.t = D.windup; e.counter = false; e.combo = 0; e.lock = null; eyeOn(e);
+        e.st = 'windup'; e.t = D.windup * teleK(); e.counter = false; e.combo = 0; e.lock = null; eyeOn(e);
         // 回避先予測：回避が多い相手には、ときどき斬るタイミングをずらす（早めの回避を空振りさせる）
-        e.feint = OEDEN.is('evade') && rnd() < D.feint; if (e.feint) e.t += D.feintT;
+        e.feint = OEDEN.is('evade') && rnd() < D.feint; if (e.feint) e.t += D.feintT; e.wt = e.t;
       }
     } else if (e.st === 'windup') {
       e.t -= dt;
-      if (e.feint && e.t <= D.windup * 0.75) { e.feint = false; eyeOn(e, 0.8); }   // ずらした分のあとで、もう一度目が光る
+      if (e.feint && e.t <= D.windup * teleK() * 0.75) { e.feint = false; eyeOn(e, 0.8); }   // ずらした分のあとで、もう一度目が光る
       // 斬る直前（lock 秒前）に、向きと踏み込む先を固める。そこから横やうしろへ動けば、移動だけでかわせる
-      if (e.t > D.lock) e.face = ang;
+      if (e.t > D.lock * teleK()) e.face = ang;
       else if (!e.lock) e.lock = { x: p.x, y: p.y };
       if (e.t <= 0) {
         // 踏み込み：固めた位置へ、届かない分だけ前へ跳ぶ
@@ -382,7 +384,7 @@ function updateFoe(e, dt) {
       if (e.t <= 0) {
         // 二段斬り：ときどき、すぐもう一度斬る
         // 二段目は、一段目が当たったときだけ（空振りさせれば、続けて斬られない）
-        if (e.combo === 0 && !e.counter && !e.whiff && rnd() < D.combo) { e.combo = 1; e.st = 'windup'; e.t = 0.3; e.lock = null; e.feint = false; eyeOn(e, 0.8); }
+        if (e.combo === 0 && !e.counter && !e.whiff && rnd() < D.combo) { e.combo = 1; e.st = 'windup'; e.t = e.wt = 0.3 * teleK(); e.lock = null; e.feint = false; eyeOn(e, 0.8); }
         else {
           // 攻撃のあとの隙（open）：空振りすると、長くよろける。誘って空振りさせ、隙を斬る
           e.st = 'recover'; e.t = e.whiff ? D.whiff : D.recover; e.open = e.t;
@@ -394,8 +396,8 @@ function updateFoe(e, dt) {
 }
 function droneShot(e, a) {
   const D = FOE.drone;
-  H.shots.push({ from: 'en', x: e.x + Math.cos(a) * 16, y: e.y + Math.sin(a) * 16, vx: Math.cos(a) * D.shotSpeed, vy: Math.sin(a) * D.shotSpeed, r: 7, t: 3, dmg: D.shotDmg });
-  SFX.shot();
+  H.shots.push({ from: 'en', x: e.x + Math.cos(a) * 16, y: e.y + Math.sin(a) * 16, vx: Math.cos(a) * D.shotSpeed / Math.sqrt(teleK()), vy: Math.sin(a) * D.shotSpeed / Math.sqrt(teleK()), r: 7, t: 3, dmg: D.shotDmg });
+  if (H.t - (H.shotSnd || -9) > 0.06 || H.t < (H.shotSnd || 0)) { H.shotSnd = H.t; SFX.droneShot(); }   // 一度に何発撃っても、音は1つ
 }
 function updateShots(dt, rdt = dt) {
   const p = H.pl;
@@ -511,6 +513,7 @@ function eyeOn(e, k = 1) {
   e.eyeF = FOE.eyeFlash * k;
   // 画面の近くの敵だけ鳴らす。同時に光っても、音は重ねすぎない
   const p = H.pl;
+  if (H.t < eyeSndAt) eyeSndAt = -9;   // 新しい戦い（H.t が 0 に戻った）では、前の戦いの時刻を忘れる
   if (Math.hypot(e.x - p.x, e.y - p.y) < 520 && H.t - eyeSndAt > 0.09) { eyeSndAt = H.t; SFX.eye(H.rush > 0); }
   // まだラッシュを出したことがないあいだは、近くの敵の目が光ったときに、合図を教える（3回まで）
   if (!H.stats.justs && (H.tips || 0) < 3 && H.rush <= 0 && Math.hypot(e.x - p.x, e.y - p.y) < 320 && H.t - (H.tipAt || -9) > 5) {
@@ -533,6 +536,21 @@ SFX.eye = function (slow) {
     lg.connect(o.frequency); o.connect(flt); o.start(t); o.stop(t + dur + 0.02);
   }
   flt.connect(g); g.connect(master); lfo.start(t); lfo.stop(t + dur + 0.02);
+};
+// ドローンが撃つ音：耳に痛くない、静かで不気味な音。低めの澄んだ音が2つわずかにずれてうなり、ゆっくり沈む。息のような気配を添える
+SFX.droneShot = function () {
+  if (!AC) return;
+  const t = AC.currentTime, dur = 0.55;
+  const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.07, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; lp.Q.value = 0.4;
+  for (const [type, f, m] of [['sine', 392, 1], ['sine', 396.5, 1], ['triangle', 784, 0.35]]) {
+    const o = AC.createOscillator(), og = AC.createGain(); o.type = type; og.gain.value = m;
+    o.frequency.setValueAtTime(f * 1.06, t); o.frequency.exponentialRampToValueAtTime(f * 0.82, t + dur);
+    o.connect(og); og.connect(lp); o.start(t); o.stop(t + dur + 0.02);
+  }
+  lp.connect(g); g.connect(master);
+  noise(0.22, 0.05, 700, 0.6);   // 息のような気配
 };
 // ラッシュに入る音：低く沈む音
 SFX.rush = function () { tone('sine', 400, 80, 0.6, 0.3); noise(0.5, 0.2, 600, 0.5); };

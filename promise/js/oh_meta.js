@@ -67,10 +67,11 @@ function upgrade(id) {
 // ---------- ステージ ----------
 // 1章：市街地。kind：survive（時間まで生き残る）/ boss
 const STAGES = [
-  { id: '1-1', name: '大通り', kind: 'survive', time: 60, foeMax: 4, foeGap: 3.0, first: 50, again: 10 },
-  { id: '1-2', name: '広場', kind: 'survive', time: 75, foeMax: 6, foeGap: 2.6, first: 50, again: 10 },
-  { id: '1-3', name: '裏通り', kind: 'survive', time: 90, foeMax: 8, foeGap: 2.2, first: 60, again: 12 },
-  { id: '1-4', name: '交差点', kind: 'survive', time: 90, foeMax: 10, foeGap: 1.8, first: 60, again: 12 },
+  // tele：敵の予兆の長さ（何倍か）。はじめの章は長く、だんだん今の長さ（1）へ
+  { id: '1-1', name: '大通り', kind: 'survive', tele: 1.45, time: 60, foeMax: 4, foeGap: 3.0, first: 50, again: 10 },
+  { id: '1-2', name: '広場', kind: 'survive', tele: 1.35, time: 75, foeMax: 6, foeGap: 2.6, first: 50, again: 10 },
+  { id: '1-3', name: '裏通り', kind: 'survive', tele: 1.25, time: 90, foeMax: 8, foeGap: 2.2, first: 60, again: 12 },
+  { id: '1-4', name: '交差点', kind: 'survive', tele: 1.15, time: 90, foeMax: 10, foeGap: 1.8, first: 60, again: 12 },
   { id: '1-5', name: '重装警備メカ', kind: 'boss', first: 150, again: 30 },
   { id: '1-6', name: '警察署・入口', soon: true },
   { id: '1-7', name: '警察署・ロビー', soon: true },

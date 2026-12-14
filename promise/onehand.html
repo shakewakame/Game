@@ -617,6 +617,7 @@ function beginRun(run) {
   menuHide(); $('result').hidden = true;
   if (run.kind === 'stage') {
     const st = run.stage;
+    H.teleK = st.tele || 1;   // はじめの章ほど、予兆が長い
     if (st.kind === 'boss') bossStart();
     else { H.time = st.time; H.foeMax = st.foeMax; H.foeGap = st.foeGap; }
     ohPop(H.pl.x, H.pl.y - 70, `STAGE  ${st.id}`, '#ecebe8', 2.4, tr(st.name), true);
