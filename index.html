@@ -620,6 +620,7 @@ const I18N={en:{
 "世界ランキングはアプリ版で見られます": "The world ranking is in the Android app",
 "ここでは自分の記録トップ10を表示しています": "Here you can see your own top 10",
 "Google Play ゲームにログインできませんでした": "Couldn't sign in to Google Play Games",
+"エラーコード {0}": "Error code {0}",
 "ログインすると世界ランキングが見られます": "Sign in to see the world ranking",
 "ランキングを開けませんでした": "Couldn't open the ranking",
 }};
@@ -1912,7 +1913,10 @@ async function pgShow(){
   if(!P){toast(tr('世界ランキングはアプリ版で見られます'),tr('ここでは自分の記録トップ10を表示しています'),2.2); return;}
   try{
     let a=await P.isAuthenticated(); if(!a.authenticated) a=await P.signIn();
-    if(!a.authenticated){toast(tr('Google Play ゲームにログインできませんでした'),tr('ログインすると世界ランキングが見られます'),2.4); return;}
+    if(!a.authenticated){
+      // 原因を調べるため、Google から返ってきたエラーの番号を出す
+      let why=''; try{const d=await P.diagnose(); if(d&&!d.ok) why=tr('エラーコード {0}',d.code)+(d.message?'：'+String(d.message).slice(0,60):'');}catch(e){why=String(e&&e.message||e).slice(0,60);}
+      toast(tr('Google Play ゲームにログインできませんでした'),why||tr('ログインすると世界ランキングが見られます'),why?6:2.4); return;}
     const best=Math.max(S.pgPending||0,S.endBest); if(best>0) await P.submitScore({leaderboardId:LB_ENDLESS,score:best}); S.pgPending=0; save();
     await P.showLeaderboard({leaderboardId:LB_ENDLESS});
   }catch(e){console.warn('pg show',e); toast(tr('ランキングを開けませんでした'),tr('時間をおいてもう一度お試しください'),2);}

@@ -6,6 +6,7 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.games.AuthenticationResult;
 import com.google.android.gms.games.PlayGames;
 import com.google.android.gms.tasks.Task;
@@ -50,6 +51,21 @@ public class PlayGamesPlugin extends Plugin {
     public void signIn(PluginCall call) {
         if (!ready(call)) return;
         answer(call, PlayGames.getGamesSignInClient(getActivity()).signIn());
+    }
+
+    /** After a failed sign-in, ask for the current player to get Google's status code (e.g. 10 = config mismatch). */
+    @PluginMethod
+    public void diagnose(PluginCall call) {
+        if (!ready(call)) return;
+        PlayGames.getPlayersClient(getActivity()).getCurrentPlayer().addOnCompleteListener(t -> {
+            JSObject r = new JSObject();
+            if (t.isSuccessful()) { r.put("ok", true); call.resolve(r); return; }
+            Exception e = t.getException();
+            r.put("ok", false);
+            r.put("code", e instanceof ApiException ? ((ApiException) e).getStatusCode() : -1);
+            r.put("message", e != null && e.getMessage() != null ? e.getMessage() : "");
+            call.resolve(r);
+        });
     }
 
     @PluginMethod
