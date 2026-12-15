@@ -146,6 +146,23 @@ button:focus-visible{outline:3px solid var(--kin);outline-offset:3px}
 .top10{margin:.4rem 0 .2rem;padding:0;list-style:none;font-size:.9rem}
 .top10 li{display:flex;justify-content:space-between;gap:1rem;padding:.15rem .2rem;border-bottom:1px dashed rgba(255,255,255,.15)}
 .top10 li.me{color:var(--kin);font-weight:700}
+.btn.party{background:#3f7d5a;box-shadow:0 4px 0 #24503a}
+.pt-body{display:flex;flex-direction:column;gap:.6rem}
+.pt-label{font-weight:900;margin-top:.4rem}
+.pt-row{display:flex;gap:.5rem;flex-wrap:wrap}
+.pt-row>*{flex:1}
+#ptNames{display:flex;flex-direction:column;gap:.45rem}
+#ptNames input{border-radius:10px;border:2px solid var(--ai-soft);background:var(--ai-deep);color:var(--ink);font-size:1.1rem;padding:.45rem .6rem;font-family:inherit;width:100%;box-sizing:border-box}
+.pt-rule{margin:.2rem 0}
+.ptab{border:0;border-radius:10px;padding:.6rem 0;background:var(--ai-soft);color:var(--ink);font-weight:700;font-size:.95rem;text-transform:capitalize;font-family:inherit}
+.ptab[aria-selected="true"]{background:var(--sashiko);color:var(--ai-deep)}
+#pHand{justify-content:center;align-items:center;background:var(--ai-deep,#121b31)}
+.pt-hand{text-align:center;width:min(340px,100%)}
+.pt-hand h2{font-size:2rem;margin:.1rem 0;color:var(--kin)}
+.ph-next{font-weight:700;color:var(--muted)}
+.pt-hand .back{margin-top:.6rem}
+.pt-rank li{font-size:1.05rem;padding:.35rem .2rem}
+.pt-rank li.win{color:var(--kin);font-weight:900}
 
 /* fake ad */
 #ad{justify-content:center;align-items:center;gap:1rem;background:rgba(10,14,26,.94);text-align:center}
@@ -219,6 +236,7 @@ button:focus-visible{outline:3px solid var(--kin);outline-offset:3px}
       <button class="btn" id="goPlay">あそぶ</button>
       <button class="btn gold" id="goEndless">エンドレス</button>
       <div class="end-note" id="endNote"></div>
+      <button class="btn party" id="goParty">みんなでモード</button>
       <button class="btn sub" id="goShop">お裁縫箱（ショップ）</button>
     </div>
     <div class="title-foot">
@@ -279,6 +297,53 @@ button:focus-visible{outline:3px solid var(--kin);outline-offset:3px}
         <button class="btn wide" id="eoAgain">もう一回</button>
         <button class="btn sub sm" id="eoRank">ランキング</button>
         <button class="btn sub sm" id="eoTitle">タイトルへ</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- party: setup -->
+  <section class="screen" id="party" hidden>
+    <div class="bar"><button class="back" id="ptBack">← タイトル</button><h2>みんなでモード</h2><span></span></div>
+    <div class="patch pt-body">
+      <p class="in-p">1台のスマホを順番に回して遊びます。全員が同じ針に挑戦して、通した人にポイント。5ラウンドで一番ポイントが多い人の勝ち！</p>
+      <div class="pt-label">参加する人（2〜4人）</div>
+      <div id="ptNames"></div>
+      <div class="pt-row"><button class="btn sub sm" id="ptAdd">＋ 1人ふやす</button><button class="btn sub sm" id="ptDel">− 1人へらす</button></div>
+      <div class="pt-label">むずかしさ</div>
+      <div class="pt-row" id="ptLv">
+        <button class="ptab" data-lv="0" aria-selected="true">かんたん</button>
+        <button class="ptab" data-lv="1" aria-selected="false">ふつう</button>
+        <button class="ptab" data-lv="2" aria-selected="false">むずかしい</button>
+      </div>
+      <p class="note pt-rule">1人3回までチャレンジできます。1回目で通すと3点、2回目なら2点、3回目なら1点。</p>
+      <button class="btn gold wide" id="ptGo">スタート</button>
+    </div>
+  </section>
+
+  <!-- party: pass the phone -->
+  <section class="screen" id="pHand" hidden>
+    <div class="patch res pt-hand">
+      <div class="tries" id="phRound"></div>
+      <div class="ph-next">次は</div>
+      <h2 id="phName"></h2>
+      <div class="ph-next">の番</div>
+      <p class="in-p" id="phMsg">スマホを渡してね</p>
+      <div class="lines" id="phScores"></div>
+      <button class="btn wide" id="phGo">はじめる</button>
+      <button class="back" id="phQuit">やめる</button>
+    </div>
+  </section>
+
+  <!-- party: final results -->
+  <section class="screen" id="pOver" hidden>
+    <div class="patch res">
+      <div class="tries">みんなでモード　結果発表</div>
+      <h2 id="poWin"></h2>
+      <ol class="top10 pt-rank" id="poRank"></ol>
+      <div class="res-btns">
+        <button class="btn wide" id="poAgain">同じメンバーでもう一回</button>
+        <button class="btn sub sm" id="poEdit">メンバーを変える</button>
+        <button class="btn sub sm" id="poTitle">タイトルへ</button>
       </div>
     </div>
   </section>
@@ -352,6 +417,41 @@ const I18N={en:{
 "あそぶ": "Play",
 "お裁縫箱（ショップ）": "Sewing Box (Shop)",
 "音：オン": "Sound: On",
+"みんなでモード": "Party mode",
+"1台のスマホを順番に回して遊びます。全員が同じ針に挑戦して、通した人にポイント。5ラウンドで一番ポイントが多い人の勝ち！": "Pass one phone around. Everyone tries the same needle and scores points for threading it. Most points after 5 rounds wins!",
+"参加する人（2〜4人）": "Players (2–4)",
+"＋ 1人ふやす": "+ Add player",
+"− 1人へらす": "− Remove player",
+"むずかしさ": "Difficulty",
+"かんたん": "Easy",
+"むずかしい": "Hard",
+"1人3回までチャレンジできます。1回目で通すと3点、2回目なら2点、3回目なら1点。": "Each player gets up to 3 tries. Thread it on the 1st try for 3 points, 2nd for 2, 3rd for 1.",
+"スタート": "Start",
+"次は": "Next up:",
+"の番": "",
+"スマホを渡してね": "Pass the phone!",
+"やめる": "Quit",
+"みんなでモード　結果発表": "Party mode — Results",
+"同じメンバーでもう一回": "Play again, same players",
+"メンバーを変える": "Change players",
+"プレイヤー{0}": "Player {0}",
+"{0}点": "{0} pts",
+"ラウンド {0}/{1}": "Round {0}/{1}",
+"{0}さん": "{0}",
+"最初の人からスタート！": "First player, you're up!",
+"{0}さんの番": "{0}'s turn",
+"チャンスは{0}回": "{0} tries",
+"{0}さん（{1}/{2}）": "{0} ({1}/{2})",
+"+{0}点！": "+{0} pts!",
+"あと{0}回": "{0} tries left",
+"ざんねん！": "Out of tries!",
+"{0}位": "#{0}",
+"{0}/{1}本": "{0}/{1} threaded",
+"全員0点…もう一回！": "Nobody scored… try again!",
+"引き分け！": "It's a tie!",
+"{0}さんの優勝！": "{0} wins!",
+"みんなでモードをやめますか？": "Quit party mode?",
+"1回目で通すと3点、2回目なら2点、3回目なら1点": "1st try: 3 pts, 2nd: 2 pts, 3rd: 1 pt",
 "試作版です。広告はダミーで、コインの購入はまだできません。": "Prototype: ads are placeholders and coins can't be bought yet.",
 "← タイトル": "← Title",
 "ステージ": "Stages",
@@ -782,7 +882,7 @@ function catWarn(t){const c=G.cfg.cat; if(!c) return 0; const u=mod(t,c.P), s0=c
 
 /* ---------- save ---------- */
 const SAVE_KEY='hari-ana-challenge-v3';
-const fresh=()=>({coins:100,cleared:{},crowns:{},tries:{},owned:{},eq:{needle:'meriken',thread:'tenui'},tools:{itotoshi:1,hasami:2},sound:true,seenCh:{},endBest:0,endTop:[],seenEndless:0,pgPending:0});
+const fresh=()=>({partyNames:[],coins:100,cleared:{},crowns:{},tries:{},owned:{},eq:{needle:'meriken',thread:'tenui'},tools:{itotoshi:1,hasami:2},sound:true,seenCh:{},endBest:0,endTop:[],seenEndless:0,pgPending:0});
 let S=fresh();
 try{const raw=localStorage.getItem(SAVE_KEY); if(raw) S=Object.assign(fresh(),JSON.parse(raw));}catch(e){}
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}}
@@ -891,7 +991,7 @@ function tolerance(){const t=tolOf(curNeedle().E,curThread().T,G.use); return t<
 function visUse(){return (G.st==='aim'||G.st==='retract')?G.armed:G.use}   // tools shown on screen: armed while aiming, in use while flying
 
 /* ---------- flow ---------- */
-function show(id){['title','stages','shop','result','ad','endOver'].forEach(s=>$(s).hidden=(s!==id)); $('hud').hidden=(G.mode!=='play'||id!==null&&id!=='result'&&id!=='ad'); banner(['title','stages','shop','result','endOver'].includes(id)); if(id==='title') renderEndNote();}
+function show(id){['title','stages','shop','result','ad','endOver','party','pHand','pOver'].forEach(s=>$(s).hidden=(s!==id)); $('hud').hidden=(G.mode!=='play'||id!==null&&id!=='result'&&id!=='ad'); banner(['title','stages','shop','result','endOver','party','pOver'].includes(id)); if(id==='title') renderEndNote();}
 function refreshCoins(){['hudCoins','titleCoins','stCoins','shCoins'].forEach(i=>$(i).textContent=S.coins.toLocaleString());}
 
 function startStage(n){
@@ -1705,7 +1805,7 @@ cv.addEventListener('pointerdown',e=>{
   if(G.st==='aim') launch();
   else if((G.st==='fail'||G.st==='whiff')&&G.rt>0.3) retract();   // tap to retry right away
 });
-$('hudBack').onclick=()=>{if(END){if(!END.over){END.hearts=0; endlessOver();} return;} G.mode='menu'; G.demo=true; G.cfg=stageCfg(3); G.st='aim'; G.confetti=[]; openStages();};
+$('hudBack').onclick=()=>{if(END&&END.party){partyQuit(); return;} if(END){if(!END.over){END.hearts=0; endlessOver();} return;} G.mode='menu'; G.demo=true; G.cfg=stageCfg(3); G.st='aim'; G.confetti=[]; openStages();};
 for(const k of ['itotoshi','hasami']){
   const cap=k[0].toUpperCase()+k.slice(1);
   $('t'+cap).onclick=()=>{
@@ -1724,7 +1824,7 @@ for(const k of ['itotoshi','hasami']){
   };
 }
 $('inStart').onclick=()=>{SFX.tap(); $('intro').hidden=true;};
-$('hudHelp').onclick=()=>{SFX.tap(); END?endlessIntro():showIntro();};
+$('hudHelp').onclick=()=>{SFX.tap(); END&&END.party?toast(tr('みんなでモード'),tr('1回目で通すと3点、2回目なら2点、3回目なら1点'),2.4):END?endlessIntro():showIntro();};
 $('tAd').onclick=()=>playAd(()=>updateHud());
 
 let adReady=false;
@@ -1848,28 +1948,33 @@ function endlessIntro(){
   $('intro').hidden=false;
 }
 function endlessHud(){
+  if(END.party) return partyHud();
   $('hudStage').textContent=tr('エンドレス　{0}本',END.score)+'　'+'♥'.repeat(Math.max(0,END.hearts))+'♡'.repeat(Math.max(0,END_HEARTS-END.hearts));
   $('hudTries').textContent=tr('ベスト {0}本',S.endBest);
   $('hudGear').textContent=tr('メリケン針 × 手縫い糸（道具なし・全員同じ）');
 }
 function endlessPass(){
   if(END.over) return;
+  if(END.party) return partyPass();
   END.score++; SFX.coin(); vibrate(30); G.flash=1;
   floatText(tr('{0}本！',END.score),W*0.5,H*0.36,'#e5b54c',34); updateHud();
 }
 function endlessNext(){
   if(END.over) return;
+  if(END.party) return partyNext();
   const before=endTier(END.score-1), now=endTier(END.score);
   endlessReset(); updateHud();
   if(now>before) toast(END_TIERS[now].msg,tr('{0}本目から',END_TIERS[now].at+1),2.0);
 }
 function endlessMiss(){
   if(END.over) return;
+  if(END.party) return partyMiss();
   END.hearts--; vibrate([40,30,40]); updateHud();
   if(END.hearts>0) floatText(tr('のこり ♥×{0}',END.hearts),W*0.5,H*0.3,'#d24b4b',26);
 }
 const today=()=>{const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
 function endlessOver(){
+  if(END.party) return partyNext();
   END.over=true; const sc=END.score;
   const coins=sc; S.coins+=coins;
   const isBest=sc>S.endBest; if(isBest) S.endBest=sc;
@@ -1896,6 +2001,95 @@ $('eoTitle').onclick=()=>{SFX.tap(); endlessLeave(()=>{END=null; G.mode='menu'; 
 $('eoRevive').onclick=()=>{if(!END||END.revived) return; SFX.tap();
   playAd(()=>{END.revived=true; END.over=false; END.hearts=1; G.mode='play'; G.demo=false; show(null); retract(); updateHud(); toast(tr('復活！'),tr('ハート1つで再開'),1.4);},0);};
 $('eoRank').onclick=()=>{SFX.tap(); pgShow();};
+
+/* ---------- party mode (pass the phone, 2-4 players) ---------- */
+let PARTY=null;
+const PARTY_LV=[[1,3,5,7,9],[8,12,16,20,24],[22,28,34,40,46]], PARTY_TRIES=3, PARTY_ROUNDS=5;
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let ptCount=2, ptLv=0;
+function openParty(){
+  const saved=(S.partyNames||[]).slice(0,4); ptCount=Math.max(2,saved.length||2);
+  renderPtNames(saved); show('party');
+}
+function ptNameList(){return [...document.querySelectorAll('#ptNames input')].map((el,i)=>el.value.trim()||tr('プレイヤー{0}',i+1));}
+function renderPtNames(keep){
+  const cur=keep||[...document.querySelectorAll('#ptNames input')].map(el=>el.value);
+  $('ptNames').innerHTML='';
+  for(let i=0;i<ptCount;i++){const el=document.createElement('input'); el.maxLength=10; el.placeholder=tr('プレイヤー{0}',i+1); el.value=cur[i]||''; el.setAttribute('aria-label',tr('プレイヤー{0}',i+1)); $('ptNames').appendChild(el);}
+  $('ptAdd').disabled=ptCount>=4; $('ptDel').disabled=ptCount<=2;
+}
+function startParty(names){
+  S.partyNames=names; save();
+  PARTY={players:names.map(n=>({name:n,pts:0,clears:0,first:0})),round:0,t:0,lv:PARTY_LV[ptLv]};
+  END={party:true,score:0,hearts:PARTY_TRIES,seed:(Math.random()*1e9)>>>0,revived:true,over:true};
+  partyHand();
+}
+const partyWho=()=>PARTY.players[(PARTY.round+PARTY.t)%PARTY.players.length];
+function partyScores(){return PARTY.players.map(p=>`<div><span>${esc(p.name)}</span><span>${tr('{0}点',p.pts)}</span></div>`).join('');}
+function partyHand(){
+  END.over=true;
+  G.mode='menu'; G.demo=true; G.cfg=endlessCfg(PARTY.lv[PARTY.round]); G.st='aim'; G.confetti=[]; G.floats=[];
+  $('phRound').textContent=tr('ラウンド {0}/{1}',PARTY.round+1,PARTY_ROUNDS)+'　'+G.cfg.ch.name;
+  $('phName').textContent=tr('{0}さん',partyWho().name);
+  $('phMsg').textContent=PARTY.round===0&&PARTY.t===0?tr('最初の人からスタート！'):tr('スマホを渡してね');
+  $('phScores').innerHTML=PARTY.round===0&&PARTY.t===0?'':partyScores();
+  show('pHand');
+}
+function partyPlay(){
+  END.hearts=PARTY_TRIES; END.score=PARTY.lv[PARTY.round]; END.over=false;
+  G.mode='play'; G.demo=false; endlessReset(); G.cfg=endlessCfg(END.score); show(null); updateHud();
+  toast(tr('{0}さんの番',partyWho().name),tr('チャンスは{0}回',PARTY_TRIES),1.6);
+  $('hint').hidden=false;
+}
+function partyHud(){
+  const p=partyWho();
+  $('hudStage').textContent='♥'.repeat(Math.max(0,END.hearts))+'♡'.repeat(Math.max(0,PARTY_TRIES-END.hearts))+'　'+tr('{0}さん（{1}/{2}）',p.name,PARTY.round+1,PARTY_ROUNDS);
+  $('hudTries').textContent=PARTY.players.map(x=>`${x.name} ${x.pts}`).join(' / ');
+  $('hudGear').textContent=tr('メリケン針 × 手縫い糸（道具なし・全員同じ）');
+}
+function partyPass(){
+  const p=partyWho(), pts=END.hearts; p.pts+=pts; p.clears++; if(pts===PARTY_TRIES) p.first++;
+  SFX.coin(); SFX.applause&&SFX.applause(); vibrate([30,40,60]); burst(); G.flash=1;
+  floatText(tr('+{0}点！',pts),W*0.5,H*0.36,'#e5b54c',34); updateHud();
+}
+function partyMiss(){
+  END.hearts--; vibrate([40,30,40]); updateHud();
+  if(END.hearts>0) floatText(tr('あと{0}回',END.hearts),W*0.5,H*0.3,'#d24b4b',26);
+  else floatText(tr('ざんねん！'),W*0.5,H*0.3,'#d24b4b',30);
+}
+function partyNext(){
+  END.over=true; PARTY.t++;
+  if(PARTY.t>=PARTY.players.length){PARTY.t=0; PARTY.round++;}
+  if(PARTY.round>=PARTY_ROUNDS) partyOver(); else partyHand();
+}
+function partyOver(){
+  const ps=PARTY.players.slice().sort((a,b)=>b.pts-a.pts);
+  let place=0;
+  const rows=ps.map((p,i)=>{ if(i===0||p.pts!==ps[i-1].pts) place=i+1;
+    return `<li class="${place===1?'win':''}"><span>${place===1?crownSvg(18)+' ':''}${tr('{0}位',place)}　${esc(p.name)}</span><span>${tr('{0}点',p.pts)}<small>（${tr('{0}/{1}本',p.clears,PARTY_ROUNDS)}）</small></span></li>`;});
+  const winners=ps.filter(p=>p.pts===ps[0].pts);
+  $('poWin').textContent=ps[0].pts===0?tr('全員0点…もう一回！'):winners.length>1?tr('引き分け！'):tr('{0}さんの優勝！',ps[0].name);
+  $('poRank').innerHTML=rows.join('');
+  S.clears=(S.clears||0)+1; if(S.clears%INTER_EVERY===0) G.interDue=true; save();
+  G.mode='menu'; G.demo=true; G.st='aim';
+  show('pOver'); if(ps[0].pts>0){burst(); SFX.cracker(); SFX.applause();}
+}
+function partyToTitle(){END=null; PARTY=null; G.mode='menu'; G.demo=true; G.cfg=stageCfg(3); G.st='aim'; G.confetti=[]; show('title');}
+function partyQuit(){
+  if(!confirm(tr('みんなでモードをやめますか？'))) return;
+  partyToTitle();
+}
+$('goParty').onclick=()=>{audio(); SFX.tap(); openParty();};
+$('ptBack').onclick=()=>{SFX.tap(); show('title');};
+$('ptAdd').onclick=()=>{SFX.tap(); if(ptCount<4){ptCount++; renderPtNames();}};
+$('ptDel').onclick=()=>{SFX.tap(); if(ptCount>2){ptCount--; renderPtNames();}};
+document.querySelectorAll('#ptLv .ptab').forEach(b=>b.onclick=()=>{SFX.tap(); ptLv=+b.dataset.lv; document.querySelectorAll('#ptLv .ptab').forEach(x=>x.setAttribute('aria-selected',x===b?'true':'false'));});
+$('ptGo').onclick=()=>{SFX.tap(); startParty(ptNameList());};
+$('phGo').onclick=()=>{SFX.tap(); partyPlay();};
+$('phQuit').onclick=()=>{SFX.tap(); partyQuit();};
+$('poAgain').onclick=()=>{SFX.tap(); const n=PARTY.players.map(p=>p.name); afterInter(()=>startParty(n));};
+$('poEdit').onclick=()=>{SFX.tap(); afterInter(()=>{END=null; PARTY=null; openParty();});};
+$('poTitle').onclick=()=>{SFX.tap(); afterInter(partyToTitle);};
 function renderEndNote(){const ok=S.cleared[END_UNLOCK]||DBG.on;
   $('goEndless').classList.toggle('locked',!ok);
   $('endNote').textContent=ok?tr('自己ベスト {0}本',S.endBest):tr('ステージ{0}をクリアすると遊べます',END_UNLOCK);}
