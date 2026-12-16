@@ -8,11 +8,12 @@
 const LOOK = {
   on: true,
   refl: 0.26, reflBlur: 2.2, reflLen: 70,        // 映りこみの濃さ・ぼかし・下へ消えるまでの長さ（画面の px）
-  pud: 0.32,                                      // 水たまりの上では、映りこみを足す濃さ
-  ao: 0.32,                                       // 足もとの陰の濃さ
+  pud: 0.42,                                      // 水たまりの上の映りこみの濃さ（水たまりの外には映らない）
+  ao: 0.5,                                       // 足もとの陰の濃さ
+  outline: false,                                 // 輪郭の光と影（いまは使わない）
   rim: 0.8, rimW: 1.6, rimCol: '#ffffff',         // 縁の光の濃さ・太さ（画面の px）・色
   edge: 0.38, edgeCol: '#28324a',                 // 影の側（左下）の細い暗い縁：白い床の上でも形が浮く
-  fog: 0.62, fogCol: [226, 231, 240],             // 遠くの霧（いちばん奥の濃さ）・色
+  fog: 0.7, fogCol: [226, 231, 240],             // 遠くの霧（いちばん奥の濃さ）・色
 };
 const LK = { ent: null, rim: null, refl: null };
 // 比べるとき：アドレスの最後に ?look=0 をつけると、前の見た目で遊べる
@@ -64,9 +65,11 @@ function lookReflect(c, ents, xA, xB, yA, yB) {
   if (!LOOK.on || LOOK.noRefl || LK.low > 1) return;
   const k = 0.33, cv = lkCanvas('refl', k), r = cv.getContext('2d');
   r.setTransform(1, 0, 0, 1, 0, 0); r.clearRect(0, 0, cv.width, cv.height);
-  const T = c.getTransform();
+  const T = c.getTransform(), near = PUDDLES.filter(d => lkVisible(d, xA, xB, yA, yB));
+  if (!near.length) return;
   for (const n of ents) {
     if (!n.foot) continue;
+    if (!near.some(d => Math.hypot(d.x - n.foot[0], d.y - n.foot[1]) < d.rx + 140)) continue;   // 近くに水たまりがなければ描かない
     const fy = P3(n.foot[0], n.foot[1], 0).y;
     r.setTransform(T.a * k, 0, 0, -T.d * k, T.e * k, (T.d * 2 * fy + T.f) * k);   // y → 2*fy - y
     r.globalCompositeOperation = 'source-over'; n.d(r);
@@ -78,11 +81,8 @@ function lookReflect(c, ents, xA, xB, yA, yB) {
     r.globalCompositeOperation = 'destination-out'; r.fillStyle = g; r.fillRect(qx - hw, fy, hw * 2, LOOK.reflLen + 260);
   }
   r.globalCompositeOperation = 'source-over';
+  // 映りこみは水たまりの上だけ（全部の水たまりを1つの形にして、1回で重ねる）。
   // ぼかしは filter を使わず、低い解像度で描いたものを引きのばして作る（軽い）
-  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingQuality = 'low';
-  c.globalAlpha = LOOK.refl; c.drawImage(cv, 0, 0, cv.width / k, cv.height / k);
-  c.restore();
-  // 水たまりの上だけ、もう少しはっきり（全部の水たまりを1つの形にして、1回で重ねる）
   c.save(); c.beginPath();
   for (const d of PUDDLES) if (lkVisible(d, xA, xB, yA, yB)) puddleSub(c, d);
   c.clip(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = LOOK.pud; c.drawImage(cv, 0, 0, cv.width / k, cv.height / k);
@@ -103,7 +103,7 @@ function lookAO(c, ents) {
 //    「形」から「左下へずらした形」を削って、右上の縁だけを白銀にして重ねる
 function lookEnts(c, ents) {
   for (const n of ents) n.d(c);
-  if (!LOOK.on || LOOK.noRim || LK.low >= 1) return;
+  if (!LOOK.on || !LOOK.outline || LK.low >= 1) return;
   const k = 0.5, rv = lkCanvas('rim', k), r = rv.getContext('2d'), w = LOOK.rimW * ODPR * k;
   const sv = lkCanvas('ent', k), e = sv.getContext('2d'), T = c.getTransform();
   e.setTransform(1, 0, 0, 1, 0, 0); e.clearRect(0, 0, sv.width, sv.height);
