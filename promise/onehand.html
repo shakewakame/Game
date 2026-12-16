@@ -511,7 +511,10 @@ import * as THREE from "three";
 import { GLTFLoader } from "./js/vendor/addons/loaders/GLTFLoader.js";
 window.THREE = THREE;
 // Blender で作ったモデル（models/*.glb）。読みこめたら、簡単な形のかわりに使う
-new GLTFLoader().load("models/leo.glb", g => { window.LEO_GLTF = g; }, undefined, e => console.warn("leo.glb を読みこめませんでした", e));
+// leo.glb が置けない場所（公開ページ）では、同じ中身の leo.gltf.json を使う
+const gl = new GLTFLoader();
+gl.load("models/leo.glb", g => { window.LEO_GLTF = g; }, undefined,
+  () => gl.load("models/leo.gltf.json", g => { window.LEO_GLTF = g; }, undefined, e => console.warn("レオのモデルを読みこめませんでした", e)));
 </script>
 <script src="js/oh_fx.js"></script>
 <script src="js/oh_meta.js"></script>
