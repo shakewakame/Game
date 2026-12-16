@@ -11,8 +11,17 @@ U = 0.02
 HERE = os.path.dirname(os.path.abspath(bpy.context.space_data.text.filepath)) if bpy.context.space_data and getattr(bpy.context.space_data, 'text', None) else os.path.dirname(os.path.abspath(__file__))
 
 
+def LIFT(up):
+    """体を長くする：足首(3)から肩の上(24)までを 1.33 倍にのばし、それより上（頭）はそのまま持ち上げる"""
+    if up <= 3:
+        return up
+    if up <= 24:
+        return 3 + (up - 3) * 1.33
+    return up + 21 * 0.33
+
+
 def P(front, up, side):
-    return Vector((side * U, -front * U, up * U))
+    return Vector((side * U, -front * U, LIFT(up) * U))
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -73,6 +82,12 @@ BONES = {
     'leg.R': (P(0, 8, 3.2), P(0, 0.5, 3.2), 'root'),
     'leg.L': (P(0, 8, -3.2), P(0, 0.5, -3.2), 'root'),
 }
+# 髪の骨：ゲームの中で、動きに少し遅れてふわっとゆれる（根もとを中心にまわす）
+HAIR_BONES = {'hair.F': (0, 58), 'hair.B': (180, 40), 'hair.R': (85, 40), 'hair.L': (-85, 40), 'hair.T': (0, 90), 'hair.A': (180, 86)}
+for name, (az, el) in HAIR_BONES.items():
+    a, e = math.radians(az), math.radians(el)
+    f, u_, sd = HC[0] + HR * math.cos(e) * math.cos(a), HC[1] + HR * math.sin(e), HC[2] + HR * math.cos(e) * math.sin(a)
+    BONES[name] = (P(f, u_, sd), P(f, u_ + 3, sd), 'head')
 for name, (h, t, par) in BONES.items():
     b = arm_data.edit_bones.new(name)
     b.head, b.tail = h, t
@@ -365,37 +380,38 @@ R0 = HR * 1.07
 strands = []
 
 
-def lock(az0, el0, az1, el1, puff, w, r_end=None, tw=0.0, m=8):
+def lock(az0, el0, az1, el1, puff, w, r_end=None, tw=0.0, m=8, bone='head'):
     """髪の束：根もと(az0, el0) から 先(az1, el1) へ、外へふくらみながら流れる"""
     r_end = r_end or R0 + 0.3
     p0 = sph(az0, el0, R0 - 0.6)
     p2 = sph(az1, el1, r_end)
     pm = sph((az0 + az1) / 2 + tw, (el0 + el1) / 2, R0 + puff)
-    strands.append(tube('HairLock', bez(p0, pm, p2, m), w, 'hair', 'head', n=8, taper=True, flat=0.5, center=HC))
+    strands.append(tube('HairLock', bez(p0, pm, p2, m), w, 'hair', bone, n=8, taper=True, flat=0.5, center=HC))
 
 
 # 前髪：額をおおい、眉のあたりで止まる。太めの束を少しずつ重ねる
 for az, el_end, w, tw in ((-50, 4, 4.0, -8), (-33, -2, 4.4, -5), (-16, 5, 4.4, -2), (-2, -5, 4.0, 1),
                           (13, 3, 4.4, 3), (29, -3, 4.4, 5), (46, 5, 4.0, 8)):
-    lock(az * 0.5, 64, az, el_end, 3.4, w, r_end=HR * 1.05, tw=tw)
+    lock(az * 0.5, 64, az, el_end, 3.4, w, r_end=HR * 1.05, tw=tw, bone='hair.F')
 # 横の髪：耳の前をとおってほおのあたりへ。外にふくらむ
 for s in (1, -1):
-    lock(s * 58, 45, s * 70, -26, 3.6, 4.0, r_end=HR * 1.06, tw=s * 4)
-    lock(s * 78, 42, s * 90, -20, 4.4, 4.4, r_end=HR * 1.2, tw=s * 6)
-    lock(s * 100, 40, s * 112, -26, 4.4, 4.6, r_end=HR * 1.26, tw=s * 4)
+    sb = 'hair.R' if s > 0 else 'hair.L'
+    lock(s * 58, 45, s * 70, -26, 3.6, 4.0, r_end=HR * 1.06, tw=s * 4, bone=sb)
+    lock(s * 78, 42, s * 90, -20, 4.4, 4.4, r_end=HR * 1.2, tw=s * 6, bone=sb)
+    lock(s * 100, 40, s * 112, -26, 4.4, 4.6, r_end=HR * 1.26, tw=s * 4, bone=sb)
 # 後ろ：えり足でふわっと外にはねる
 for az in range(122, 245, 17):
-    lock(az, 50, az + 6, -34, 4.6, 4.8, r_end=HR * 1.3, tw=4)
+    lock(az, 50, az + 6, -34, 4.6, 4.8, r_end=HR * 1.3, tw=4, bone='hair.B')
 for az in range(132, 235, 24):
-    lock(az, 12, az - 8, -42, 2.6, 3.6, r_end=HR * 1.34, tw=-3)
+    lock(az, 12, az - 8, -42, 2.6, 3.6, r_end=HR * 1.34, tw=-3, bone='hair.B')
 # てっぺん：ふわふわと外へ流れる束（立ち上がる向きをばらす）
 for k in range(10):
     az = k * 36 + 8
-    lock(az, 80, az + 20, 40 - (k % 3) * 6, 3.0, 5.2, r_end=R0 + 1.2 + (k % 2) * 0.8, tw=14)
+    lock(az, 80, az + 20, 40 - (k % 3) * 6, 3.0, 5.2, r_end=R0 + 1.2 + (k % 2) * 0.8, tw=14, bone='hair.T')
 # アホ毛（てっぺんから細く 2 本）
 top = sph(180, 86, R0)
-strands.append(tube('Ahoge', bez(top, (top[0] - 1, top[1] + 4.5, top[2] + 1), (top[0] + 3.5, top[1] + 5.5, top[2] + 3)), 0.9, 'hair', 'head', n=6, taper=True))
-strands.append(tube('Ahoge', bez(top, (top[0] - 2.5, top[1] + 3.5, top[2] - 1.5), (top[0] - 5, top[1] + 4.5, top[2] - 4)), 0.7, 'hair', 'head', n=6, taper=True))
+strands.append(tube('Ahoge', bez(top, (top[0] - 1, top[1] + 4.5, top[2] + 1), (top[0] + 3.5, top[1] + 5.5, top[2] + 3)), 0.9, 'hair', 'hair.A', n=6, taper=True))
+strands.append(tube('Ahoge', bez(top, (top[0] - 2.5, top[1] + 3.5, top[2] - 1.5), (top[0] - 5, top[1] + 4.5, top[2] - 4)), 0.7, 'hair', 'hair.A', n=6, taper=True))
 for o in strands:
     subsurf(o)
 

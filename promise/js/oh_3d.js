@@ -142,9 +142,9 @@ function makeLeoGltf() {
   model.rotation.y = Math.PI / 2; model.scale.setScalar(50 * 1.25); g.add(model);
   model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = o.material.clone(); } });
   const b = n => model.getObjectByName(n) || model.getObjectByName(n.replace('.', ''));
-  const bones = {}; for (const n of ['root', 'body', 'head', 'arm.R', 'arm.L', 'leg.R', 'leg.L']) { const x = b(n); if (x) bones[n] = { o: x, q: x.quaternion.clone(), p: x.position.clone() }; }
+  const bones = {}; for (const n of ['root', 'body', 'head', 'arm.R', 'arm.L', 'leg.R', 'leg.L', 'hair.F', 'hair.B', 'hair.R', 'hair.L', 'hair.T', 'hair.A']) { const x = b(n); if (x) bones[n] = { o: x, q: x.quaternion.clone(), p: x.position.clone() }; }
   const coat = model.getObjectByName('Coat');
-  return Object.assign(g, { gltf: true, u: { model, bones, blade: model.getObjectByName('Blade'), gun: model.getObjectByName('Gun'), coat } });
+  return Object.assign(g, { gltf: true, u: { model, bones, blade: model.getObjectByName('Blade'), gun: model.getObjectByName('Gun'), coat, hs: { f: 0, vf: 0, l: 0, vl: 0, t: null } } });
 }
 // 骨を「いつもの向き」から、親の座標でまわす（ax：'x' 前後にふる、'y' 水平にまわす、'z' 横へひらく）
 const _q = () => R3D._q || (R3D._q = new THREE.Quaternion()), _ax = { x: null, y: null, z: null };
@@ -152,6 +152,29 @@ function turn(bn, ax, a) {
   if (!bn) return;
   if (!_ax.x) { _ax.x = new THREE.Vector3(1, 0, 0); _ax.y = new THREE.Vector3(0, 1, 0); _ax.z = new THREE.Vector3(0, 0, 1); }
   bn.o.quaternion.copy(_q().setFromAxisAngle(_ax[ax], a)).multiply(bn.q);
+}
+// 2 つの向きにまわす（x：前後、z：横）
+function turn2(bn, ax, a, bz) {
+  if (!bn) return;
+  turn(bn, ax, a);
+  bn.o.quaternion.premultiply(_q().setFromAxisAngle(_ax.z, bz));
+}
+// 髪：動きに少し遅れてついてくる「ばね」。走ると後ろへなびき、止まるとふわっと戻る
+const HAIR = { k: 70, damp: 7.5, speed: 200, flow: 0.42, side: 0.3, idle: 0.03, bounce: 0.05 };
+function syncHair(u, p, mv) {
+  const h = u.hs, B = u.bones, t = H.t;
+  if (!B['hair.B'] && !B['hair.T']) return;
+  const dt = h.t == null ? 0 : Math.min(0.05, Math.max(0, t - h.t)); h.t = t;
+  const c = Math.cos(p.face), s = Math.sin(p.face);
+  const fw = (p.vx * c + p.vy * s) / HAIR.speed, sd = (-p.vx * s + p.vy * c) / HAIR.speed;
+  const tf = Math.max(-1, Math.min(1.3, fw + (p.dodge > 0 ? 0.6 : 0))), ts = Math.max(-1, Math.min(1, sd));
+  h.vf += (HAIR.k * (tf - h.f) - HAIR.damp * h.vf) * dt; h.f += h.vf * dt;
+  h.vl += (HAIR.k * (ts - h.l) - HAIR.damp * h.vl) * dt; h.l += h.vl * dt;
+  const f = h.f * HAIR.flow + Math.sin(t * 1.7) * HAIR.idle + (mv ? Math.sin(t * 32) * HAIR.bounce : 0), l = h.l * HAIR.side;
+  // 根もとより下にある束（前・後ろ・横）は「前へ傾ける」と毛先が後ろへ行く。上にある束（てっぺん・アホ毛）は逆
+  turn2(B['hair.B'], 'x', f, l); turn2(B['hair.R'], 'x', f * 0.8, l); turn2(B['hair.L'], 'x', f * 0.8, l);
+  turn2(B['hair.F'], 'x', f * 0.35, l * 0.5);
+  turn2(B['hair.T'], 'x', -f * 0.5, -l * 0.6); turn2(B['hair.A'], 'x', -f * 1.4 + Math.sin(t * 3.1) * 0.08, -l * 1.4);
 }
 function syncLeoGltf(o, p) {
   const u = o.u, B = u.bones, mv = Math.hypot(p.vx, p.vy) > 20, t = H.t;
@@ -167,6 +190,7 @@ function syncLeoGltf(o, p) {
   else turn(B['arm.R'], 'x', mv ? -step * 0.4 : 0);
   turn(B['arm.L'], 'x', mv ? step * 0.5 : 0);
   if (u.coat && u.coat.material.emissive) u.coat.material.emissive.setHex(p.lag > 0 ? 0x661020 : 0x000000);
+  syncHair(u, p, mv);
 }
 function syncLeo(o, p) {
   const u = o.u, mv = Math.hypot(p.vx, p.vy) > 20, t = H.t;
