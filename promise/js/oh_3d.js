@@ -135,6 +135,39 @@ function makeLeo() {
   g.scale.setScalar(1.25);   // ちびキャラなので、少し大きめに
   return Object.assign(g, { u: { body, legL, legR, arm, blade, gun, head, coat } });
 }
+// Blender のレオ（models/leo.glb）：骨（root / body / head / arm.R / arm.L / leg.R / leg.L）を回して動かす
+// glb の正面は +Z（Blender の -Y）なので、ゲームの正面（+X）へ向ける。大きさは 50 倍（Blender の 1m ＝ ゲームの 50）
+function makeLeoGltf() {
+  const T = THREE, g = new T.Group(), model = window.LEO_GLTF.scene.clone(true);
+  model.rotation.y = Math.PI / 2; model.scale.setScalar(50 * 1.25); g.add(model);
+  model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = o.material.clone(); } });
+  const b = n => model.getObjectByName(n) || model.getObjectByName(n.replace('.', ''));
+  const bones = {}; for (const n of ['root', 'body', 'head', 'arm.R', 'arm.L', 'leg.R', 'leg.L']) { const x = b(n); if (x) bones[n] = { o: x, q: x.quaternion.clone(), p: x.position.clone() }; }
+  const coat = model.getObjectByName('Coat');
+  return Object.assign(g, { gltf: true, u: { model, bones, blade: model.getObjectByName('Blade'), gun: model.getObjectByName('Gun'), coat } });
+}
+// 骨を「いつもの向き」から、親の座標でまわす（ax：'x' 前後にふる、'y' 水平にまわす、'z' 横へひらく）
+const _q = () => R3D._q || (R3D._q = new THREE.Quaternion()), _ax = { x: null, y: null, z: null };
+function turn(bn, ax, a) {
+  if (!bn) return;
+  if (!_ax.x) { _ax.x = new THREE.Vector3(1, 0, 0); _ax.y = new THREE.Vector3(0, 1, 0); _ax.z = new THREE.Vector3(0, 0, 1); }
+  bn.o.quaternion.copy(_q().setFromAxisAngle(_ax[ax], a)).multiply(bn.q);
+}
+function syncLeoGltf(o, p) {
+  const u = o.u, B = u.bones, mv = Math.hypot(p.vx, p.vy) > 20, t = H.t;
+  o.position.set(p.x, 0, p.y); o.rotation.y = -p.face;
+  o.visible = !(p.inv > 0 && p.dodge <= 0 && Math.floor(t * 20) % 2);
+  const step = mv ? Math.sin(t * 16) : 0;
+  turn(B['leg.R'], 'x', step * 0.6); turn(B['leg.L'], 'x', -step * 0.6);
+  turn(B.body, 'x', p.dodge > 0 ? 0.45 : mv ? 0.12 : 0);   // 回避中・走っているときは前へ傾く（模型の正面は +Z）
+  if (B.root) B.root.o.position.y = B.root.p.y + (mv ? Math.abs(Math.sin(t * 16)) * 0.028 : Math.sin(t * 2.4) * 0.008);
+  turn(B.head, 'x', Math.sin(t * 1.3) * 0.04);
+  const bl = p.weapon === 'blade'; if (u.blade) u.blade.visible = bl; if (u.gun) u.gun.visible = !bl;
+  if (bl && p.swing > 0) { const k = 1 - p.swing / 0.12; turn(B['arm.R'], 'y', (p.swingFace - p.face < 0 ? -1 : 1) * (1.2 - k * 2.4)); }
+  else turn(B['arm.R'], 'x', mv ? -step * 0.4 : 0);
+  turn(B['arm.L'], 'x', mv ? step * 0.5 : 0);
+  if (u.coat && u.coat.material.emissive) u.coat.material.emissive.setHex(p.lag > 0 ? 0x661020 : 0x000000);
+}
 function syncLeo(o, p) {
   const u = o.u, mv = Math.hypot(p.vx, p.vy) > 20, t = H.t;
   o.position.set(p.x, 0, p.y); o.rotation.y = -p.face;
@@ -270,7 +303,10 @@ function r3dRender(sx, sy) {
     if (!m) { m = make(); sc.add(m); R3D.objs.set(key, m); }
     sync(m, o); seen.add(key);
   };
-  if (!p.dead) want(p, makeLeo, syncLeo, p);
+  if (!p.dead) {   // Blender のモデルが読みこめていれば、そちらを使う（読みこみ前に作った簡単な形は、作りなおす）
+    const G = !!window.LEO_GLTF, m = R3D.objs.get(p); if (m && !!m.gltf !== G) { sc.remove(m); R3D.objs.delete(p); }
+    want(p, G ? makeLeoGltf : makeLeo, G ? syncLeoGltf : syncLeo, p);
+  }
   for (const e of H.enemies) want(e, e.kind === 'boss' ? makeBoss : e.kind === 'drone' ? makeDrone : makeDroid, e.kind === 'boss' ? syncBoss : e.kind === 'drone' ? syncDrone : syncDroid, e);
   for (const [k, m] of R3D.objs) if (!seen.has(k)) { sc.remove(m); R3D.objs.delete(k); }
   // 2D キャンバスの演出（切断の揺れ・色）をそろえる

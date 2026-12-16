@@ -505,7 +505,14 @@ input[type=checkbox]:checked::after{content:"";width:10px;height:10px;background
 <script src="js/oh_draw3.js"></script>
 <script src="js/oh_look.js"></script>
 <script src="js/oh_3d.js"></script>
-<script type="module">import * as THREE from "./js/vendor/three.module.min.js"; window.THREE = THREE;</script>
+<script type="importmap">{ "imports": { "three": "./js/vendor/three.module.min.js" } }</script>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "./js/vendor/addons/loaders/GLTFLoader.js";
+window.THREE = THREE;
+// Blender で作ったモデル（models/*.glb）。読みこめたら、簡単な形のかわりに使う
+new GLTFLoader().load("models/leo.glb", g => { window.LEO_GLTF = g; }, undefined, e => console.warn("leo.glb を読みこめませんでした", e));
+</script>
 <script src="js/oh_fx.js"></script>
 <script src="js/oh_meta.js"></script>
 <script src="js/oh_menu.js"></script>
