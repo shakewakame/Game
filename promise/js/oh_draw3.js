@@ -38,16 +38,22 @@ function ohDraw3() {
   camSetup();
   CAM.x = lerp(CAM.x, p.x, 0.15); CAM.y = lerp(CAM.y, p.y, 0.15);
   c.setTransform(ODPR, 0, 0, ODPR, 0, 0);
+  const sx = (Math.random() - .5) * H.shake, sy = (Math.random() - .5) * H.shake;
+  const D3 = r3dInit();   // 3D で描けるなら、床・壁・植えこみ・キャラは three.js（oh_3d.js）。この 2D キャンバスは上に重ねる演出だけ
+  if (D3) { c.clearRect(0, 0, OW, OH); r3dRender(sx, sy); }
+  else {
   // 空（アリーナの奥）
   const sky = c.createLinearGradient(0, 0, 0, OH * 0.5);
   sky.addColorStop(0, '#2a1a2e'); sky.addColorStop(1, '#4a2a3a');
   c.fillStyle = sky; c.fillRect(0, 0, OW, OH);
+  }
   c.save();
-  c.translate((Math.random() - .5) * H.shake, (Math.random() - .5) * H.shake);
+  c.translate(sx, sy);
 
   // 床
   const yA = Math.max(0, CAM.y - 1500), yB = Math.min(ARENA.h, CAM.y + 700);
   const xA = Math.max(0, CAM.x - 900), xB = Math.min(ARENA.w, CAM.x + 900);
+  if (!D3) {
   const fl = [P3(xA, yA), P3(xB, yA), P3(xB, yB), P3(xA, yB)];
   c.fillStyle = '#d6dbe4'; c.beginPath(); fl.forEach((q, i) => i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y)); c.closePath(); c.fill();
   c.strokeStyle = 'rgba(60,70,90,.13)'; c.lineWidth = 1;
@@ -68,6 +74,7 @@ function ohDraw3() {
   if (yA <= 0) wall([xA, 0], [xB, 0], '#eef1f6');
   if (xA <= 0) wall([0, yA], [0, yB], '#c9cfda');
   if (xB >= ARENA.w) wall([ARENA.w, yA], [ARENA.w, yB], '#c9cfda');
+  }
 
   // 地面の上のもの：お茶・敵の予告
   for (const f of H.fx) {
@@ -131,10 +138,13 @@ function ohDraw3() {
   for (const f of H.fx) if (f.k === 'ghost') ents.push({ y: f.y, d: c => { const a = f.t / f.life * 0.35, b = P3(f.x, f.y, 2), t = P3(f.x, f.y, 46); c.globalAlpha = a; c.fillStyle = '#6fd8ff'; c.beginPath(); c.ellipse(b.x, (b.y + t.y) / 2, 12 * b.s, (b.y - t.y) / 2 + 6 * b.s, 0, 0, 7); c.fill(); c.globalAlpha = 1; } });
   if (!p.dead) ents.push({ y: p.y, foot: [p.x, p.y], r: 13, d: cc => leo3(cc, p) });
   ents.sort((a, b) => a.y - b.y);
+  if (D3) { for (const n of ents) if (!n.foot) n.d(c); r3dEyes(c); }   // 3D：キャラは three.js が描くので、残像と目の光だけ
+  else {
   lookReflect(c, ents, xA, xB, yA, yB);   // 床への映りこみ（oh_look.js）
   lookAO(c, ents);   // 足もとの陰
   lookEnts(c, ents);   // 立っているもの＋縁の光
   lookFog(c);   // 遠くの霧
+  }
 
   // 弾（宙に浮いている）
   for (const s of H.shots) {
