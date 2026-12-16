@@ -8,7 +8,7 @@ const R3D = { want: true, active: false, failed: false, objs: new Map(), t: 0 };
 try { if (new URLSearchParams(location.search).get('r') === '2d') R3D.want = false; } catch (e) { }
 
 const C3 = {
-  fog: 0xdfe4ec, floor: 0xd9dee6, wallBack: 0xeef1f6, wallSide: 0xc9cfda, wallLine: 0xff3c50,
+  fog: 0xd8dfe9, floor: 0xd9dee6, wallBack: 0xeef1f6, wallSide: 0xc9cfda, wallLine: 0xff3c50,
   white: 0xeef1f6, side: 0xb9c0cc, dark: 0x1a1d25, red: 0xff2240, cyan: 0x7fe8ff, gold: 0xffd36b,
   coat: 0x2d5aa8, trim: 0xd8b25a, skin: 0xf3dcc8, hair: 0x1b1e28, boot: 0x16181f,
   pot: 0xeef1f6, potSide: 0xb9c0cc, soil: 0x7f9e8a, trunk: 0x8a7a6a, leaf: 0x7fae8f, leaf2: 0xa9d4b8,
@@ -25,27 +25,31 @@ function r3dInit() {
     const rd = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
     rd.setPixelRatio(Math.min(ODPR, 1.5));
     rd.shadowMap.enabled = true; rd.shadowMap.type = T.PCFSoftShadowMap;
-    rd.toneMapping = T.ACESFilmicToneMapping; rd.toneMappingExposure = 1.05;
+    rd.toneMapping = T.ACESFilmicToneMapping; rd.toneMappingExposure = 1.0;
     rd.outputColorSpace = T.SRGBColorSpace;
     const sc = new T.Scene();
     sc.background = new T.Color(C3.fog);
     sc.fog = new T.Fog(C3.fog, 700, 2300);   // 奥ほど霧に溶ける（奥行き）
     const cam = new T.PerspectiveCamera(40, 1, 10, 6000);
-    // 光：空からのやわらかい光と、右上うしろからの光（影を落とす）
-    sc.add(new T.HemisphereLight(0xf2f5ff, 0x8d93a3, 1.35));
-    const sun = new T.DirectionalLight(0xffffff, 1.9);
+    // 光：静かな曇り空のような、少し青い空の光。主光はほんの少しあたたかく（影を落とす）
+    // うしろ（画面の奥）から青白い縁の光を当てて、髪や肩の輪郭を浮かせる
+    sc.add(new T.HemisphereLight(0xe4ecff, 0x7d8596, 1.25));
+    const sun = new T.DirectionalLight(0xfff2e2, 2.0);
     sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
     const S = sun.shadow.camera; S.left = -520; S.right = 520; S.top = 520; S.bottom = -520; S.near = 10; S.far = 1600;
     sun.shadow.bias = -0.0006; sun.shadow.radius = 4;
     sc.add(sun); sc.add(sun.target);
+    const rim = new T.DirectionalLight(0xa8ccff, 1.1); sc.add(rim); sc.add(rim.target);
+    R3D.rim = rim;
     Object.assign(R3D, { T, cv, rd, sc, cam, sun, active: true });
+    r3dFxInit();
     r3dWorld();
     ohResize3();
     addEventListener('resize', ohResize3);
   } catch (e) { console.warn('3D を使えないので 2D で描きます', e); R3D.failed = true; R3D.active = false; }
   return R3D.active;
 }
-function ohResize3() { if (R3D.rd) { R3D.rd.setPixelRatio(R3D.low ? 1 : Math.min(ODPR, 1.5)); R3D.rd.setSize(OW, OH, false); } }
+function ohResize3() { if (R3D.rd) { R3D.rd.setPixelRatio((R3D.low || 0) >= 2 ? 1 : Math.min(ODPR, 1.5)); R3D.rd.setSize(OW, OH, false); } }
 
 // よく使う材質と形
 const M3 = {};
@@ -54,7 +58,11 @@ function mat(col, o = {}) {
   if (o.own) return new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: 0.55, metalness: 0.05 }, o.p || {}));
   return M3[k] || (M3[k] = new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: 0.55, metalness: 0.05 }, o.p || {})));
 }
-function glow(col) { return M3['g' + col] || (M3['g' + col] = new THREE.MeshBasicMaterial({ color: col, toneMapped: false, fog: false })); }
+function glow(col) {   // 光る部分：色を明るさ 2.2 倍にしておく（にじみ＝ブルームが拾う。普通に描くときは 1 で止まるので見た目は同じ）
+  if (M3['g' + col]) return M3['g' + col];
+  const m = new THREE.MeshBasicMaterial({ color: col, toneMapped: false, fog: false }); m.color.multiplyScalar(2.2);
+  return (M3['g' + col] = m);
+}
 function mesh(geo, m, shadow = true) { const x = new THREE.Mesh(geo, m); x.castShadow = shadow; x.receiveShadow = false; return x; }
 // 2点を結ぶ円柱（脚・腕）。毎フレーム向きを直す
 const _v1 = () => new THREE.Vector3(), UPV = () => new THREE.Vector3(0, 1, 0);
@@ -71,18 +79,22 @@ function r3dWorld() {
   // 床：細い格子と、ところどころの光る線。少しつやのある白いタイル
   const k = 0.5, tc = document.createElement('canvas'); tc.width = ARENA.w * k; tc.height = ARENA.h * k;
   const g = tc.getContext('2d');
-  g.fillStyle = '#d9dee6'; g.fillRect(0, 0, tc.width, tc.height);
+  g.fillStyle = '#d4dae3'; g.fillRect(0, 0, tc.width, tc.height);
   g.strokeStyle = 'rgba(60,70,90,.16)'; g.lineWidth = 1;
   for (let x = 0; x <= ARENA.w; x += 80) { g.beginPath(); g.moveTo(x * k, 0); g.lineTo(x * k, tc.height); g.stroke(); }
   for (let y = 0; y <= ARENA.h; y += 80) { g.beginPath(); g.moveTo(0, y * k); g.lineTo(tc.width, y * k); g.stroke(); }
   g.strokeStyle = 'rgba(80,200,255,.45)'; g.lineWidth = 1.5;
   for (let x = 100; x < ARENA.w; x += 400) { g.beginPath(); g.moveTo(x * k, 0); g.lineTo(x * k, tc.height); g.stroke(); }
   const tex = new T.CanvasTexture(tc); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = R3D.rd.capabilities.getMaxAnisotropy();
-  const floor = new T.Mesh(new T.PlaneGeometry(ARENA.w, ARENA.h), new T.MeshStandardMaterial({ map: tex, roughness: 0.32, metalness: 0.08 }));
+  const fm = new T.MeshStandardMaterial({ map: tex, roughness: 0.3, metalness: 0.05 });
+  wetFloor(fm);
+  const floor = new T.Mesh(new T.PlaneGeometry(ARENA.w, ARENA.h), fm);
   floor.rotation.x = -Math.PI / 2; floor.position.set(ARENA.w / 2, 0, ARENA.h / 2); floor.receiveShadow = true; sc.add(floor);
+  R3D.floor = floor;
   // 床の外（霧の中へ続く）
   const out = new T.Mesh(new T.PlaneGeometry(9000, 9000), new T.MeshStandardMaterial({ color: 0xc6ccd6, roughness: 0.9 }));
   out.rotation.x = -Math.PI / 2; out.position.set(ARENA.w / 2, -0.5, ARENA.h / 2); out.receiveShadow = true; sc.add(out);
+  R3D.outer = out;
   // 壁：白いセラミックの壁。上の縁に細い赤い光
   const WH = 70, th = 14;
   const wall = (x, z, w, d, col) => {
@@ -140,7 +152,7 @@ function makeLeo() {
 function makeLeoGltf() {
   const T = THREE, g = new T.Group(), model = window.LEO_GLTF.scene.clone(true);
   model.rotation.y = Math.PI / 2; model.scale.setScalar(50 * 1.25); g.add(model);
-  model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = o.material.clone(); } });
+  model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = o.material.clone(); if (o.material.emissive && o.material.emissive.getHex()) o.material.emissiveIntensity = 3; } });   // 刃の光は明るく（にじむように）
   const b = n => model.getObjectByName(n) || model.getObjectByName(n.replace('.', ''));
   const bones = {}; for (const n of ['root', 'body', 'head', 'arm.R', 'arm.L', 'leg.R', 'leg.L', 'hair.F', 'hair.B', 'hair.R', 'hair.L', 'hair.T', 'hair.A']) { const x = b(n); if (x) bones[n] = { o: x, q: x.quaternion.clone(), p: x.position.clone() }; }
   const coat = model.getObjectByName('Coat');
@@ -298,16 +310,19 @@ function syncBoss(o, e) {
 function spawnScale(o, e) { const k = e.spawnT > 0 ? Math.max(0.05, 1 - e.spawnT / 0.5) : 1; o.scale.setScalar(k); }
 
 // ---------- 毎フレーム：カメラを 2D と同じ計算に合わせ、レオと敵を動かして描く ----------
-// 重いときは自動で軽くする：2秒の平均が 24ms を超えたら、まず解像度を下げ、それでも重ければ影を止める
+// 重いときは自動で軽くする：2秒の平均が 24ms を超えたら、1 段ずつ軽くする
+// ①光のにじみ（ブルーム）と色調を止める ②解像度を下げる ③床の映りこみを止める ④影を止める
 function r3dPerf() {
   const now = performance.now(), dt = R3D.last ? now - R3D.last : 16; R3D.last = now;
   if (dt > 200) return;
   R3D.acc = (R3D.acc || 0) + dt; R3D.n = (R3D.n || 0) + 1;
   if (R3D.acc < 2000) return;
   const avg = R3D.acc / R3D.n; R3D.acc = 0; R3D.n = 0;
-  if (avg <= 24 || (R3D.low || 0) >= 2) return;
+  if (avg <= 24 || (R3D.low || 0) >= 4) return;
   R3D.low = (R3D.low || 0) + 1;
-  if (R3D.low === 1) { R3D.rd.setPixelRatio(1); R3D.rd.setSize(OW, OH, false); }
+  if (R3D.low === 1) R3D.fx.post = false;
+  else if (R3D.low === 2) { R3D.rd.setPixelRatio(1); R3D.rd.setSize(OW, OH, false); }
+  else if (R3D.low === 3) R3D.fx.refl = false;
   else { R3D.rd.shadowMap.enabled = false; R3D.sc.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
 }
 function r3dRender(sx, sy) {
@@ -320,6 +335,7 @@ function r3dRender(sx, sy) {
   cam.position.set(CAM.x, CAM.D * CAM.sin, CAM.y + CAM.D * CAM.cos);
   cam.lookAt(CAM.x, 0, CAM.y); cam.updateProjectionMatrix();
   sun.position.set(CAM.x + 200, 900, CAM.y - 260); sun.target.position.set(CAM.x, 0, CAM.y - 120); sun.target.updateMatrixWorld();
+  R3D.rim.position.set(CAM.x - 120, 260, CAM.y - 900); R3D.rim.target.position.set(CAM.x, 30, CAM.y); R3D.rim.target.updateMatrixWorld();
   // 動くもの
   const seen = new Set(), p = H.pl;
   const want = (key, make, sync, o) => {
@@ -335,7 +351,7 @@ function r3dRender(sx, sy) {
   for (const [k, m] of R3D.objs) if (!seen.has(k)) { sc.remove(m); R3D.objs.delete(k); }
   // 2D キャンバスの演出（切断の揺れ・色）をそろえる
   R3D.cv.style.transform = ocv.style.transform; R3D.cv.style.transition = ocv.style.transition; R3D.cv.style.filter = ocv.style.filter;
-  rd.render(sc, cam);
+  r3dDraw();
 }
 // 3D のときに 2D の上に描く、目の光（以前は絵の中で描いていた）
 function r3dEyes(c) {
