@@ -1,6 +1,12 @@
 package com.shakewakame.harinoana;
 
 import android.content.Context;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.os.Build;
+import java.security.MessageDigest;
+import com.google.android.gms.common.GoogleApiAvailability;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -30,6 +36,11 @@ public class PlayGamesPlugin extends Plugin {
         task.addOnCompleteListener(t -> {
             JSObject r = new JSObject();
             r.put("authenticated", t.isSuccessful() && t.getResult() != null && t.getResult().isAuthenticated());
+            Exception e = t.getException();
+            if (e != null) {
+                r.put("signInCode", e instanceof ApiException ? ((ApiException) e).getStatusCode() : -1);
+                r.put("signInError", e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
+            }
             call.resolve(r);
         });
     }
@@ -64,6 +75,7 @@ public class PlayGamesPlugin extends Plugin {
             r.put("ok", false);
             r.put("code", e instanceof ApiException ? ((ApiException) e).getStatusCode() : -1);
             r.put("message", e != null && e.getMessage() != null ? e.getMessage() : "");
+            addAppInfo(r);
             call.resolve(r);
         });
     }
@@ -86,5 +98,40 @@ public class PlayGamesPlugin extends Plugin {
         PlayGames.getLeaderboardsClient(getActivity()).getLeaderboardIntent(id)
             .addOnSuccessListener(intent -> { getActivity().startActivityForResult(intent, RC_LEADERBOARD); call.resolve(); })
             .addOnFailureListener(e -> call.reject(e.getMessage() != null ? e.getMessage() : "could not open leaderboard"));
+    }
+
+    /** What Google sees from this install: package, signing SHA-1, Games app ID, installer, Play services state. */
+    private void addAppInfo(JSObject r) {
+        Context ctx = getContext();
+        String pkg = ctx.getPackageName();
+        r.put("pkg", pkg);
+        r.put("appId", ctx.getString(R.string.game_services_project_id));
+        try {
+            PackageManager pm = ctx.getPackageManager();
+            Signature[] sigs;
+            if (Build.VERSION.SDK_INT >= 28) {
+                PackageInfo pi = pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES);
+                sigs = pi.signingInfo.hasMultipleSigners() ? pi.signingInfo.getApkContentsSigners() : pi.signingInfo.getSigningCertificateHistory();
+            } else {
+                sigs = pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES).signatures;
+            }
+            StringBuilder all = new StringBuilder();
+            for (Signature sg : sigs) {
+                byte[] d = MessageDigest.getInstance("SHA-1").digest(sg.toByteArray());
+                StringBuilder h = new StringBuilder();
+                for (byte b : d) { if (h.length() > 0) h.append(':'); h.append(String.format("%02X", b)); }
+                if (all.length() > 0) all.append(" / ");
+                all.append(h);
+            }
+            r.put("sha1", all.toString());
+            String inst = Build.VERSION.SDK_INT >= 30 ? pm.getInstallSourceInfo(pkg).getInstallingPackageName() : pm.getInstallerPackageName(pkg);
+            r.put("installer", inst == null ? "unknown" : inst);
+        } catch (Exception ex) {
+            r.put("sha1", "error: " + ex.getMessage());
+        }
+        GoogleApiAvailability ga = GoogleApiAvailability.getInstance();
+        r.put("gms", ga.isGooglePlayServicesAvailable(ctx));
+        try { r.put("gmsVer", ctx.getPackageManager().getPackageInfo("com.google.android.gms", 0).versionName); } catch (Exception ex) { r.put("gmsVer", "?"); }
+        try { r.put("gamesApp", ctx.getPackageManager().getPackageInfo("com.google.android.play.games", 0).versionName); } catch (Exception ex) { r.put("gamesApp", "none"); }
     }
 }

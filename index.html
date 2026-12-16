@@ -175,6 +175,9 @@ button:focus-visible{outline:3px solid var(--kin);outline-offset:3px}
 .intro-card h2{margin:0;font-family:var(--font-display);font-weight:900;font-size:clamp(1.8rem,9vw,2.4rem);text-wrap:balance}
 .in-p{margin:0;line-height:1.75;font-size:1rem}
 #dbg{z-index:5}
+#pgErr{z-index:30;justify-content:center;background:rgba(10,14,26,.88)}
+#pgErr .pe-h{font-size:1.5rem}
+#peText{white-space:pre-wrap;word-break:break-all;background:var(--ai-deep);border-radius:10px;padding:.7rem;font-size:.82rem;line-height:1.5;margin:0;max-height:50vh;overflow:auto;user-select:text;-webkit-user-select:text}
 .dbg-body{display:flex;flex-direction:column;gap:.8rem}
 #dbgInfo{margin:0;font-family:ui-monospace,Menlo,monospace;font-size:.75rem;line-height:1.55;white-space:pre-wrap;color:var(--sashiko);background:rgba(0,0,0,.25);border-radius:10px;padding:.6rem}
 .dbg-row{display:flex;gap:.5rem}
@@ -348,6 +351,19 @@ button:focus-visible{outline:3px solid var(--kin);outline-offset:3px}
     </div>
   </section>
 
+  <!-- Play Games sign-in error details -->
+  <section class="screen" id="pgErr" hidden>
+    <div class="patch intro-card">
+      <h2 class="pe-h">ログインできませんでした</h2>
+      <p class="in-p">下の内容をスクショして、開発者に送ってください。</p>
+      <pre id="peText"></pre>
+      <div class="res-btns">
+        <button class="btn sub sm" id="peCopy">コピー</button>
+        <button class="btn sm" id="peClose">閉じる</button>
+      </div>
+    </div>
+  </section>
+
   <!-- chapter intro -->
   <section class="screen" id="intro" hidden>
     <div class="patch intro-card">
@@ -452,6 +468,13 @@ const I18N={en:{
 "{0}さんの優勝！": "{0} wins!",
 "みんなでモードをやめますか？": "Quit party mode?",
 "1回目で通すと3点、2回目なら2点、3回目なら1点": "1st try: 3 pts, 2nd: 2 pts, 3rd: 1 pt",
+"ログインできませんでした": "Couldn't sign in",
+"下の内容をスクショして、開発者に送ってください。": "Please take a screenshot of the details below and send it to the developer.",
+"コピー": "Copy",
+"閉じる": "Close",
+"コピーしました": "Copied",
+"コピーできませんでした": "Couldn't copy",
+"スクショで送ってください": "Please send a screenshot instead",
 "試作版です。広告はダミーで、コインの購入はまだできません。": "Prototype: ads are placeholders and coins can't be bought yet.",
 "← タイトル": "← Title",
 "ステージ": "Stages",
@@ -2108,13 +2131,26 @@ async function pgShow(){
   try{
     let a=await P.isAuthenticated(); if(!a.authenticated) a=await P.signIn();
     if(!a.authenticated){
-      // 原因を調べるため、Google から返ってきたエラーの番号を出す
-      let why=''; try{const d=await P.diagnose(); if(d&&!d.ok) why=tr('エラーコード {0}',d.code)+(d.message?'：'+String(d.message).slice(0,60):'');}catch(e){why=String(e&&e.message||e).slice(0,60);}
-      toast(tr('Google Play ゲームにログインできませんでした'),why||tr('ログインすると世界ランキングが見られます'),why?6:2.4); return;}
+      // 原因を調べるため、Google から返ってきた内容を手前のウィンドウに出す
+      let d={}; try{d=await P.diagnose()||{};}catch(e){d={err:String(e&&e.message||e)};}
+      if(d.ok){a={authenticated:true};}
+      else{
+        const L=[];
+        L.push('signIn: '+(a.signInCode!=null?a.signInCode+' ':'')+(a.signInError||'false'));
+        L.push('player: '+(d.code!=null?d.code:'?')+' '+(d.message||d.err||''));
+        L.push('pkg: '+(d.pkg||'?')); L.push('appId: '+(d.appId||'?'));
+        L.push('sha1: '+(d.sha1||'?')); L.push('installer: '+(d.installer||'?'));
+        L.push('gms: '+(d.gms!=null?d.gms:'?')+' / '+(d.gmsVer||'?')); L.push('games app: '+(d.gamesApp||'?'));
+        L.push('app: '+(window.HARI_VERSION||'')+' '+new Date().toISOString().slice(0,16));
+        $('peText').textContent=L.join('\n'); $('pgErr').hidden=false; return;
+      }
+    }
     const best=Math.max(S.pgPending||0,S.endBest); if(best>0) await P.submitScore({leaderboardId:LB_ENDLESS,score:best}); S.pgPending=0; save();
     await P.showLeaderboard({leaderboardId:LB_ENDLESS});
   }catch(e){console.warn('pg show',e); toast(tr('ランキングを開けませんでした'),tr('時間をおいてもう一度お試しください'),2);}
 }
+$('peClose').onclick=()=>{SFX.tap(); $('pgErr').hidden=true;};
+$('peCopy').onclick=async()=>{SFX.tap(); try{await navigator.clipboard.writeText($('peText').textContent); toast(tr('コピーしました'),'',1.2);}catch(e){toast(tr('コピーできませんでした'),tr('スクショで送ってください'),1.6);}};
 setTimeout(()=>{if(S.endBest>0) pgSubmit(S.endBest);},4000);   // keep the leaderboard in step with the saved best
 
 /* title */
