@@ -578,3 +578,4 @@
 - 2026-12-16 追記：体を長く（足首〜肩を 1.33 倍、`LIFT()`）、目を静かな表情（上まぶたが黒目の上をおおう）に変更
 - 髪の骨 hair.F / hair.B / hair.R / hair.L / hair.T / hair.A を追加。ゲームでは `syncHair()`（oh_3d.js）のばねで、走ると後ろへなびき、止まるとふわっと戻る。強さは `HAIR`
 - モデルを作り直したら onehand.html の `MODEL_V` を変える（ブラウザが古いモデルを覚えたままにならないように）
+- 2026-12-16 修正：公開ページは data: の URL を fetch できない（CSP）。そのため GLTFLoader に JSON をそのまま渡すと、モデルが読めず簡単な形のレオに戻っていた（v1 も公開ページでは一度も出ていなかった）。いまは onehand.html の `loadModel()` が JSON を自分で読み、.glb の形に組み直して渡す。顔の絵は <img>（TextureLoader）で読む

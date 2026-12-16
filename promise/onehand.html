@@ -510,13 +510,38 @@ input[type=checkbox]:checked::after{content:"";width:10px;height:10px;background
 import * as THREE from "three";
 import { GLTFLoader } from "./js/vendor/addons/loaders/GLTFLoader.js";
 window.THREE = THREE;
-// Blender で作ったモデル（models/*.glb）。読みこめたら、簡単な形のかわりに使う
-// leo.glb が置けない場所（公開ページ）では、同じ中身の leo.gltf.json を使う
-const gl = new GLTFLoader();
+// Blender で作ったモデル（models/leo.gltf.json：leo.glb と同じ中身）。読みこめたら、簡単な形のかわりに使う
+// 公開ページは data: の URL を fetch で読めない。そこで JSON を自分で読み、中身を .glb の形に組み立て直して渡す
+// 顔の絵などの画像は、画像として（<img> で）読む
 // モデルを作り直したら MODEL_V を変える（ブラウザが古いモデルを覚えたままにならないように）
 const MODEL_V = "v2b";
-gl.load("models/leo.glb?" + MODEL_V, g => { window.LEO_GLTF = g; }, undefined,
-  () => gl.load("models/leo.gltf.json?" + MODEL_V, g => { window.LEO_GLTF = g; }, undefined, e => console.warn("レオのモデルを読みこめませんでした", e)));
+async function loadModel(url) {
+  const j = await (await fetch(url + "?" + MODEL_V)).json();
+  const b64 = j.buffers[0].uri.slice(j.buffers[0].uri.indexOf(",") + 1), raw = atob(b64);
+  const bin = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) bin[i] = raw.charCodeAt(i);
+  delete j.buffers[0].uri;
+  // 画像つきの材質を覚えておき、JSON からは外す
+  const pics = [];
+  for (const m of j.materials || []) {
+    const t = m.pbrMetallicRoughness && m.pbrMetallicRoughness.baseColorTexture;
+    if (t && j.textures && j.images) { const im = j.images[j.textures[t.index].source]; if (im && im.uri) pics.push({ name: m.name, uri: im.uri }); delete m.pbrMetallicRoughness.baseColorTexture; }
+  }
+  delete j.images; delete j.textures; delete j.samplers;
+  // .glb の形：見出し(12) ＋ JSON のかたまり ＋ データのかたまり（どちらも 4 の倍数にそろえる）
+  const enc = new TextEncoder().encode(JSON.stringify(j)), jl = Math.ceil(enc.length / 4) * 4, bl = Math.ceil(bin.length / 4) * 4;
+  const out = new ArrayBuffer(12 + 8 + jl + 8 + bl), dv = new DataView(out), u8 = new Uint8Array(out);
+  dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, out.byteLength, true);
+  dv.setUint32(12, jl, true); dv.setUint32(16, 0x4E4F534A, true); u8.fill(0x20, 20, 20 + jl); u8.set(enc, 20);
+  dv.setUint32(20 + jl, bl, true); dv.setUint32(24 + jl, 0x004E4942, true); u8.set(bin, 28 + jl);
+  const g = await new GLTFLoader().parseAsync(out, "");
+  const tl = new THREE.TextureLoader();
+  for (const p of pics) {
+    const tex = tl.load(p.uri); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace;
+    g.scene.traverse(o => { if (o.isMesh && o.material && o.material.name === p.name) { o.material.map = tex; o.material.color.set(0xffffff); o.material.needsUpdate = true; } });
+  }
+  return g;
+}
+loadModel("models/leo.gltf.json").then(g => { window.LEO_GLTF = g; }).catch(e => { window.LEO_GLTF_ERR = String(e); console.warn("レオのモデルを読みこめませんでした", e); });
 </script>
 <script src="js/oh_fx.js"></script>
 <script src="js/oh_meta.js"></script>
