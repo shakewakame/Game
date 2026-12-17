@@ -273,6 +273,48 @@ h1{font-family:var(--ft);font-weight:var(--w1);font-size:clamp(22px,7vw,30px);ma
 .tab.on .ic.em{color:#ecebe8}
 .dw .ic.em{width:27px;height:27px;color:rgba(232,232,228,.86)}
 .hbtn.sel .dw .ic.em{color:#f4f3ef}
+/* 会話（js/oh_talk.js）：下に二重線の枠。フェードで出入り */
+#talk{position:fixed;inset:0;z-index:95;opacity:0;transition:opacity .45s ease-in-out;touch-action:none;user-select:none;-webkit-user-select:none}
+#talk.show{opacity:1}
+#talk .tkBg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,rgba(18,24,38,.92),rgba(3,4,8,.98))}
+#talk.bc .tkBg{background:radial-gradient(ellipse at 50% 42%,rgba(10,16,30,.96),#010204)}
+#talk .tkRed{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,rgba(255,34,64,.38),rgba(120,0,20,.55));opacity:0;pointer-events:none}
+#talk .tkRed.on{animation:tkRed 1.8s ease-out forwards}
+@keyframes tkRed{0%{opacity:0}12%{opacity:1}100%{opacity:.18}}
+#talk .tkBc{position:absolute;left:50%;top:30%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.3em;color:#ff8a96;opacity:0;transition:opacity .5s}
+#talk .tkBc i{width:7px;height:7px;border-radius:50%;background:#ff4b5a;box-shadow:0 0 8px #ff4b5a;animation:tkBlink 1.2s steps(2) infinite}
+#talk .tkBc span{color:#cfd6e4;letter-spacing:.2em;margin-left:6px}
+#talk.bc .tkBc{opacity:1}
+@keyframes tkBlink{50%{opacity:.2}}
+#talk .tkBox{position:absolute;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 64px);min-height:112px;display:flex;gap:12px;padding:14px 16px 18px;--ff:rgba(6,8,12,.78);opacity:0}
+#talk .tkBox.in{animation:tkIn .35s ease-out forwards}
+@keyframes tkIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#talk .tkFace{flex:0 0 78px;height:78px;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.04)}
+#talk .tkFace:empty{display:none}
+#talk .tkLeo{position:absolute;inset:0;background:url(art/concept/leo.jpg) no-repeat;background-size:512px auto;background-position:-62px -60px;filter:saturate(.9)}
+#talk .tkFace svg{width:100%;height:100%}
+#talk .tkWave rect,#radio .tkWave rect{fill:#ff8a96;transform-origin:50% 50%;transform-box:fill-box;animation:tkWave .9s ease-in-out infinite alternate}
+@keyframes tkWave{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
+#talk .tkMain{flex:1;min-width:0}
+#talk .tkName{display:block;font-family:var(--ft);font-weight:var(--w1);font-size:15px;letter-spacing:.2em;color:#ecebe8;margin-bottom:6px;min-height:1em}
+#talk .tkText{margin:0;font-size:15px;line-height:1.85;letter-spacing:.06em;color:#e9eef7;white-space:pre-wrap}
+#talk.narr .tkBox{--ff:rgba(6,8,12,.4)}
+#talk.narr .tkName{display:none}
+#talk.narr .tkText{text-align:center;color:#cfd6e4;padding-top:16px}
+#talk .tkBox.noise .tkText{animation:tkGlitch .5s steps(2) .45s 2}
+@keyframes tkGlitch{0%{transform:translate(0);text-shadow:none}25%{transform:translate(-2px,1px);text-shadow:2px 0 #ff2240,-2px 0 #6fd8ff;opacity:.6}50%{transform:translate(2px,-1px);text-shadow:-2px 0 #ff2240,2px 0 #6fd8ff}75%{transform:translate(-1px,0);opacity:.85}100%{transform:none;text-shadow:none}}
+#talk .tkNext{position:absolute;right:16px;bottom:10px;width:7px;height:7px;transform:rotate(45deg);background:#ecebe8;opacity:0}
+#talk.wait .tkNext{opacity:.8;animation:tkNext 1s ease-in-out infinite}
+@keyframes tkNext{50%{opacity:.2;transform:rotate(45deg) translateY(2px)}}
+#talk .tkSkip{position:absolute;right:14px;top:calc(env(safe-area-inset-top) + 14px);padding:8px 16px;font-size:11px;letter-spacing:.25em;color:#cfd6e4;font-family:var(--fu)}
+/* 戦闘中の無線：上に1行。触っても邪魔にならない */
+#radio{position:fixed;left:12px;right:30%;top:calc(env(safe-area-inset-top) + 74px);z-index:8;display:flex;gap:8px;align-items:center;padding:8px 10px;--ff:rgba(6,8,12,.7);opacity:0;transform:translateY(-4px);transition:opacity .4s,transform .4s;pointer-events:none}
+#radio.on{opacity:1;transform:none}
+#radio .rdFace{flex:0 0 34px;height:34px;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.16)}
+#radio .rdFace svg{width:100%;height:100%}
+#radio .tkLeo{position:absolute;inset:0;background:url(art/concept/leo.jpg) no-repeat;background-size:224px auto;background-position:-27px -27px}
+#radio .rdName{display:block;font-family:var(--ft);font-size:10px;letter-spacing:.2em;color:#bfe9ff}
+#radio .rdText{margin:0;font-size:12px;line-height:1.55;color:#e9eef7}
 /* 出撃のつなぎ（#veil） */
 #veil{position:fixed;inset:0;z-index:90;background:#000;opacity:0;pointer-events:none;transition:opacity .7s ease-in-out;display:grid;place-items:center}
 #veil.on{opacity:1;pointer-events:auto}
@@ -547,6 +589,7 @@ loadModel("models/leo.gltf.json").then(g => { window.LEO_GLTF = g; }).catch(e =>
 <script src="js/oh_fx.js"></script>
 <script src="js/oh_meta.js"></script>
 <script src="js/oh_menu.js"></script>
+<script src="js/oh_talk.js"></script>
 <script>
 'use strict';
 {
@@ -635,6 +678,7 @@ let running = false, lastRun = null, veiling = false;
 const VEIL = { dark: 700, load: 1300, fade: 250 };
 function startRun(run) {
   if (veiling) return;
+  if (talkBefore(run, () => startRun(run))) return;   // はじめてのステージなら、先に会話（js/oh_talk.js）
   veiling = true; unlockAudio();
   const v = $('veil'), ld = v.querySelector('.ld');
   v.classList.remove('out'); v.classList.add('on');
@@ -670,6 +714,7 @@ function beginRun(run) {
   running = true;
 }
 window.startRun = startRun;
+window.ohRunning = () => running;   // 戦闘中の無線（js/oh_talk.js）が使う
 $('again').addEventListener('click', () => startRun(lastRun));
 // ホームなどへ戻るとき：ゆっくり暗転 → 画面を切りかえ → フェードイン（出撃と同じ幕を使う）
 function veilTo(fn) {
@@ -717,6 +762,7 @@ function countUp(el, to, delay, dur, done) {
 }
 function showResult() {
   running = false;
+  if (talkAfter(H.run, showResult)) return;   // クリアのあとの会話（はじめての時だけ）
   const s = H.stats, { tot } = OEDEN.shares(OEDEN.all);
   const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   const run = H.run || { kind: 'survivor' }, clear = H.over === 'clear', R = $('result');

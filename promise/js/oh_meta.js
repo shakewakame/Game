@@ -113,7 +113,7 @@ function ceilHit(set, it) { const pk = ceilItem(set); return pk ? it.id === pk.i
 const SAVE_KEY = 'promise.save';
 const SAVE_NEW = () => ({
   v: 1, name: 'しゃけ', exp: 0, cr: 1000, dia: 300, parts: 0, inv: { b0: { lv: 1 }, g0: { lv: 1 }, c0: { lv: 1 } }, eq: { blade: 'b0', gun: 'g0', coat: 'c0', charm: null },
-  cleared: {}, best: { survive: 0 }, gacha: { freeDay: '', adDay: '', crFreeDay: '', crAdDay: '' },
+  cleared: {}, seen: {}, best: { survive: 0 }, gacha: { freeDay: '', adDay: '', crFreeDay: '', crAdDay: '' },
   opt: { vol: 0.5, vib: 1 },
 });
 let SAVE;
