@@ -303,7 +303,7 @@ ohNew = function () { _ohNew2(); END.on = false; };
 
 // ---------- レーザーのラッシュ：止まった世界に照準を刻み、終わりに一斉に撃つ ----------
 // ブレードは「一撃ずつ、すぐ当たる」。レーザーは「刻んで、ためて、最後に一斉」
-const MARK = { perMark: 52, max: 8, ring: 30, speed0: 620, speed1: 2900, accel: 9000, turn0: 10, turn1: 70, wait: 0.1, gapMax: 0.03, gapAll: 0.35,
+const MARK = { perMark: 18, max: 8, ring: 30, speed0: 620, speed1: 2900, accel: 9000, turn0: 10, turn1: 70, wait: 0.1, gapMax: 0.03, gapAll: 0.35,
   orbR: 46, orbSpeed: 1800 };   // orbR・orbSpeed：ボスのまわりに並ぶ球の距離と、終わりにボスへ飛ぶ速さ
 // perMark：1発のダメージ（装備の倍率がかかる）。ring：レオのまわりに弾が並ぶ半径。speed・turn：放ったあと、速く・鋭く曲がって敵へ向かう
 // 照準：近い敵から順に、1つずつ刻む（いちばん近い → 2番目 → … → また近い敵へ）。レオの向きは変えない
@@ -400,7 +400,7 @@ function updateOrbs(rdt) {
     if (d < 10) {
       f.t = 0;
       H.fx.push({ k: 'kflash', x: b.x, y: b.y, z: 50, r: 60, t: 0.18, life: 0.18 });
-      hurtFoe(b, MARK.perMark * GEAR.laserK * GEAR.tapK, a, 'laser', true);
+      hurtFoe(b, MARK.perMark * GEAR.laserK * GEAR.tapK * RUSH.bossLaser, a, 'laser', true);
       if (!H.orbBoom || H.t - H.orbBoom > 0.05) {   // 同時に当たる球の音と揺れは、1回にまとめる
         H.orbBoom = H.t; H.shake = Math.max(H.shake, 9); buzz(30);
         tone('sine', 160, 40, 0.5, 0.25); noise(0.35, 0.25, 900, 1); tone('triangle', 2600, 900, 0.2, 0.08);
@@ -437,7 +437,7 @@ function bossSlash(p, b) {
   // ボスを貫く斬線：少し斜めに、ボスの反対側まで
   const L = b.r + 60, ca = f + (H.rushHits % 2 ? 0.25 : -0.25);
   H.fx.push({ k: 'bcut', x1: b.x - Math.cos(ca) * L, y1: b.y - Math.sin(ca) * L, x2: b.x + Math.cos(ca) * L, y2: b.y + Math.sin(ca) * L, x: b.x, y: b.y, t: 0.35, life: 0.35 });
-  hurtFoe(b, W.dmg * GEAR.bladeK * RUSH.tapDmg * GEAR.tapK, f, 'blade', true);
+  hurtFoe(b, W.dmg * GEAR.bladeK * RUSH.tapDmg * GEAR.tapK * RUSH.bossBlade, f, 'blade', true);
   H.shake = Math.max(H.shake, 3);
 }
 function drawBossCut(c, f, a) {

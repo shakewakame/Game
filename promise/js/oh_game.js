@@ -16,19 +16,21 @@ function dropParts(x, y, n) {
   for (let i = 0; i < n; i++) { const a = rr(0, 6.28), sp = rr(60, 200) * (n > 3 ? 1.8 : 1); H.fx.push({ k: 'part', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: PART.life, life: PART.life, spin: rr(0, 6) }); }
 }
 // 装備で変わる値（oh_meta.js の gearApply が、戦いの前に書きこむ）
-const GEAR = { hp: 0, bladeK: 1, laserK: 1, rushT: 0, tapK: 1, dodgeK: 1, justHeal: 0, rushCap: 0 };
+const GEAR = { hp: 0, bladeK: 1, laserK: 1, rushT: 0, tapK: 1, dodgeK: 1, justHeal: 0, rushCapB: 0, rushCapG: 0 };
 // ラッシュ：ぎりぎりで避けると、まわりがほぼ止まり、タップで攻撃を連打できる
 const RUSH = {
   time: 3.0,      // 続く時間（実際の秒）
   slowK: 0.1,     // 敵と弾の速さ（1 = ふつう）
   atkK: 0.4,      // 自動攻撃の間隔（ふつうの何倍か）
-  tapDmg: 2.2,    // タップ攻撃のダメージ（ふつうの何倍か）。ドローンは1回、ドロイドは2回で倒れる（旧 1.5）
+  tapDmg: 1.1,    // タップ攻撃のダメージ（ふつうの何倍か）。ドローンは2回、ドロイドは3回で倒れる（旧 2.2：ワンパンで単調だったため）
   tapGap: 0.07,   // タップ攻撃の最小の間隔（秒）
   warp: 420,      // ブレード：この距離までの敵へ、一瞬で踏み込んで斬る（画面に映る敵ならほぼ届く）
   laserReach: 480, // レーザー：この距離までの敵を狙う
-  cap: 8,         // ラッシュ1回で攻撃できる回数の上限（武器の効果 rushCap で増える）。上限に達したら、すぐラッシュが終わる
+  cap: 6,         // ラッシュ1回で攻撃できる回数（N の武器）。武器のレア度で増える（R 7 / SR 8 / SSR 9 / 限定 10）。使い切ると、すぐラッシュが終わる
+  delay: 0.45,    // ラッシュの始め：止まった世界で、タップできるまでの「ため」（実際の秒）。この間はタップも自動攻撃も出ない
   tapBuf: 2,      // 間隔より速く連打した分を、いくつまで覚えておくか
   endT: 0.35,     // 終わる前の戻り（だんだん速さが戻る）
+  bossBlade: 2.7, bossLaser: 3.8,   // ボスへのラッシュの倍率。回数と1回の威力を減らしても、ボス戦の長さは今までどおりにする
 };
 const FOE = {
   drone: { hp: 22, r: 14, speed: 79, keep: 230, charge: 0.78, lock: 0.3, cool: [1.0, 1.8], shotDmg: 7, shotSpeed: 235, spread: 0.24, burst: 0.4 },
@@ -137,7 +139,7 @@ function inArena(o, r) { o.x = clamp(o.x, r + 20, ARENA.w - r - 20); o.y = clamp
 function ohUpdate(rdt) {
   if (H.over) return;
   H.t += rdt;
-  if (H.rush > 0) { H.rush -= rdt; if (H.rush <= 0) rushEnd(); }
+  if (H.rush > 0) { H.rush -= rdt; if (H.rushWait > 0) { H.rushWait -= rdt; if (H.rushWait <= 0) rushReady(); } if (H.rush <= 0) rushEnd(); }
   GES.rush = H.rush > 0;   // ラッシュ中は、タップを攻撃として読む（oh_input.js）
   const wdt = rdt * rushK();
   updatePl(rdt);
@@ -199,13 +201,13 @@ function updatePl(dt) {
 
   // ラッシュ中のタップ攻撃
   H.tapCd = Math.max(0, H.tapCd - dt);
-  if (H.rush <= 0 || H.rushHits >= rushCap()) GES.taps = 0;
+  if (H.rush <= 0 || H.rushWait > 0 || H.rushHits >= rushCap()) GES.taps = 0;
   else if (GES.taps > 0 && H.tapCd <= 0) { GES.taps = Math.min(GES.taps - 1, RUSH.tapBuf); rushTap(p); }
   // 自動攻撃
   p.cd -= dt;
   const W = WEAPON[p.weapon];
-  // レーザーのラッシュ中は、自動で撃たない（止まった世界で照準を刻むだけ。撃つのは終わりの一斉射撃）
-  if (p.cd <= 0 && p.dodge <= 0 && !(H.rush > 0 && p.weapon !== 'blade')) {
+  // ラッシュ中は、自動で攻撃しない（止まった世界では、タップの一撃だけが届く。何回で倒せるかが分かるように）
+  if (p.cd <= 0 && p.dodge <= 0 && !(H.rush > 0)) {
     const t = nearestFoe(p.x, p.y, W.range);
     if (t) {
       p.cd = W.every * (H.rush > 0 ? RUSH.atkK : 1); p.lastAtk = H.t; p.face = angTo(p, t);
@@ -482,13 +484,22 @@ function rushK() {
 }
 function rushStart() {
   const p = H.pl;
-  H.rush = H.rushMax = RUSH.time + GEAR.rushT; H.rushHits = 0; H.rushHome = null; H.slashA = null;
+  H.rush = H.rushMax = RUSH.time + GEAR.rushT + RUSH.delay; H.rushWait = RUSH.delay; H.rushHits = 0; H.rushHome = null; H.slashA = null;
+  H.fx.push({ k: 'still', x: p.x, y: p.y, t: RUSH.delay, life: RUSH.delay });   // 光の輪が、レオへ静かに縮んでいく（ため）
   if (GEAR.justHeal) { p.hp = Math.min(p.maxhp, p.hp + GEAR.justHeal); ohPop(p.x, p.y - 22, '+' + GEAR.justHeal, '#a8d8b8', 0.8); } H.tapCd = 0; p.inv = Math.max(p.inv, 0.4);
-  ohPop(p.x, p.y - 40, 'STILLNESS', '#bfe9ff', 1.4, tr(p.weapon === 'blade' ? 'タップで連打' : 'タップで照準を刻む'), true);
+  ohPop(p.x, p.y - 40, 'STILLNESS', '#bfe9ff', 1.4, '', true);   // ためのあいだは、操作の文字を出さない（STRIKE / MARK で出す）
   cutFx();   // 空間が一瞬「プチュン」と断ち切られる（oh_fx.js）
   SFX.just(); SFX.rush(); buzz(25); H.shake = Math.max(H.shake, 4);
 }
-const rushCap = () => RUSH.cap + Math.floor(GEAR.rushCap || 0);
+// 攻撃できる回数は、いま持っている武器のレア度で決まる（ブレード・レーザー銃それぞれ）
+const rushCap = () => RUSH.cap + Math.floor((H.pl.weapon === 'blade' ? GEAR.rushCapB : GEAR.rushCapG) || 0);
+// ためが終わった瞬間：澄んだ音と小さな振動。ここからタップで攻撃できる
+function rushReady() {
+  const p = H.pl; H.rushWait = 0; GES.taps = 0;
+  H.pops = H.pops.filter(q => q.text !== 'STILLNESS');
+  H.fx.push({ k: 'ready', x: p.x, y: p.y, t: 0.3, life: 0.3 });
+  tone('sine', 1760, 2640, 0.09, 0.12); tone('triangle', 880, 880, 0.18, 0.05); buzz(14);
+}
 // 上限に達したら、少しの余韻のあとでラッシュを終える
 function rushCapCheck() { if (H.rushHits >= rushCap()) { H.rush = Math.min(H.rush, 0.18); GES.taps = 0; } }
 function rushEnd() {

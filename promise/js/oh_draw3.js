@@ -127,6 +127,12 @@ function ohDraw3() {
     c.globalAlpha = p.swapT / 0.5; c.strokeStyle = p.weapon === 'blade' ? '#7fe8ff' : '#ffd36b'; c.lineWidth = 3;
     pathCircle(c, p.x, p.y, 0, 26 + (0.5 - p.swapT) * 40); c.stroke(); c.globalAlpha = 1;
   }
+  // ラッシュのため：白銀の輪がレオへ縮み、ためが終わると水色の輪が広がる
+  for (const f of H.fx) if (f.k === 'still' || f.k === 'ready') {
+    const a = f.t / f.life, still = f.k === 'still', p = H.pl;
+    c.globalAlpha = still ? 1 - a * 0.6 : a; c.strokeStyle = still ? '#ecebe8' : '#bfe9ff'; c.lineWidth = still ? 1.5 : 2.5;
+    c.shadowColor = c.strokeStyle; c.shadowBlur = 8; pathCircle(c, p.x, p.y, 0, still ? 18 + 80 * a : 18 + 60 * (1 - a)); c.stroke(); c.shadowBlur = 0; c.globalAlpha = 1;
+  }
   for (const f of H.fx) if (f.k === 'ring') { const a = f.t / f.life; c.globalAlpha = a; c.strokeStyle = '#ffb08a'; c.lineWidth = 3; pathCircle(c, f.x, f.y, 0, f.r * (1 - a) + 6); c.stroke(); c.globalAlpha = 1; }
   drawFxGround3(c);   // 撃破の輪・取得の輪（oh_fx.js）
   drawEdenGround(c);   // エデン：対策の弧・解析完了の波（oh_fx.js）

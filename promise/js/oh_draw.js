@@ -86,6 +86,7 @@ function ohDraw() {
   for (const f of H.fx) {
     const a = Math.max(0, f.t / f.life);
     if (f.k === 'spark') { c.globalAlpha = a; c.strokeStyle = f.col; c.lineWidth = 2; c.beginPath(); c.moveTo(f.x, f.y); c.lineTo(f.x - f.vx * 0.03, f.y - f.vy * 0.03); c.stroke(); }
+    else if (f.k === 'still' || f.k === 'ready') { const a = f.t / f.life, still = f.k === 'still'; c.globalAlpha = still ? 1 - a * 0.6 : a; c.strokeStyle = still ? '#ecebe8' : '#bfe9ff'; c.lineWidth = still ? 1.5 : 2.5; c.beginPath(); c.arc(H.pl.x, H.pl.y, still ? 18 + 80 * a : 18 + 60 * (1 - a), 0, 7); c.stroke(); }
     else if (f.k === 'ring') { c.globalAlpha = a; c.strokeStyle = '#ffb08a'; c.lineWidth = 3; c.beginPath(); c.arc(f.x, f.y, f.r * (1 - a) + 6, 0, 7); c.stroke(); }
     else if (f.k === 'slash') {
       c.globalAlpha = a; c.strokeStyle = '#bff6ff'; c.shadowColor = '#5fe0ff'; c.shadowBlur = 14; c.lineWidth = 7 * a + 2;
@@ -254,7 +255,7 @@ function drawRush(c) {
   c.restore();
   // 文字：戦闘中の文字と同じ意匠（oh_fx.js）
   // 「STILLNESS」の文字が消えるまでは出さない
-  if (typeof drawBattleText === 'function' && (H.rushHits > 0 || (H.rushMax || 0) - H.rush > 1.1)) {
+  if (typeof drawBattleText === 'function' && !(H.rushWait > 0)) {   // ためが終わったら出す
     const lz = H.pl.weapon !== 'blade';   // レーザーは照準を刻む
     const q = lz ? (H.rushHits > 0 ? { text: 'MARK ' + H.rushHits + ' / ' + rushCap(), sub: tr('終わりに一斉に撃つ'), col: '#bfe9ff' } : { text: 'MARK', sub: tr('タップで照準を刻む'), col: '#bfe9ff' })
       : H.rushHits > 0 ? { text: 'CHAIN ' + H.rushHits + ' / ' + rushCap(), sub: tr('{0} 連撃', H.rushHits), col: '#e8d9a8' } : { text: 'STRIKE', sub: tr('タップで連打'), col: '#bfe9ff' };

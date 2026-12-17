@@ -133,11 +133,11 @@ function applyVolume() { if (master) master.gain.value = SAVE.opt.vol; }
 
 // ---------- 装備の効果 ----------
 function gearStats() {
-  const g = { hp: 0, bladeK: 1, laserK: 1, rushT: 0, tapK: 1, dodgeK: 1, justHeal: 0, rushCap: 0 };
+  const g = { hp: 0, bladeK: 1, laserK: 1, rushT: 0, tapK: 1, dodgeK: 1, justHeal: 0, rushCapB: 0, rushCapG: 0 };
   for (const slot in SAVE.eq) {
     const id = SAVE.eq[slot]; if (!id || !SAVE.inv[id]) continue;
     const it = ITEM[id], lv = SAVE.inv[id].lv;
-    for (const k in it.fx) g[k] += fxAt(it.fx[k], lv);
+    for (const k in it.fx) g[k === 'rushCap' ? (it.slot === 'blade' ? 'rushCapB' : 'rushCapG') : k] += fxAt(it.fx[k], lv);   // ラッシュの回数は武器ごと
   }
   return g;
 }
