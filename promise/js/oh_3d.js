@@ -75,45 +75,8 @@ function setLimb(L, a, b) {   // a, b：three の座標
 
 // ---------- 動かない世界：床・壁・植えこみ ----------
 function r3dWorld() {
-  const T = THREE, sc = R3D.sc;
-  // 床：細い格子と、ところどころの光る線。少しつやのある白いタイル
-  const k = 0.5, tc = document.createElement('canvas'); tc.width = ARENA.w * k; tc.height = ARENA.h * k;
-  const g = tc.getContext('2d');
-  g.fillStyle = '#d4dae3'; g.fillRect(0, 0, tc.width, tc.height);
-  g.strokeStyle = 'rgba(60,70,90,.16)'; g.lineWidth = 1;
-  for (let x = 0; x <= ARENA.w; x += 80) { g.beginPath(); g.moveTo(x * k, 0); g.lineTo(x * k, tc.height); g.stroke(); }
-  for (let y = 0; y <= ARENA.h; y += 80) { g.beginPath(); g.moveTo(0, y * k); g.lineTo(tc.width, y * k); g.stroke(); }
-  g.strokeStyle = 'rgba(80,200,255,.45)'; g.lineWidth = 1.5;
-  for (let x = 100; x < ARENA.w; x += 400) { g.beginPath(); g.moveTo(x * k, 0); g.lineTo(x * k, tc.height); g.stroke(); }
-  const tex = new T.CanvasTexture(tc); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = R3D.rd.capabilities.getMaxAnisotropy();
-  const fm = new T.MeshStandardMaterial({ map: tex, roughness: 0.3, metalness: 0.05 });
-  wetFloor(fm);
-  const floor = new T.Mesh(new T.PlaneGeometry(ARENA.w, ARENA.h), fm);
-  floor.rotation.x = -Math.PI / 2; floor.position.set(ARENA.w / 2, 0, ARENA.h / 2); floor.receiveShadow = true; sc.add(floor);
-  R3D.floor = floor;
-  // 床の外（霧の中へ続く）
-  const out = new T.Mesh(new T.PlaneGeometry(9000, 9000), new T.MeshStandardMaterial({ color: 0xc6ccd6, roughness: 0.9 }));
-  out.rotation.x = -Math.PI / 2; out.position.set(ARENA.w / 2, -0.5, ARENA.h / 2); out.receiveShadow = true; sc.add(out);
-  R3D.outer = out;
-  // 壁：白いセラミックの壁。上の縁に細い赤い光
-  const WH = 70, th = 14;
-  const wall = (x, z, w, d, col) => {
-    const m = mesh(new T.BoxGeometry(w, WH, d), mat(col)); m.position.set(x, WH / 2, z); m.receiveShadow = true; sc.add(m);
-    const l = new T.Mesh(new T.BoxGeometry(w + 0.5, 1.6, d + 0.5), glow(C3.wallLine)); l.position.set(x, WH + 0.8, z); sc.add(l);
-  };
-  wall(ARENA.w / 2, -th / 2, ARENA.w + th * 2, th, C3.wallBack);
-  wall(-th / 2, ARENA.h / 2, th, ARENA.h, C3.wallSide);
-  wall(ARENA.w + th / 2, ARENA.h / 2, th, ARENA.h, C3.wallSide);
-  // 植えこみ：円柱の鉢、土、細い幹、丸い葉
-  for (let gx = 200; gx < ARENA.w; gx += 400) for (let gy = 240; gy < ARENA.h; gy += 480) {
-    const p = new T.Group(); p.position.set(gx, 0, gy);
-    const pot = mesh(new T.CylinderGeometry(34, 32, 14, 28), [mat(C3.potSide), mat(C3.pot), mat(C3.pot)]); pot.position.y = 7; pot.receiveShadow = true; p.add(pot);
-    const soil = mesh(new T.CylinderGeometry(27, 27, 1, 24), mat(C3.soil, { p: { roughness: 0.95 } }), false); soil.position.y = 14.2; p.add(soil);
-    const tr = mesh(new T.CylinderGeometry(1.6, 2.2, 48, 6), mat(C3.trunk)); tr.position.y = 38; p.add(tr);
-    const lf = mesh(new T.IcosahedronGeometry(22, 1), mat(C3.leaf, { p: { roughness: 0.8, flatShading: true } })); lf.position.y = 62; lf.scale.set(1, 0.85, 1); p.add(lf);
-    const lf2 = mesh(new T.IcosahedronGeometry(12, 1), mat(C3.leaf2, { p: { roughness: 0.8, flatShading: true } })); lf2.position.set(-7, 70, -5); p.add(lf2);
-    sc.add(p);
-  }
+  // 床・壁・建物・小物は、ステージごとに作る（oh_stage3.js）。前の白い広場は git のタグ bg-before-stage-looks に残っている
+  r3dStage(stage3Key());
 }
 
 // ---------- レオ：3頭身。黒いくせ毛、金の縁の青い外套、黒い長靴 ----------
@@ -390,6 +353,8 @@ function r3dPerf() {
 function r3dRender(sx, sy) {
   const { T, rd, sc, cam, sun } = R3D;
   r3dPerf();
+  if (R3D.stageKey !== stage3Key()) r3dStage(stage3Key());   // ステージが変わったら、背景を作りなおす
+  r3dStageTick(performance.now() / 1000);
   // カメラ：P3 と同じ。レオのうしろ上（距離 D・見下ろす角度）から、画面の上から 60% の位置にレオが映るように
   const fullH = OH * CAM_SCREEN_Y * 2, fov = 2 * Math.atan((fullH / 2) / CAM.F) * 180 / Math.PI;
   cam.fov = fov; cam.aspect = OW / fullH;

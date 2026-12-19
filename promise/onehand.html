@@ -552,6 +552,7 @@ input[type=checkbox]:checked::after{content:"";width:10px;height:10px;background
 <script src="js/oh_draw3.js"></script>
 <script src="js/oh_look.js"></script>
 <script src="js/oh_3d.js"></script>
+<script src="js/oh_stage3.js"></script>
 <script src="js/oh_fx3.js"></script>
 <script type="importmap">{ "imports": { "three": "./js/vendor/three.module.min.js" } }</script>
 <script type="module">
@@ -702,7 +703,7 @@ function beginRun(run) {
   unlockAudio(); applyVolume();
   try { if (matchMedia('(pointer:coarse)').matches && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => { })).catch(() => { }); } catch (e) { }
   gearApply();
-  ohNew(); GES.dodge = null; GES.swap = false; GES.taps = 0;
+  ohNew(); H.look = run.kind === 'stage' ? run.stage.id : 'survivor'; GES.dodge = null; GES.swap = false; GES.taps = 0;
   for (const k in GES.count) GES.count[k] = 0;
   GES.log.length = 0;
   menuHide(); $('result').hidden = true;
