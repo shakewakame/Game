@@ -432,7 +432,7 @@ function bossSlash(p, b) {
   for (let i = 0; i < 3; i++) H.fx.push({ k: 'ghost', x: lerp(ox, p.x, i / 3), y: lerp(oy, p.y, i / 3), t: 0.2, life: 0.2 });
   const f = angTo(p, b); p.face = f; p.lastAtk = H.t;
   const sa = f + (H.rushHits % 2 ? 0.5 : -0.5);
-  p.swing = 0.12; p.swingFace = sa; p.swingAt = H.t; p.swingT = MOT.blade.rush; p.swingDir = H.rushHits % 2 ? 1 : -1; SFX.slash(H.rushHits % 3);
+  p.swing = 0.12; p.swingFace = sa; p.swingAt = H.t; p.swingT = MOT.blade.rush; p.swingMo = 'l'; p.swingDir = H.rushHits % 2 ? 1 : -1; SFX.slash(H.rushHits % 3);
   H.fx.push({ k: 'slash', x: p.x, y: p.y, a: sa, t: 0.12, life: 0.12 });
   // ボスを貫く斬線：少し斜めに、ボスの反対側まで
   const L = b.r + 60, ca = f + (H.rushHits % 2 ? 0.25 : -0.25);
@@ -525,13 +525,23 @@ function teleFan(c, x, y, face, R, arc, k, lk, focus) {
   teleLine(c, 0.7, 0.8, () => { c.beginPath(); for (let i = 1; i < 8; i++) { const a = a0 + (a1 - a0) * i / 8, q1 = P3(x + Math.cos(a) * R, y + Math.sin(a) * R, 0), q2 = P3(x + Math.cos(a) * (R - 6), y + Math.sin(a) * (R - 6), 0); c.moveTo(q1.x, q1.y); c.lineTo(q2.x, q2.y); } });
 }
 function drawTeleDroid(c, e, p, focus = true) {
-  const D = FOE.droid, tgt = e.lock || p, k = clamp(1 - e.t / (e.wt || D.windup), 0, 1);
-  const step = clamp(Math.hypot(tgt.x - e.x, tgt.y - e.y) - D.reach * 0.7, 0, D.lunge);
-  const ax = e.x + Math.cos(e.face) * step, ay = e.y + Math.sin(e.face) * step, lk = !!e.lock;
-  teleFan(c, ax, ay, e.face, D.reach + 10, D.arc, k, lk, focus);
-  if (step > 8 && focus) teleLine(c, 0.7, lk ? 0.7 : 0.3, () => line3path(c, [e.x, e.y, 0], [ax, ay, 0]));
+  const A = DROID_ATK[e.atk || 'h'], k = clamp(1 - e.t / (e.wt || A.windup), 0, 1), lk = !!e.lock;
+  if (e.atk === 'v') teleStrip(c, e.x, e.y, e.face, A.reach + 6, A.w, k, lk, focus);   // 縦斬り：前へ細長い帯
+  else teleFan(c, e.x, e.y, e.face, A.reach + 10, A.arc, k, lk, focus);              // 横薙ぎ：近くを広い扇
   const q = P3(e.x, e.y, 84);
   teleDia(c, q.x, q.y, 4 * q.s, (0.5 + k * 0.5) * (focus ? 1 : 0.6), lk);
+}
+// 地面の帯：両脇の線が前へ伸びていき、lk で先が閉じて横の目盛りが刻まれる（ドロイドの縦斬り）
+function teleStrip(c, x, y, face, L, W, k, lk, focus) {
+  const fx = Math.cos(face), fy = Math.sin(face), w = W / 2, q = focus ? 1 : TELE.quiet, l = lk ? L : L * (0.2 + k * 0.8);
+  const P = (f, sd) => [x + fx * f - fy * w * sd, y + fy * f + fx * w * sd, 0];
+  c.globalAlpha = q; c.fillStyle = lk ? TELE.lockFill : TELE.soft;
+  const pts = [P(0, -1), P(L, -1), P(L, 1), P(0, 1)].map(a => P3(...a));
+  c.beginPath(); pts.forEach((o, i) => i ? c.lineTo(o.x, o.y) : c.moveTo(o.x, o.y)); c.closePath(); c.fill(); c.globalAlpha = 1;
+  for (const sd of [-1, 1]) teleLine(c, lk ? 1.3 : 0.9, (lk ? 0.95 : 0.35 + k * 0.4) * q, () => line3path(c, P(0, sd), P(l, sd)));
+  if (!lk || !focus) return;
+  teleLine(c, 1, 0.9, () => line3path(c, P(L, -1), P(L, 1)));
+  teleLine(c, 0.7, 0.75, () => { c.beginPath(); for (let f = 18; f < L; f += 18) { const a = P3(...P(f, -1)), b = P3(...P(f, 1)); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); } });
 }
 // 狙いの線：先へ行くほど消えていく。lk で目盛り。横の2本は短く薄く
 function teleRay(c, x, y, z, a, L, al, lk, ticks) {

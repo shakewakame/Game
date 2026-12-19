@@ -208,7 +208,7 @@ function aimGun(o, u) {
 // 攻撃の動き：ブレードは「構え→振り抜き→止め（余韻）→戻り」、レーザーは撃つたびの反動
 const ease = x => 1 - (1 - x) * (1 - x) * (1 - x);
 function leoMotion(p, t, bl) {
-  const m = { on: false, fwd: 0, lean: 0, twist: 0, armY: 0, raise: 0, legR: 0, legL: 0, kick: 0 };
+  const m = { on: false, fwd: 0, lean: 0, twist: 0, armY: 0, raise: 0, legR: 0, legL: 0, kick: 0, spin: 0 };
   if (bl) {
     const M = MOT.blade, s = (t - p.swingAt) / (p.swingT || M.auto);
     if (s < 0 || s >= 1 || p.dodge > 0) return m;
@@ -221,11 +221,17 @@ function leoMotion(p, t, bl) {
     m.on = true; m.armY = d * k * M.arm; m.twist = d * k * M.twist * 0.6 + d * 0.15 * env;
     m.raise = M.raise * env; m.fwd = M.lunge * env; m.lean = M.lean * env;
     m.legR = -0.35 * env; m.legL = 0.25 * env;   // 右足を前へ踏み出す
+    // 段ごとの動き：強は大きく振りかぶって深く踏み込む、突きは腕をまっすぐ前へ、回転は体ごと一周、縦振りは頭上から振り下ろす
+    const mo = p.swingMo || 'l';
+    if (mo === 'h') { m.armY *= 1.2; m.twist *= 1.35; m.raise *= 1.5; m.fwd = 12 * env; m.lean *= 1.6; m.legR *= 1.4; }
+    else if (mo === 't') { m.armY = d * 0.15 * k; m.twist = d * 0.2 * env; m.raise = 1.35 * env; m.fwd = 10 * env; m.lean = 0.2 * env; }
+    else if (mo === 's') { m.spin = -d * 6.283 * Math.min(1, s / M.hold); m.armY = d * 1.5 * env; m.raise = 0.7 * env; m.fwd = 4 * env; }
+    else if (mo === 'w') { const down = Math.max(0, k); m.armY = 0; m.twist = 0; m.raise = (2.6 - down * 1.4) * env; m.fwd = 9 * env; m.lean = (0.06 + down * 0.2) * env; }
   } else {
-    const M = MOT.laser, k = Math.max(0, 1 - (t - p.lastAtk) / M.kick);
+    const M = MOT.laser, kk = p.kickK || 1, k = Math.max(0, 1 - (t - p.lastAtk) / (M.kick * (kk > 1 ? 1.8 : 1)));
     if (p.aimT <= 0 || k <= 0) return m;
     const e = k * k;
-    m.kick = M.arm * e; m.fwd = -M.back * e; m.lean = -M.lean * e;
+    m.kick = M.arm * e * kk; m.fwd = -M.back * e * kk; m.lean = -M.lean * e * kk;   // 強い1発は、大きく跳ねる
   }
   return m;
 }
@@ -236,7 +242,8 @@ function syncLeoGltf(o, p) {
   o.visible = !(p.inv > 0 && p.dodge <= 0 && Math.floor(t * 20) % 2);
   const step = mv ? Math.sin(t * 16) : 0;
   const bl = p.weapon === 'blade', m = leoMotion(p, t, bl);
-  o.position.x += Math.cos(p.face) * m.fwd; o.position.z += Math.sin(p.face) * m.fwd;   // 踏み込み・反動で、体ごと前後へ
+  o.position.x += Math.cos(p.face) * m.fwd; o.position.z += Math.sin(p.face) * m.fwd;
+  if (m.spin) o.rotation.y += m.spin;   // 回転斬り：体ごと一周   // 踏み込み・反動で、体ごと前後へ
   turn(B['leg.R'], 'x', step * 0.6 + m.legR); turn(B['leg.L'], 'x', -step * 0.6 + m.legL);
   const fwd = mv ? (p.vx * Math.cos(p.face) + p.vy * Math.sin(p.face)) / Math.hypot(p.vx, p.vy) : 0;   // 前へ進む向きなら 1、後ろへ下がるなら -1
   turn(B.body, 'x', (p.dodge > 0 ? 0.45 : mv ? 0.12 * Math.max(0, fwd) - 0.04 * Math.max(0, -fwd) : 0) + m.lean);   // 回避中・走っているときは前へ傾く（模型の正面は +Z）
@@ -293,12 +300,16 @@ function syncDroid(o, e) {
     setLimb(u.legs[i], hip, knee); setLimb(u.shins[i], knee, foot);
   }
   // 腕：右手に棒。振りかぶり（windup）で棒を上げ、打つ（strike）で前へ
-  const st = e.st, up = st === 'windup' ? Math.min(1, 1 - e.t / (e.wt || 0.6)) : 0, hit = st === 'strike' ? 1 : 0;
+  const st = e.st, up = st === 'windup' ? Math.min(1, 1 - e.t / (e.wt || 0.6)) : 0, hit = st === 'strike' ? 1 : 0, vt = e.atk === 'v';
   const shR = V(0, 50, 8), shL = V(0, 50, -8);
-  const elR = V(2 + hit * 8, 42 + up * 14, 11), hdR = V(8 + hit * 12, 36 + up * 26, 10 - hit * 6);
+  // 縦斬り：棒を頭の上まで振り上げ、前へ振り下ろす。横薙ぎ：棒を体の横へ大きく引き、水平に払う
+  const elR = vt ? V(2 + hit * 10, 44 + up * 18 - hit * 6, 9) : V(-2 - up * 6 + hit * 10, 42 + up * 2, 12 + up * 4 - hit * 14),
+    hdR = vt ? V(6 + hit * 16, 38 + up * 34 - hit * 10, 8) : V(-4 - up * 10 + hit * 18, 40, 14 + up * 6 - hit * 22);
   const elL = V(1, 41, -10), hdL = V(walk ? Math.sin(ph) * 4 : 3, 33, -9);
   setLimb(u.arms[0], shR, elR); setLimb(u.fores[0], elR, hdR); setLimb(u.arms[1], shL, elL); setLimb(u.fores[1], elL, hdL);
-  u.rod.position.copy(hdR); u.rod.rotation.set(0, 0, hit ? -1.45 : up > 0 ? -0.25 + up * 0.6 : -0.55);
+  u.rod.position.copy(hdR);
+  if (vt) u.rod.rotation.set(0, 0, hit ? -1.5 : up > 0 ? -0.25 + up * 0.9 : -0.55);   // 振り上げ → 前へ倒す
+  else u.rod.rotation.set(up > 0 || hit ? -1.45 : 0, hit ? -0.9 : up * 0.9, up > 0 || hit ? -1.45 : -0.55);   // 横に寝かせて払う
   u.body.position.y = walk ? Math.abs(Math.sin(ph)) * 1.2 : 0;
   u.W.emissive.setHex(e.hurt > 0 ? 0xffffff : 0x000000); u.W.emissiveIntensity = e.hurt > 0 ? 0.6 : 0;
   spawnScale(o, e);

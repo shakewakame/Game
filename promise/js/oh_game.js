@@ -7,7 +7,8 @@ const WEAPON = {
   blade: { name: 'ブレード', range: 80, arc: 1.15, every: 0.42, dmg: 16, push: 14 },
   laser: { name: 'レーザー銃', range: 330, every: 0.13, dmg: 3, speed: 950 },
 };
-const DODGE = { time: 0.17, speed: 720, inv: 0.24, lag: 0.12, cool: 0.75, just: 0.14, near: 0.4, nearR: 16 };
+const DODGE = { time: 0.17, speed: 720, inv: 0.24, lag: 0.12, cool: 0.75, just: 0.05, near: 0.15, nearR: 8 };
+// ジャスト回避は「当たる本当に直前」だけ：near 0.4→0.15 秒、just 0.14→0.05 秒、nearR 16→8（旧：早めに避けてもラッシュになり、狙う意味が薄かった）
 // near：この秒数のうちに当たるはずだった攻撃を、フリックで避けたらジャスト回避。nearR：当たり判定に足す余裕（px）
 // パーツ：倒したロボットから落ちる。近づくと吸い寄せられて拾える。集めると整備室で装備を組み立てられる（oh_meta.js）
 // value：拾った1つが装備パーツいくつになるか
@@ -28,7 +29,7 @@ const RUSH = {
   laserReach: 480, // レーザー：この距離までの敵を狙う
   cap: 10,        // ラッシュ1回で攻撃できる回数（N の武器）。武器のレア度で2回ずつ増える（R 12 / SR 14 / SSR 16 / 限定 18）。使い切ると、すぐラッシュが終わる
   capPer: 2,      // 装備の「ラッシュの上限 +1」が、実際に何回ぶんか
-  cool: 9,        // ラッシュが終わってから、次のラッシュが出せるまで（秒）。そのあいだのジャスト回避は、無敵だけでラッシュにならない
+  cool: 0,        // ラッシュが終わってから、次のラッシュが出せるまで（秒。0 = なし）。判定を厳しくしたので、クールタイムはなし
   delay: 0.45,    // ラッシュの始め：止まった世界で、タップできるまでの「ため」（実際の秒）。この間はタップも自動攻撃も出ない
   tapBuf: 2,      // 間隔より速く連打した分を、いくつまで覚えておくか
   endT: 0.35,     // 終わる前の戻り（だんだん速さが戻る）
@@ -37,6 +38,34 @@ const RUSH = {
 };
 // レーザーの構え：射程に敵がいると銃を構え、向きを保ったまま動く
 // レオの攻撃の動き（見た目だけ。当たる瞬間は変えない）
+// 連続攻撃（コンボ）：武器ごとに「弱・弱・強」の段があり、一撃ごとに次までの間（gap 秒）が違う。手を止めて reset 秒たつか、武器を持ち替えると最初の段へ
+// k：ふつうの一撃の何倍か、mo：動き（l 弱 / h 強 / t 突き / s 回転 / w 縦振りの衝撃波）、arc・range：当たる扇の広さと長さ（ふつうの何倍か）、push：押し返し
+// 1回り（全段）の平均の強さは、どの武器もふつうの連打の ±10% ほどに揃えてある（強い段のぶん、弱い段を軽くしている）
+const COMBO = {
+  reset: 0.9,
+  blade: {
+    b0: [{ k: 0.8, gap: 0.34, mo: 'l' }, { k: 0.9, gap: 0.3, mo: 'l' }, { k: 1.8, gap: 0.72, mo: 'h', arc: 1.3, range: 1.15, push: 34 }],
+    b2: [{ k: 0.7, gap: 0.26, mo: 't', arc: 0.4, range: 1.3 }, { k: 0.7, gap: 0.26, mo: 't', arc: 0.4, range: 1.3 }, { k: 1.0, gap: 0.36, mo: 'l' }, { k: 1.5, gap: 0.7, mo: 'h', arc: 1.3, range: 1.15, push: 34 }],
+    b3: [{ k: 0.55, gap: 0.16, mo: 'l' }, { k: 0.55, gap: 0.32, mo: 'l' }, { k: 0.55, gap: 0.16, mo: 'l' }, { k: 0.55, gap: 0.32, mo: 'l' }, { k: 1.4, gap: 0.7, mo: 's', arc: 3.2, range: 1.05, push: 26 }],
+    b4: [{ k: 0.8, gap: 0.32, mo: 'l' }, { k: 0.9, gap: 0.3, mo: 'l' }, { k: 1.3, gap: 0.5, mo: 'h', arc: 1.3, range: 1.15, push: 30 }, { k: 1.6, gap: 0.74, mo: 'w', arc: 0.35, range: 2.2, push: 20 }],
+    x1: [{ k: 0.8, gap: 0.3, mo: 'l' }, { k: 0.8, gap: 0.3, mo: 'l' }, { k: 1.2, gap: 0.55, mo: 's', arc: 3.2, range: 1.05, push: 26 }, { k: 1.6, gap: 0.72, mo: 'w', arc: 0.35, range: 2.2, push: 20 }],
+  },
+  // 銃：k はふつうの1発の何倍か。r 弾の大きさ、sp 弾の速さ（倍）、pierce 貫通、n 同時に撃つ数（spread ラジアンの扇に広げる）
+  laser: {
+    g0: [{ k: 1, gap: 0.13 }, { k: 1, gap: 0.13 }, { k: 1, gap: 0.13 }, { k: 3.5, gap: 0.45, r: 6, heavy: 1 }],
+    g1: [{ k: 1, gap: 0.1 }, { k: 1, gap: 0.1 }, { k: 1, gap: 0.1 }, { k: 1, gap: 0.1 }, { k: 1, gap: 0.28 }],
+    g2: [{ k: 1, gap: 0.13 }, { k: 1, gap: 0.13 }, { k: 4, gap: 0.5, r: 4, sp: 1.4, pierce: 1, heavy: 1 }],
+    g3: [{ k: 1, gap: 0.13 }, { k: 1, gap: 0.13 }, { k: 1.3, gap: 0.45, n: 3, spread: 0.22, heavy: 1 }],
+    g4: [{ k: 1, gap: 0.13 }, { k: 1, gap: 0.13 }, { k: 1, gap: 0.13 }, { k: 4.5, gap: 0.55, r: 9, sp: 0.55, heavy: 1 }],
+  },
+  alias: { b1: 'b0', g0: 'g0' },   // b1（青光）は支給品と同じ型
+};
+function comboOf(weapon) {
+  const slot = weapon === 'blade' ? 'blade' : 'gun', T = COMBO[weapon === 'blade' ? 'blade' : 'laser'];
+  let id = (typeof SAVE !== 'undefined' && SAVE.eq && SAVE.eq[slot]) || (weapon === 'blade' ? 'b0' : 'g0');
+  id = COMBO.alias[id] || id;
+  return T[id] || T[weapon === 'blade' ? 'b0' : 'g0'];
+}
 const MOT = {
   blade: { auto: 0.42, rush: 0.3, strike: 0.28, hold: 0.55, twist: 0.55, arm: 1.35, raise: 0.55, lunge: 7, lean: 0.16 },
   // strike：振り抜くまで（全体の何割か）、hold：振り抜いた形で止まる所まで、twist：体のひねり、arm：腕の振り、lunge：前への踏み込み
@@ -47,9 +76,21 @@ const AIM = {
   fire: 0.14,   // 銃口と敵の向きの差がこれ以下なら撃つ
   hold: 0.45,   // 敵が射程から消えても、構えを保つ時間（秒）
 };
+// ドロイドの2つの攻撃。ワープのような踏み込みはやめ、歩いて間合いに入ってから構える（どこが斬られるか、構えた時点で決まる）
+const DROID_ATK = {
+  v: { name: '縦斬り', reach: 104, w: 30, windup: 0.72, dmg: 14 },   // 前へまっすぐ、細長く。横へ避ける
+  h: { name: '横薙ぎ', reach: 64, arc: 1.25, windup: 0.56, dmg: 11 }, // 近くを広く。後ろへ避ける
+  vRate: 0.5,   // 両方届くときに縦斬りを選ぶ割合
+};
+// レオの攻撃が、いまの攻撃の範囲に入っているか（m：余裕）
+function droidHits(e, x, y, r, m = 0) {
+  const A = DROID_ATK[e.atk || 'h'], dx = x - e.x, dy = y - e.y;
+  if (e.atk === 'v') { const f = dx * Math.cos(e.face) + dy * Math.sin(e.face), sd = -dx * Math.sin(e.face) + dy * Math.cos(e.face); return f > -r && f < A.reach + r + m && Math.abs(sd) < A.w / 2 + r + m; }
+  return Math.hypot(dx, dy) < A.reach + r + m && Math.abs(angDiff(e.face, Math.atan2(dy, dx))) < A.arc;
+}
 const FOE = {
   drone: { hp: 22, r: 14, speed: 79, keep: 230, charge: 0.78, lock: 0.3, cool: [1.6, 2.6], shotDmg: 7, shotSpeed: 235, spread: 0.24, burst: 0.4 },
-  droid: { hp: 50, r: 16, speed: 73, reach: 58, windup: 0.62, lock: 0.3, arc: 0.8, counter: 0.3, dmg: 12, cool: [0.9, 1.6], lunge: 90, combo: 0.45, feint: 0.3, feintT: 0.32, recover: 0.9, whiff: 1.4, hold: 125 },
+  droid: { hp: 50, r: 16, speed: 73, reach: 58, windup: 0.62, lock: 0.3, arc: 0.8, counter: 0.3, dmg: 12, cool: [0.9, 1.6], lunge: 0, combo: 0.45, feint: 0.3, feintT: 0.32, recover: 0.9, whiff: 1.4, hold: 125 },
   eyeFlash: 0.28,   // 攻撃の直前に目が光る時間
   openK: 1.5,       // 攻撃のあとの隙（open）に受けるダメージ（何倍か）
   droneOpen: 0.7,   // ドローン：撃ったあと、止まって冷える時間（隙）
@@ -191,7 +232,7 @@ function updatePl(dt) {
   const km = keyMove(); if (km) { mx = km.x; my = km.y; }
   if (GES.swap) {
     GES.swap = false;
-    p.weapon = p.weapon === 'blade' ? 'laser' : 'blade'; p.cd = Math.min(p.cd, 0.15); p.swapT = 0.5; H.stats.swaps++;
+    p.weapon = p.weapon === 'blade' ? 'laser' : 'blade'; p.cd = Math.min(p.cd, 0.15); p.combo = 0; p.swapT = 0.5; H.stats.swaps++;
     ohPop(p.x, p.y - 34, p.weapon === 'blade' ? 'BLADE' : 'LASER', p.weapon === 'blade' ? '#bfe9ff' : '#e8d9a8', 0.9);
     tone('triangle', p.weapon === 'blade' ? 900 : 1400, p.weapon === 'blade' ? 1500 : 800, 0.12, 0.12); buzz(12);
   }
@@ -240,21 +281,31 @@ function updatePl(dt) {
     // レーザーは、構えた銃口が敵へ向いてから撃つ（弾は構えた向きへ出る）
     if (t && p.weapon !== 'blade' && Math.abs(angDiff(p.face, angTo(p, t))) > AIM.fire) p.cd = 0.02;
     else if (t) {
-      p.cd = W.every * (H.rush > 0 ? RUSH.atkK : 1); p.lastAtk = H.t; if (p.weapon === 'blade') p.face = angTo(p, t);
+      if (H.t - p.lastAtk > COMBO.reset) p.combo = 0;   // 手が止まったら、最初の段から
+      const C = comboOf(p.weapon), st = C[(p.combo || 0) % C.length], last = (p.combo || 0) % C.length === C.length - 1;
+      p.combo = ((p.combo || 0) + 1) % C.length; p.comboStep = st;
+      p.cd = st.gap; p.lastAtk = H.t; if (p.weapon === 'blade') p.face = angTo(p, t);
       if (p.weapon === 'blade') {
-        p.swing = 0.18; p.swingFace = p.face; p.swingAt = H.t; p.swingT = MOT.blade.auto; p.swingDir = -(p.swingDir || -1); SFX.slash(0);   // 左右に交互に振る
-        H.fx.push({ k: 'slash', x: p.x, y: p.y, a: p.face, t: 0.16, life: 0.16 });
+        const arc = W.arc * (st.arc ? st.arc / W.arc : 1), R = W.range * (st.range || 1), hv = st.mo !== 'l' && st.mo !== 't';
+        const swT = { l: 0.34, t: 0.3, h: 0.62, s: 0.6, w: 0.7 }[st.mo] || MOT.blade.auto;
+        p.swing = 0.18; p.swingFace = p.face; p.swingAt = H.t; p.swingT = swT; p.swingMo = st.mo; p.swingDir = -(p.swingDir || -1);   // 左右に交互に振る
+        SFX.slash(hv ? 2 : st.mo === 't' ? 1 : 0); if (hv) H.shake = Math.max(H.shake || 0, last ? 4 : 2.5);
+        H.fx.push({ k: 'slash', x: p.x, y: p.y, a: p.face, t: hv ? 0.24 : 0.16, life: hv ? 0.24 : 0.16, arc, R, mo: st.mo, dir: p.swingDir });
         for (const e of H.enemies) {
           if (e.spawnT > 0) continue;
-          if (Math.hypot(e.x - p.x, e.y - p.y) - e.r < W.range && Math.abs(angDiff(p.face, angTo(p, e))) < W.arc) {
-            hurtFoe(e, W.dmg * GEAR.bladeK, angTo(p, e), 'blade');
-            if (e.kind !== 'boss') { e.x += Math.cos(p.face) * W.push; e.y += Math.sin(p.face) * W.push; }
+          if (Math.hypot(e.x - p.x, e.y - p.y) - e.r < R && Math.abs(angDiff(p.face, angTo(p, e))) < arc) {
+            hurtFoe(e, W.dmg * st.k * GEAR.bladeK, angTo(p, e), 'blade');
+            const pu = st.push || W.push * (st.mo === 't' ? 0.6 : 1), pa = angTo(p, e);
+            if (e.kind !== 'boss') { e.x += Math.cos(pa) * pu; e.y += Math.sin(pa) * pu; }
           }
         }
       } else {
-        const a = p.face + rr(-0.03, 0.03);
-        H.shots.push({ from: 'pl', x: p.x + Math.cos(a) * 14, y: p.y + Math.sin(a) * 14, vx: Math.cos(a) * W.speed, vy: Math.sin(a) * W.speed, r: 3, t: 0.5, dmg: W.dmg * GEAR.laserK });
-        SFX.laser();
+        const n = st.n || 1;
+        for (let i = 0; i < n; i++) {
+          const a = p.face + (n > 1 ? (i - (n - 1) / 2) * st.spread : rr(-0.03, 0.03)), sp = W.speed * (st.sp || 1);
+          H.shots.push({ from: 'pl', x: p.x + Math.cos(a) * 14, y: p.y + Math.sin(a) * 14, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: st.r || 3, t: 0.5 / (st.sp || 1) * (st.sp < 1 ? 0.9 : 1), dmg: W.dmg * st.k * GEAR.laserK, pierce: st.pierce ? [] : null, big: st.r || 0 });
+        }
+        p.kickK = st.heavy ? 2.4 : 1; SFX.laser(); if (st.heavy) { H.shake = Math.max(H.shake || 0, 2); SFX.laser(); }
       }
     } else p.cd = 0.05;
   }
@@ -317,7 +368,7 @@ function hurtFoe(e, dmg, ang, weapon, rush = false) {
   }
   // 近接警戒：斬られたドロイドが、すばやく反撃する
   if (!rush && weapon === 'blade' && OEDEN.is('blade') && e.kind === 'droid' && !(e.open > 0) && (e.st === 'walk' || e.st === 'recover') && rnd() < 0.45) {
-    e.st = 'windup'; e.t = e.wt = FOE.droid.counter; e.counter = true; eyeOn(e);
+    e.st = 'windup'; e.t = e.wt = FOE.droid.counter; e.counter = true; e.atk = 'h'; e.lock = null; eyeOn(e);
   }
 }
 
@@ -402,38 +453,36 @@ function updateFoe(e, dt) {
         const out = dp < D.hold ? -1 : 0;
         e.x += (-Math.sin(ang) * e.orbit * 0.6 + Math.cos(ang) * out) * D.speed * dt; e.y += (Math.cos(ang) * e.orbit * 0.6 + Math.sin(ang) * out) * D.speed * dt;
       }
-      else if (dp > D.reach - 6) { e.x += Math.cos(ang) * D.speed * fast * dt; e.y += Math.sin(ang) * D.speed * fast * dt; }
+      else if (dp > (e.want === 'v' ? DROID_ATK.v.reach - 20 : DROID_ATK.h.reach - 14)) { e.x += Math.cos(ang) * D.speed * fast * dt; e.y += Math.sin(ang) * D.speed * fast * dt; }
       inArena(e, e.r);
       if (e.t <= 0 && e.st === 'recover') { e.st = 'walk'; e.t = rr(...D.cool); }
       // 少し離れていても、踏み込み斬りで届く
-      else if (e.t <= 0 && dp < D.reach + D.lunge && !p.dead && mayAttack()) {
-        e.st = 'windup'; e.t = D.windup * teleK(); e.counter = false; e.combo = 0; e.lock = null; eyeOn(e);
+      else if (e.t <= 0 && dp < DROID_ATK.v.reach - 8 && !p.dead && mayAttack() && (e.want = e.want || (rnd() < DROID_ATK.vRate ? 'v' : 'h')) && (e.want === 'v' || dp < DROID_ATK.h.reach - 8)) {
+        // 選んだ攻撃が届く所まで歩いてから構える（横薙ぎを選んだら、近づくまで構えない）
+        e.atk = e.want; e.want = null;
+        e.st = 'windup'; e.t = DROID_ATK[e.atk].windup * teleK(); e.counter = false; e.combo = 0; e.lock = null; eyeOn(e);
         // 回避先予測：回避が多い相手には、ときどき斬るタイミングをずらす（早めの回避を空振りさせる）
         e.feint = OEDEN.is('evade') && rnd() < D.feint; if (e.feint) e.t += D.feintT; e.wt = e.t;
       }
     } else if (e.st === 'windup') {
       e.t -= dt;
-      if (e.feint && e.t <= D.windup * teleK() * 0.75) { e.feint = false; eyeOn(e, 0.8); }   // ずらした分のあとで、もう一度目が光る
+      if (e.feint && e.t <= DROID_ATK[e.atk || 'h'].windup * teleK() * 0.75) { e.feint = false; eyeOn(e, 0.8); }   // ずらした分のあとで、もう一度目が光る
       // 斬る直前（lock 秒前）に、向きと踏み込む先を固める。そこから横やうしろへ動けば、移動だけでかわせる
       if (e.t > D.lock * teleK()) e.face = ang;
       else if (!e.lock) e.lock = { x: p.x, y: p.y };
       if (e.t <= 0) {
-        // 踏み込み：固めた位置へ、届かない分だけ前へ跳ぶ
-        const lk = e.lock || p, step = clamp(Math.hypot(lk.x - e.x, lk.y - e.y) - D.reach * 0.7, 0, D.lunge);
-        e.x += Math.cos(e.face) * step; e.y += Math.sin(e.face) * step; inArena(e, e.r);
-        if (step > 8) H.fx.push({ k: 'ring', x: e.x, y: e.y, r: 24, t: 0.2, life: 0.2 });
-        const d2 = Math.hypot(p.x - e.x, p.y - e.y);
+        // その場で斬る（踏み込みのワープはなし）
         e.st = 'strike'; e.t = 0.12;
-        H.fx.push({ k: 'arc', x: e.x, y: e.y, a: e.face, t: 0.18, life: 0.18 });
-        e.whiff = !(d2 < D.reach + p.r && Math.abs(angDiff(e.face, angTo(e, p))) < D.arc);
-        if (!e.whiff) hitPl(D.dmg, e.face);
+        H.fx.push({ k: 'arc', x: e.x, y: e.y, a: e.face, atk: e.atk || 'h', t: 0.18, life: 0.18 });
+        e.whiff = !droidHits(e, p.x, p.y, p.r);
+        if (!e.whiff) hitPl(DROID_ATK[e.atk || 'h'].dmg, e.face);
       }
     } else if (e.st === 'strike') {
       e.t -= dt;
       if (e.t <= 0) {
         // 二段斬り：ときどき、すぐもう一度斬る
         // 二段目は、一段目が当たったときだけ（空振りさせれば、続けて斬られない）
-        if (e.combo === 0 && !e.counter && !e.whiff && rnd() < D.combo) { e.combo = 1; e.st = 'windup'; e.t = e.wt = 0.3 * teleK(); e.lock = null; e.feint = false; eyeOn(e, 0.8); }
+        if (e.combo === 0 && !e.counter && !e.whiff && rnd() < D.combo) { e.combo = 1; e.atk = e.atk === 'v' ? 'h' : 'v'; e.st = 'windup'; e.t = e.wt = 0.36 * teleK(); e.lock = null; e.feint = false; eyeOn(e, 0.8); }   // 二段目は、もう一方の斬り方
         else {
           // 攻撃のあとの隙（open）：空振りすると、長くよろける。誘って空振りさせ、隙を斬る
           e.st = 'recover'; e.t = e.whiff ? D.whiff : D.recover; e.open = e.t;
@@ -464,7 +513,10 @@ function updateShots(dt, rdt = dt) {
           e.sideCd = 1.4;
           if (rnd() < 0.45) { const a = Math.atan2(s.vy, s.vx) + (rnd() < 0.5 ? 1 : -1) * Math.PI / 2; e.sx = Math.cos(a); e.sy = Math.sin(a); e.side = 0.16; ohPop(e.x, e.y - 26, 'EVADED', '#d8c79a', 0.6); }
         }
-        if (d < s.r + e.r) { hurtFoe(e, s.dmg, Math.atan2(s.vy, s.vx), 'laser'); s.t = 0; break; }
+        if (d < s.r + e.r) {
+          if (s.pierce) { if (s.pierce.includes(e)) continue; s.pierce.push(e); hurtFoe(e, s.dmg, Math.atan2(s.vy, s.vx), 'laser'); continue; }   // 貫通弾：同じ敵には1度だけ
+          hurtFoe(e, s.dmg, Math.atan2(s.vy, s.vx), 'laser'); s.t = 0; break;
+        }
       }
     }
   }
@@ -500,7 +552,7 @@ function justNear(p) {
     if (e.kind === 'boss') { if (bossJust(e, p, T)) return true; continue; }
     const d = Math.hypot(p.x - e.x, p.y - e.y), ad = Math.abs(angDiff(e.face, angTo(e, p)));
     // ドロイド：斬る直前で、レオが斬られる範囲（踏み込みを含む）にいる
-    if (e.kind === 'droid' && e.st === 'windup' && e.t < T && d < FOE.droid.reach + FOE.droid.lunge + OP.r && ad < 1.1) return true;
+    if (e.kind === 'droid' && e.st === 'windup' && e.t < T && droidHits(e, p.x, p.y, OP.r, 6)) return true;
     // ドローン：撃つ直前で、狙いがレオに向いている
     if (e.kind === 'drone' && e.st === 'charge' && e.t < T && d < 520 && ad < FOE.drone.spread + 0.15) return true;
   }
@@ -574,7 +626,7 @@ function rushTap(p) {
       p.x += Math.cos(a) * d; p.y += Math.sin(a) * d; inArena(p, OP.r);
     }
     const sa = a + (H.rushHits % 2 ? 0.5 : -0.5);   // 左右から交互に斬る
-    p.swing = 0.12; p.swingFace = sa; p.swingAt = H.t; p.swingT = MOT.blade.rush; p.swingDir = H.rushHits % 2 ? 1 : -1; SFX.slash(H.rushHits % 3);
+    p.swing = 0.12; p.swingFace = sa; p.swingAt = H.t; p.swingT = MOT.blade.rush; p.swingMo = 'l'; p.swingDir = H.rushHits % 2 ? 1 : -1; SFX.slash(H.rushHits % 3);
     H.fx.push({ k: 'slash', x: p.x, y: p.y, a: sa, t: 0.12, life: 0.12 });
     for (const e of H.enemies) {
       if (e.spawnT > 0) continue;

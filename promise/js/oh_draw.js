@@ -59,11 +59,10 @@ function ohDraw() {
       c.stroke(); c.setLineDash([]);
     }
     if (e.kind === 'droid' && e.st === 'windup') {
-      const k = 1 - e.t / (e.counter ? FOE.droid.counter : FOE.droid.windup);
+      const A = DROID_ATK[e.atk || 'h'], k = clamp(1 - e.t / (e.wt || A.windup), 0, 1);
       c.fillStyle = `rgba(255,40,60,${0.12 + k * 0.25})`;
-      const step = clamp(Math.hypot(H.pl.x - e.x, H.pl.y - e.y) - FOE.droid.reach * 0.7, 0, FOE.droid.lunge);
-      const ax = e.x + Math.cos(e.face) * step, ay = e.y + Math.sin(e.face) * step;
-      c.beginPath(); c.moveTo(ax, ay); c.arc(ax, ay, FOE.droid.reach + 10, e.face - 1.0, e.face + 1.0); c.closePath(); c.fill();
+      if (e.atk === 'v') { c.save(); c.translate(e.x, e.y); c.rotate(e.face); c.fillRect(0, -A.w / 2, A.reach + 6, A.w); c.restore(); }
+      else { c.beginPath(); c.moveTo(e.x, e.y); c.arc(e.x, e.y, A.reach + 10, e.face - A.arc, e.face + A.arc); c.closePath(); c.fill(); }
     }
   }
   // 影
@@ -90,9 +89,9 @@ function ohDraw() {
     else if (f.k === 'ring') { c.globalAlpha = a; c.strokeStyle = '#ffb08a'; c.lineWidth = 3; c.beginPath(); c.arc(f.x, f.y, f.r * (1 - a) + 6, 0, 7); c.stroke(); }
     else if (f.k === 'slash') {
       c.globalAlpha = a; c.strokeStyle = '#bff6ff'; c.shadowColor = '#5fe0ff'; c.shadowBlur = 14; c.lineWidth = 7 * a + 2;
-      c.beginPath(); c.arc(f.x, f.y, WEAPON.blade.range - 18, f.a - WEAPON.blade.arc, f.a - WEAPON.blade.arc + (WEAPON.blade.arc * 2) * Math.min(1, (1 - a) * 1.6 + 0.2)); c.stroke(); c.shadowBlur = 0;
+      const A = Math.min(f.arc || WEAPON.blade.arc, 3.14), R = (f.R || WEAPON.blade.range) - 18, g = Math.min(1, (1 - a) * 1.6 + 0.2); c.beginPath(); if (f.mo === 't') { c.moveTo(f.x, f.y); c.lineTo(f.x + Math.cos(f.a) * R * g, f.y + Math.sin(f.a) * R * g); } else if (f.mo === 's') c.arc(f.x, f.y, R, f.a, f.a + 6.28 * g); else if (f.mo === 'w') c.arc(f.x, f.y, R * g, f.a - A, f.a + A); else c.arc(f.x, f.y, R, f.a - A, f.a - A + A * 2 * g); c.stroke(); c.shadowBlur = 0;
     } else if (f.k === 'bossArc') { c.globalAlpha = a; c.strokeStyle = '#ff3b4e'; c.lineWidth = 10 * a + 2; c.beginPath(); c.arc(f.x, f.y, BOSS.sweep.reach, f.a - BOSS.sweep.arc, f.a + BOSS.sweep.arc); c.stroke();
-    } else if (f.k === 'arc') { c.globalAlpha = a; c.strokeStyle = '#ff4b5a'; c.lineWidth = 6; c.beginPath(); c.arc(f.x, f.y, FOE.droid.reach, f.a - 1, f.a + 1); c.stroke(); }
+    } else if (f.k === 'arc') { c.globalAlpha = a; c.strokeStyle = '#ff4b5a'; c.lineWidth = 6; c.beginPath(); if (f.atk === 'v') { c.moveTo(f.x, f.y); c.lineTo(f.x + Math.cos(f.a) * DROID_ATK.v.reach, f.y + Math.sin(f.a) * DROID_ATK.v.reach); } else c.arc(f.x, f.y, DROID_ATK.h.reach, f.a - DROID_ATK.h.arc, f.a + DROID_ATK.h.arc); c.stroke(); }
     c.globalAlpha = 1;
   }
   // エデンの構えの名前

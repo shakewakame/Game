@@ -164,9 +164,9 @@ function ohDraw3() {
     const pl = s.from === 'pl', z = pl ? 17 : 30, tl = pl ? 0.025 : 0.035, col = pl ? '#7fe8ff' : '#ff3b4e';
     c.strokeStyle = 'rgba(20,26,40,.18)'; c.lineWidth = 3; line3(c, [s.x - s.vx * tl, s.y - s.vy * tl, 0], [s.x, s.y, 0]);
     c.save(); c.shadowColor = col; c.shadowBlur = 10; c.strokeStyle = col; c.lineCap = 'round';
-    const q = P3(s.x, s.y, z); c.lineWidth = (pl ? 3 : 7) * q.s;
+    const q = P3(s.x, s.y, z); c.lineWidth = (pl ? 3 + (s.big ? s.big * 0.9 : 0) : 7) * q.s;
     line3(c, [s.x - s.vx * tl, s.y - s.vy * tl, z], [s.x, s.y, z]);
-    c.fillStyle = '#fff'; c.beginPath(); c.arc(q.x, q.y, (pl ? 1.5 : 3) * q.s, 0, 7); c.fill(); c.restore();
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(q.x, q.y, (pl ? 1.5 + (s.big || 0) * 0.5 : 3) * q.s, 0, 7); c.fill(); c.restore();
   }
   // 演出
   for (const f of H.fx) {
@@ -176,13 +176,19 @@ function ohDraw3() {
       c.globalAlpha = a; c.strokeStyle = f.col; c.lineWidth = 2; c.beginPath(); c.moveTo(q.x, q.y); c.lineTo(r.x, r.y); c.stroke();
     } else if (f.k === 'slash') {
       c.globalAlpha = a; c.strokeStyle = '#bff6ff'; c.shadowColor = '#5fe0ff'; c.shadowBlur = 14; c.lineWidth = (7 * a + 2) * P3(f.x, f.y).s;
-      const A = WEAPON.blade.arc;
-      pathCircle(c, f.x, f.y, 16, WEAPON.blade.range - 18, f.a - A, f.a - A + A * 2 * Math.min(1, (1 - a) * 1.6 + 0.2)); c.stroke(); c.shadowBlur = 0;
+      const A = Math.min(f.arc || WEAPON.blade.arc, 3.14), R = (f.R || WEAPON.blade.range) - 18, gr = Math.min(1, (1 - a) * 1.6 + 0.2);
+      if (f.mo === 't') { const fx = Math.cos(f.a), fy = Math.sin(f.a); line3(c, [f.x + fx * 14, f.y + fy * 14, 14], [f.x + fx * (14 + R * gr), f.y + fy * (14 + R * gr), 14]); }   // 突き：まっすぐ一本
+      else if (f.mo === 'w') { pathCircle(c, f.x, f.y, 16, R * gr, f.a - A, f.a + A); c.stroke(); c.lineWidth *= 0.5; pathCircle(c, f.x, f.y, 16, R * 0.45, f.a - 0.9, f.a + 0.9); c.stroke(); }   // 衝撃波：前へ走る弧
+      else if (f.mo === 's') { pathCircle(c, f.x, f.y, 16, R, f.a, f.a + 6.28 * gr); c.stroke(); }   // 回転：ぐるりと一周
+      else { const d = f.dir || 1, a0 = d > 0 ? f.a - A : f.a + A; pathCircle(c, f.x, f.y, 16, R, Math.min(a0, a0 + d * A * 2 * gr), Math.max(a0, a0 + d * A * 2 * gr)); c.stroke(); }
+      c.shadowBlur = 0;
     } else if (f.k === 'bossArc') {
       c.globalAlpha = a; c.strokeStyle = 'rgba(170,45,60,.9)'; c.shadowColor = 'rgba(255,255,255,.6)'; c.shadowBlur = 6; c.lineWidth = 6 * a + 1.5;
       pathCircle(c, f.x, f.y, 30, BOSS.sweep.reach, f.a - BOSS.sweep.arc, f.a + BOSS.sweep.arc); c.stroke(); c.shadowBlur = 0;
     } else if (f.k === 'arc') {
-      c.globalAlpha = a; c.strokeStyle = 'rgba(170,45,60,.85)'; c.lineWidth = 3; pathCircle(c, f.x, f.y, 18, FOE.droid.reach, f.a - 1, f.a + 1); c.stroke();
+      c.globalAlpha = a; c.strokeStyle = 'rgba(170,45,60,.85)'; c.lineWidth = 3;
+      if (f.atk === 'v') { const L = DROID_ATK.v.reach, fx = Math.cos(f.a), fy = Math.sin(f.a); line3(c, [f.x + fx * 14, f.y + fy * 14, 0], [f.x + fx * L, f.y + fy * L, 0]); }   // 縦斬り：前へ一本の線
+      else { pathCircle(c, f.x, f.y, 18, DROID_ATK.h.reach, f.a - DROID_ATK.h.arc, f.a + DROID_ATK.h.arc); c.stroke(); }
     } else drawFx3(c, f, a);   // 撃破の光・破片・粒、取得の幾何学（oh_fx.js）
     c.globalAlpha = 1;
   }
