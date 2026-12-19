@@ -205,22 +205,49 @@ function aimGun(o, u) {
   const pw = g.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(want);
   g.quaternion.slerp(pw, u.aimK);
 }   // 構えの腕の角度（x 軸。負で前へ上がる）
+// 攻撃の動き：ブレードは「構え→振り抜き→止め（余韻）→戻り」、レーザーは撃つたびの反動
+const ease = x => 1 - (1 - x) * (1 - x) * (1 - x);
+function leoMotion(p, t, bl) {
+  const m = { on: false, fwd: 0, lean: 0, twist: 0, armY: 0, raise: 0, legR: 0, legL: 0, kick: 0 };
+  if (bl) {
+    const M = MOT.blade, s = (t - p.swingAt) / (p.swingT || M.auto);
+    if (s < 0 || s >= 1 || p.dodge > 0) return m;
+    const d = p.swingDir || 1;
+    // k：-1（振りかぶり）→ +1（振り抜き）→ 0（戻る）。env：踏み込みと前傾の強さ
+    let k, env;
+    if (s < M.strike) { const x = ease(s / M.strike); k = -1 + 2 * x; env = x; }
+    else if (s < M.hold) { k = 1 + 0.08 * (s - M.strike) / (M.hold - M.strike); env = 1; }   // 振り抜いた形のまま、ほんの少し流れる
+    else { const x = (s - M.hold) / (1 - M.hold), e2 = x * x * (3 - 2 * x); k = 1.08 * (1 - e2); env = 1 - e2; }
+    m.on = true; m.armY = d * k * M.arm; m.twist = d * k * M.twist * 0.6 + d * 0.15 * env;
+    m.raise = M.raise * env; m.fwd = M.lunge * env; m.lean = M.lean * env;
+    m.legR = -0.35 * env; m.legL = 0.25 * env;   // 右足を前へ踏み出す
+  } else {
+    const M = MOT.laser, k = Math.max(0, 1 - (t - p.lastAtk) / M.kick);
+    if (p.aimT <= 0 || k <= 0) return m;
+    const e = k * k;
+    m.kick = M.arm * e; m.fwd = -M.back * e; m.lean = -M.lean * e;
+  }
+  return m;
+}
 function syncLeoGltf(o, p) {
   const u = o.u, B = u.bones, mv = Math.hypot(p.vx, p.vy) > 20, t = H.t;
   o.position.set(p.x, 0, p.y); o.rotation.y = -p.face;
   if (u.gun && !u.gun0) { u.aimK = 0; aimGun(o, u); }   // まだ骨をまわす前に、銃のもとの向きを覚える
   o.visible = !(p.inv > 0 && p.dodge <= 0 && Math.floor(t * 20) % 2);
   const step = mv ? Math.sin(t * 16) : 0;
-  turn(B['leg.R'], 'x', step * 0.6); turn(B['leg.L'], 'x', -step * 0.6);
+  const bl = p.weapon === 'blade', m = leoMotion(p, t, bl);
+  o.position.x += Math.cos(p.face) * m.fwd; o.position.z += Math.sin(p.face) * m.fwd;   // 踏み込み・反動で、体ごと前後へ
+  turn(B['leg.R'], 'x', step * 0.6 + m.legR); turn(B['leg.L'], 'x', -step * 0.6 + m.legL);
   const fwd = mv ? (p.vx * Math.cos(p.face) + p.vy * Math.sin(p.face)) / Math.hypot(p.vx, p.vy) : 0;   // 前へ進む向きなら 1、後ろへ下がるなら -1
-  turn(B.body, 'x', p.dodge > 0 ? 0.45 : mv ? 0.12 * Math.max(0, fwd) - 0.04 * Math.max(0, -fwd) : 0);   // 回避中・走っているときは前へ傾く（模型の正面は +Z）
+  turn(B.body, 'x', (p.dodge > 0 ? 0.45 : mv ? 0.12 * Math.max(0, fwd) - 0.04 * Math.max(0, -fwd) : 0) + m.lean);   // 回避中・走っているときは前へ傾く（模型の正面は +Z）
+  if (m.twist) B.body.o.quaternion.premultiply(_q().setFromAxisAngle(_ax.y, m.twist));   // 斬るときの体のひねり
   if (B.root) B.root.o.position.y = B.root.p.y + (mv ? Math.abs(Math.sin(t * 16)) * 0.028 : Math.sin(t * 2.4) * 0.008);
   turn(B.head, 'x', Math.sin(t * 1.3) * 0.04);
-  const bl = p.weapon === 'blade'; if (u.blade) u.blade.visible = bl; if (u.gun) u.gun.visible = !bl;
+  if (u.blade) u.blade.visible = bl; if (u.gun) u.gun.visible = !bl;
   // レーザーの構え：右腕を前へまっすぐ上げ、左手を添える。撃つたびに少し跳ねる
-  const aim = !bl && p.aimT > 0, kick = aim ? Math.max(0, 1 - (t - p.lastAtk) / 0.08) * 0.12 : 0;
+  const aim = !bl && p.aimT > 0, kick = aim ? m.kick : 0;
   u.aimK = (u.aimK || 0) + ((aim ? 1 : 0) - (u.aimK || 0)) * 0.3;
-  if (bl && p.swing > 0) { const k = 1 - p.swing / 0.12; turn(B['arm.R'], 'y', (p.swingFace - p.face < 0 ? -1 : 1) * (1.2 - k * 2.4)); }
+  if (bl && m.on) { turn(B['arm.R'], 'y', m.armY); B['arm.R'].o.quaternion.premultiply(_q().setFromAxisAngle(_ax.x, -m.raise)); }
   else turn(B['arm.R'], 'x', (mv ? -step * 0.4 : 0) * (1 - u.aimK) + (POSE.aimR + kick) * u.aimK);
   turn(B['arm.L'], 'x', (mv ? step * 0.5 : 0) * (1 - u.aimK) + POSE.aimL * u.aimK);
   // 腕を上げても、銃口は水平のまま（敵へ向く）

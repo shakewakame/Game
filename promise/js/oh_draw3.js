@@ -117,6 +117,12 @@ function ohDraw3() {
       c.strokeStyle = 'rgba(20,28,40,.25)'; c.lineWidth = 3; pathCircle(c, p.x, p.y, 0, R); c.stroke();
       c.strokeStyle = 'rgba(242,245,248,.55)'; c.lineWidth = 1.2; pathCircle(c, p.x, p.y, 0, R); c.stroke();
     }
+    // ラッシュの冷え：外側の細い水色の輪が、時計回りに満ちていく（満ちたらラッシュが出せる）
+    if (rushCooling() && H.rush <= 0) {
+      const k = 1 - (H.rushNext - H.t) / RUSH.cool;
+      c.strokeStyle = 'rgba(20,28,40,.3)'; c.lineWidth = 2.5; pathCircle(c, p.x, p.y, 0, R + 6); c.stroke();
+      c.strokeStyle = 'rgba(143,230,255,.85)'; c.lineWidth = 1.4; pathCircle(c, p.x, p.y, 0, R + 6, a0, a0 + Math.PI * 2 * k); c.stroke();
+    }
     if (p.readyT > 0) {
       const k = p.readyT / 0.35;
       c.globalAlpha = k; c.strokeStyle = 'rgba(20,28,40,.35)'; c.lineWidth = 3.5; pathCircle(c, p.x, p.y, 0, R + (1 - k) * 14); c.stroke();

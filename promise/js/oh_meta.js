@@ -48,7 +48,7 @@ const FX_NAME = {
   hp: ['体力', v => `+${Math.round(v)}`],
   rushT: ['ラッシュの時間', v => `+${v.toFixed(1)}${tr('秒')}`],
   tapK: ['ラッシュの攻撃', v => `+${Math.round(v * 100)}%`],
-  rushCap: ['ラッシュの上限', v => `+${Math.floor(v)}${tr('回')}`],   // 武器だけにつく。レベルで少し増える（小数は切り捨て）
+  rushCap: ['ラッシュの上限', v => `+${Math.floor(v) * RUSH.capPer}${tr('回')}`],   // 武器だけにつく。レベルで少し増える（小数は切り捨て）
   dodgeK: ['回避の準備時間', v => `${Math.round(v * 100)}%`],
   justHeal: ['ジャスト回避で回復', v => `+${(Math.round(v * 10) / 10)}`],
 };

@@ -327,7 +327,7 @@ function laserMark(p) {
 function laserRelease(p, list) {
   list.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
   // 取りこぼさない：印を「倒すのに要る数」へ配り直す。多すぎる印は、足りない敵と、印のない近くの敵へまわす
-  const per = MARK.perMark * GEAR.laserK * GEAR.tapK, need = e => Math.max(1, Math.ceil(e.hp / per));
+  const need = e => Math.max(1, Math.ceil(e.hp / rushTapDmg(e)));   // 敵ごとに、倒すのに要る照準の数
   let pool = 0;
   for (const e of list) if (e.kind !== 'boss' && e.marks > need(e)) { pool += e.marks - need(e); e.marks = need(e); }
   if (pool > 0) {
@@ -374,7 +374,7 @@ function updateBullets(rdt) {
       const e = f.tgt; f.t = 0;
       H.fx.push({ k: 'kflash', x: e.x, y: e.y, z: 30, r: 30, t: 0.14, life: 0.14 });
       for (let j = 0; j < 3; j++) H.fx.push({ k: 'dust', x: e.x, y: e.y, z: 26, vx: f.bx * 160 + rr(-90, 90), vy: f.by * 160 + rr(-90, 90), vz: rr(40, 140), g: 300, rot: 0, vr: 0, t: 0.35, life: 0.35 });
-      hurtFoe(e, MARK.perMark * GEAR.laserK * GEAR.tapK, Math.atan2(f.by, f.bx), 'laser', true);
+      hurtFoe(e, rushTapDmg(e), Math.atan2(f.by, f.bx), 'laser', true);
       tone('triangle', 2200, 1500, 0.08, 0.05); H.shake = Math.max(H.shake, 2.5);
     }
   }
@@ -432,12 +432,12 @@ function bossSlash(p, b) {
   for (let i = 0; i < 3; i++) H.fx.push({ k: 'ghost', x: lerp(ox, p.x, i / 3), y: lerp(oy, p.y, i / 3), t: 0.2, life: 0.2 });
   const f = angTo(p, b); p.face = f; p.lastAtk = H.t;
   const sa = f + (H.rushHits % 2 ? 0.5 : -0.5);
-  p.swing = 0.12; p.swingFace = sa; SFX.slash(H.rushHits % 3);
+  p.swing = 0.12; p.swingFace = sa; p.swingAt = H.t; p.swingT = MOT.blade.rush; p.swingDir = H.rushHits % 2 ? 1 : -1; SFX.slash(H.rushHits % 3);
   H.fx.push({ k: 'slash', x: p.x, y: p.y, a: sa, t: 0.12, life: 0.12 });
   // ボスを貫く斬線：少し斜めに、ボスの反対側まで
   const L = b.r + 60, ca = f + (H.rushHits % 2 ? 0.25 : -0.25);
   H.fx.push({ k: 'bcut', x1: b.x - Math.cos(ca) * L, y1: b.y - Math.sin(ca) * L, x2: b.x + Math.cos(ca) * L, y2: b.y + Math.sin(ca) * L, x: b.x, y: b.y, t: 0.35, life: 0.35 });
-  hurtFoe(b, W.dmg * GEAR.bladeK * RUSH.tapDmg * GEAR.tapK * RUSH.bossBlade, f, 'blade', true);
+  hurtFoe(b, W.dmg * GEAR.bladeK * RUSH.bossTap * GEAR.tapK * RUSH.bossBlade, f, 'blade', true);
   H.shake = Math.max(H.shake, 3);
 }
 function drawBossCut(c, f, a) {

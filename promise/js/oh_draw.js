@@ -155,6 +155,10 @@ function drawLeoTop(c, p) {
     c.strokeStyle = 'rgba(111,216,255,.6)'; c.lineWidth = 2.5;
     c.beginPath(); c.arc(0, 0, 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - p.dodgeCd / (p.dodgeMax || DODGE.cool + DODGE.time))); c.stroke();
   }
+  if (rushCooling() && H.rush <= 0) {   // ラッシュの冷え（外側の細い輪）
+    c.strokeStyle = 'rgba(143,230,255,.7)'; c.lineWidth = 1.2;
+    c.beginPath(); c.arc(0, 0, 26, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - (H.rushNext - H.t) / RUSH.cool)); c.stroke();
+  }
   const f = p.face;
   // 武器
   if (p.weapon === 'blade') {
