@@ -159,9 +159,15 @@ function ohDraw3() {
   }
 
   // 弾（宙に浮いている）
+  { const p = H.pl, G = p.weapon !== 'blade' && typeof gunOf === 'function' ? gunOf() : null;
+    if (G && G.type === 'charge' && p.chg > 0) {   // チャージ型：銃口のあたりに光がたまっていく。満ちると強く光る
+      const k = Math.min(1, p.chg / G.full), q = P3(p.x + Math.cos(p.face) * 18, p.y + Math.sin(p.face) * 18, 20);
+      c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, (4 + 10 * k) * q.s);
+      g.addColorStop(0, `rgba(255,255,255,${0.3 + 0.6 * k})`); g.addColorStop(1, 'rgba(140,200,255,0)'); c.fillStyle = g; c.beginPath(); c.arc(q.x, q.y, (4 + 10 * k) * q.s, 0, 7); c.fill(); c.restore();
+    } }
   for (const s of H.shots) {
     if (s.from === 'en') { drawFoeShot(c, s); continue; }   // 敵の弾：予兆と同じ、静かなくすんだ紅の線（oh_fx.js）
-    const pl = s.from === 'pl', z = pl ? 17 : 30, tl = pl ? 0.025 : 0.035, col = pl ? '#7fe8ff' : '#ff3b4e';
+    const pl = s.from === 'pl', z = pl ? 17 : 30, tl = pl ? 0.025 : 0.035, col = pl ? (s.gun === 'shock' ? '#cfe4ff' : s.gun === 'power' ? '#a8f0ff' : '#7fe8ff') : '#ff3b4e';
     c.strokeStyle = 'rgba(20,26,40,.18)'; c.lineWidth = 3; line3(c, [s.x - s.vx * tl, s.y - s.vy * tl, 0], [s.x, s.y, 0]);
     c.save(); c.shadowColor = col; c.shadowBlur = 10; c.strokeStyle = col; c.lineCap = 'round';
     const q = P3(s.x, s.y, z); c.lineWidth = (pl ? 3 + (s.big ? s.big * 0.9 : 0) : 7) * q.s;
@@ -182,6 +188,12 @@ function ohDraw3() {
       else if (f.mo === 's') { pathCircle(c, f.x, f.y, 16, R, f.a, f.a + 6.28 * gr); c.stroke(); }   // 回転：ぐるりと一周
       else { const d = f.dir || 1, a0 = d > 0 ? f.a - A : f.a + A; pathCircle(c, f.x, f.y, 16, R, Math.min(a0, a0 + d * A * 2 * gr), Math.max(a0, a0 + d * A * 2 * gr)); c.stroke(); }
       c.shadowBlur = 0;
+    } else if (f.k === 'zap') {   // 電撃：敵から敵へ、ぎざぎざの細い光
+      c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = a; c.strokeStyle = '#d6ecff'; c.shadowColor = '#8fd0ff'; c.shadowBlur = 10; c.lineWidth = 2;
+      c.beginPath(); const N = 6;
+      for (let i = 0; i <= N; i++) { const u = i / N, j = i && i < N ? Math.sin(f.seed + i * 7.3 + H.t * 60) * 9 : 0, dx = f.x2 - f.x, dy = f.y2 - f.y, L = Math.hypot(dx, dy) || 1;
+        const q = P3(f.x + dx * u - dy / L * j, f.y + dy * u + dx / L * j, 24); i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y); }
+      c.stroke(); c.restore();
     } else if (f.k === 'bossArc') {
       c.globalAlpha = a; c.strokeStyle = 'rgba(170,45,60,.9)'; c.shadowColor = 'rgba(255,255,255,.6)'; c.shadowBlur = 6; c.lineWidth = 6 * a + 1.5;
       pathCircle(c, f.x, f.y, 30, BOSS.sweep.reach, f.a - BOSS.sweep.arc, f.a + BOSS.sweep.arc); c.stroke(); c.shadowBlur = 0;

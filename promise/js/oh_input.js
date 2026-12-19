@@ -13,13 +13,13 @@ const GCFG_DEFAULT = {
   midSpeed: 1.0,    // 移動中フリックの速さの最小（px / ミリ秒、直近0.06秒で測る）
   midDist: 36,      // 移動中フリックの動きの最小（直近0.06秒で、px）
   stickR: 56,       // スティックの半径（px）。これだけ離すと全速
-  showLog: 1,       // 判定の結果を画面に出す
+  showLog: 0,       // 判定の結果を画面に出す（ふだんは出さない。⚙ で表示にできる）
   cam: 55,          // 斜め上から見下ろす角度（度）。90 に近いほど真上
   zoom: 1.3,        // 斜めの表示の寄り（大きいほどキャラが大きく、見える範囲は狭い）
   flat: 0,          // 1 = 前の真上からの表示
   foeMax: 6,        // 同時に出る敵の最大の数（本番の想定は 20 くらい）
   foeGap: 3.0,      // 敵が出てくる間隔（秒）。時間がたつと最後は4割まで短くなる
-  v: 3,             // 設定の版。初期値を変えたら上げる
+  v: 4,             // 設定の版。初期値を変えたら上げる
 };
 const GCFG_KEY = 'promise.onehand.cfg';
 const GCFG = { ...GCFG_DEFAULT };
@@ -28,6 +28,7 @@ try {
   // 版が古い保存は、変えた初期値（フリックの速さ・ダブルタップの間隔・敵の量）だけ新しくする
   if ((saved.v || 1) < 2) { delete saved.flickSpeed; delete saved.dblGap; saved.v = 2; }
   if (saved.v < 3) { delete saved.foes; saved.v = 3; }   // 敵の量を「最大の数」と「間隔」に分けた
+  if (saved.v < 4) { delete saved.showLog; saved.v = 4; }   // 判定の記録は、ふだん出さないようにした
   Object.assign(GCFG, saved);
 } catch (e) { }
 function saveGcfg() { try { localStorage.setItem(GCFG_KEY, JSON.stringify(GCFG)); } catch (e) { } }

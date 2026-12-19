@@ -7,8 +7,8 @@ const WEAPON = {
   blade: { name: 'ブレード', range: 80, arc: 1.15, every: 0.42, dmg: 16, push: 14 },
   laser: { name: 'レーザー銃', range: 330, every: 0.13, dmg: 3, speed: 950 },
 };
-const DODGE = { time: 0.17, speed: 720, inv: 0.24, lag: 0.12, cool: 0.75, just: 0.05, near: 0.15, nearR: 8 };
-// ジャスト回避は「当たる本当に直前」だけ：near 0.4→0.15 秒、just 0.14→0.05 秒、nearR 16→8（旧：早めに避けてもラッシュになり、狙う意味が薄かった）
+const DODGE = { time: 0.17, speed: 720, inv: 0.24, lag: 0.12, cool: 0.75, just: 0.07, near: 0.2, nearR: 10 };
+// ジャスト回避は「当たる直前」だけ：near 0.4→0.15→0.2 秒、just 0.14→0.05→0.07 秒、nearR 16→8→10（0.15 は実機で厳しすぎたので、少しだけゆるめた）
 // near：この秒数のうちに当たるはずだった攻撃を、フリックで避けたらジャスト回避。nearR：当たり判定に足す余裕（px）
 // パーツ：倒したロボットから落ちる。近づくと吸い寄せられて拾える。集めると整備室で装備を組み立てられる（oh_meta.js）
 // value：拾った1つが装備パーツいくつになるか
@@ -24,7 +24,8 @@ const RUSH = {
   slowK: 0.1,     // 敵と弾の速さ（1 = ふつう）
   atkK: 0.4,      // 自動攻撃の間隔（ふつうの何倍か）
   taps: { drone: 3, droid: 4 },   // タップ何回で倒れるか（ブレードの斬撃・レーザーの照準どちらも）。装備の倍率では変わらない
-  tapGap: 0.16,   // タップ攻撃の最小の間隔（秒。旧 0.07：1回ずつの手ごたえを感じられるように）
+  tapGap: 0.16,
+  heavyGap: 1.6,  // コンボの強い段のあとは、次のタップまで少し長く待つ（重い一撃の手ごたえ）   // タップ攻撃の最小の間隔（秒。旧 0.07：1回ずつの手ごたえを感じられるように）
   warp: 420,      // ブレード：この距離までの敵へ、一瞬で踏み込んで斬る（画面に映る敵ならほぼ届く）
   laserReach: 480, // レーザー：この距離までの敵を狙う
   cap: 10,        // ラッシュ1回で攻撃できる回数（N の武器）。武器のレア度で2回ずつ増える（R 12 / SR 14 / SSR 16 / 限定 18）。使い切ると、すぐラッシュが終わる
@@ -50,16 +51,19 @@ const COMBO = {
     b4: [{ k: 0.8, gap: 0.32, mo: 'l' }, { k: 0.9, gap: 0.3, mo: 'l' }, { k: 1.3, gap: 0.5, mo: 'h', arc: 1.3, range: 1.15, push: 30 }, { k: 1.6, gap: 0.74, mo: 'w', arc: 0.35, range: 2.2, push: 20 }],
     x1: [{ k: 0.8, gap: 0.3, mo: 'l' }, { k: 0.8, gap: 0.3, mo: 'l' }, { k: 1.2, gap: 0.55, mo: 's', arc: 3.2, range: 1.05, push: 26 }, { k: 1.6, gap: 0.72, mo: 'w', arc: 0.35, range: 2.2, push: 20 }],
   },
-  // 銃：k はふつうの1発の何倍か。r 弾の大きさ、sp 弾の速さ（倍）、pierce 貫通、n 同時に撃つ数（spread ラジアンの扇に広げる）
-  laser: {
-    g0: [{ k: 1, gap: 0.13 }, { k: 1, gap: 0.13 }, { k: 1, gap: 0.13 }, { k: 3.5, gap: 0.45, r: 6, heavy: 1 }],
-    g1: [{ k: 1, gap: 0.1 }, { k: 1, gap: 0.1 }, { k: 1, gap: 0.1 }, { k: 1, gap: 0.1 }, { k: 1, gap: 0.28 }],
-    g2: [{ k: 1, gap: 0.13 }, { k: 1, gap: 0.13 }, { k: 4, gap: 0.5, r: 4, sp: 1.4, pierce: 1, heavy: 1 }],
-    g3: [{ k: 1, gap: 0.13 }, { k: 1, gap: 0.13 }, { k: 1.3, gap: 0.45, n: 3, spread: 0.22, heavy: 1 }],
-    g4: [{ k: 1, gap: 0.13 }, { k: 1, gap: 0.13 }, { k: 1, gap: 0.13 }, { k: 4.5, gap: 0.55, r: 9, sp: 0.55, heavy: 1 }],
-  },
-  alias: { b1: 'b0', g0: 'g0' },   // b1（青光）は支給品と同じ型
+  laser: {},   // 銃は間を空けずに撃ち続ける（段はなし）。かわりに型が違う → GUN
+  alias: { b1: 'b0' },   // b1（青光）は支給品と同じ型
 };
+// レーザー銃の型：通常・高出力・貫通・電撃・チャージ。every 撃つ間隔、k 1発の強さ（ふつうの何倍か）、r 弾の太さ、sp 弾の速さ、push 押し返し
+// 1秒あたりの強さは、通常（23）に近く揃え、型の得意な場面（まとまった敵・近づく敵・強い敵）で差が出るようにしている
+const GUN = {
+  g0: { type: 'normal', every: 0.13, k: 1 },
+  g1: { type: 'power', every: 0.21, k: 1.75, r: 5, sp: 1.1, push: 7 },
+  g2: { type: 'pierce', every: 0.13, k: 0.85, r: 3.5, sp: 1.25, pierce: 1 },
+  g3: { type: 'shock', every: 0.13, k: 0.8, chain: 2, chainR: 120, chainK: 0.6 },
+  g4: { type: 'charge', every: 0.13, k: 0.8, full: 1.6, bigK: 4.5, bigR: 9, bigSp: 0.6 },
+};
+function gunOf() { const id = (typeof SAVE !== 'undefined' && SAVE.eq && SAVE.eq.gun) || 'g0'; return GUN[id] || GUN.g0; }
 function comboOf(weapon) {
   const slot = weapon === 'blade' ? 'blade' : 'gun', T = COMBO[weapon === 'blade' ? 'blade' : 'laser'];
   let id = (typeof SAVE !== 'undefined' && SAVE.eq && SAVE.eq[slot]) || (weapon === 'blade' ? 'b0' : 'g0');
@@ -89,7 +93,7 @@ function droidHits(e, x, y, r, m = 0) {
   return Math.hypot(dx, dy) < A.reach + r + m && Math.abs(angDiff(e.face, Math.atan2(dy, dx))) < A.arc;
 }
 const FOE = {
-  drone: { hp: 22, r: 14, speed: 79, keep: 230, charge: 0.78, lock: 0.3, cool: [1.6, 2.6], shotDmg: 7, shotSpeed: 235, spread: 0.24, burst: 0.4 },
+  drone: { hp: 22, r: 14, speed: 62, keep: 230, charge: 0.78, lock: 0.3, cool: [1.6, 2.6], shotDmg: 7, shotSpeed: 235, spread: 0.24, burst: 0.4 },
   droid: { hp: 50, r: 16, speed: 73, reach: 58, windup: 0.62, lock: 0.3, arc: 0.8, counter: 0.3, dmg: 12, cool: [0.9, 1.6], lunge: 0, combo: 0.45, feint: 0.3, feintT: 0.32, recover: 0.9, whiff: 1.4, hold: 125 },
   eyeFlash: 0.28,   // 攻撃の直前に目が光る時間
   openK: 1.5,       // 攻撃のあとの隙（open）に受けるダメージ（何倍か）
@@ -232,7 +236,7 @@ function updatePl(dt) {
   const km = keyMove(); if (km) { mx = km.x; my = km.y; }
   if (GES.swap) {
     GES.swap = false;
-    p.weapon = p.weapon === 'blade' ? 'laser' : 'blade'; p.cd = Math.min(p.cd, 0.15); p.combo = 0; p.swapT = 0.5; H.stats.swaps++;
+    p.weapon = p.weapon === 'blade' ? 'laser' : 'blade'; p.cd = Math.min(p.cd, 0.15); p.combo = 0; p.chg = 0; p.swapT = 0.5; H.stats.swaps++;
     ohPop(p.x, p.y - 34, p.weapon === 'blade' ? 'BLADE' : 'LASER', p.weapon === 'blade' ? '#bfe9ff' : '#e8d9a8', 0.9);
     tone('triangle', p.weapon === 'blade' ? 900 : 1400, p.weapon === 'blade' ? 1500 : 800, 0.12, 0.12); buzz(12);
   }
@@ -282,7 +286,7 @@ function updatePl(dt) {
     if (t && p.weapon !== 'blade' && Math.abs(angDiff(p.face, angTo(p, t))) > AIM.fire) p.cd = 0.02;
     else if (t) {
       if (H.t - p.lastAtk > COMBO.reset) p.combo = 0;   // 手が止まったら、最初の段から
-      const C = comboOf(p.weapon), st = C[(p.combo || 0) % C.length], last = (p.combo || 0) % C.length === C.length - 1;
+      const C = p.weapon === 'blade' ? comboOf('blade') : [{ gap: 0.13 }], st = C[(p.combo || 0) % C.length], last = (p.combo || 0) % C.length === C.length - 1;
       p.combo = ((p.combo || 0) + 1) % C.length; p.comboStep = st;
       p.cd = st.gap; p.lastAtk = H.t; if (p.weapon === 'blade') p.face = angTo(p, t);
       if (p.weapon === 'blade') {
@@ -300,12 +304,15 @@ function updatePl(dt) {
           }
         }
       } else {
-        const n = st.n || 1;
-        for (let i = 0; i < n; i++) {
-          const a = p.face + (n > 1 ? (i - (n - 1) / 2) * st.spread : rr(-0.03, 0.03)), sp = W.speed * (st.sp || 1);
-          H.shots.push({ from: 'pl', x: p.x + Math.cos(a) * 14, y: p.y + Math.sin(a) * 14, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: st.r || 3, t: 0.5 / (st.sp || 1) * (st.sp < 1 ? 0.9 : 1), dmg: W.dmg * st.k * GEAR.laserK, pierce: st.pierce ? [] : null, big: st.r || 0 });
-        }
-        p.kickK = st.heavy ? 2.4 : 1; SFX.laser(); if (st.heavy) { H.shake = Math.max(H.shake || 0, 2); SFX.laser(); }
+        const G = gunOf(); p.cd = G.every;
+        // チャージ型：撃っているあいだに光がたまり、満ちたら次の1発が大きな星になる
+        const big = G.type === 'charge' && (p.chg || 0) >= G.full;
+        if (G.type === 'charge') p.chg = big ? 0 : (p.chg || 0) + G.every;
+        const a = p.face + rr(-0.03, 0.03), sp = W.speed * (big ? G.bigSp : G.sp || 1), k = big ? G.bigK : G.k;
+        H.shots.push({ from: 'pl', x: p.x + Math.cos(a) * 14, y: p.y + Math.sin(a) * 14, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: big ? G.bigR : G.r || 3, t: 0.5 * W.speed / sp,
+          dmg: W.dmg * k * GEAR.laserK, pierce: G.pierce || big ? [] : null, big: big ? G.bigR : G.type === 'power' ? G.r : G.type === 'pierce' ? 1.5 : 0, gun: G.type, push: G.push || 0 });
+        p.kickK = big ? 2.6 : G.type === 'power' ? 1.7 : 1; SFX.laser();
+        if (big) { H.shake = Math.max(H.shake || 0, 3); SFX.laser(); tone('sine', 900, 300, 0.25, 0.1); H.fx.push({ k: 'ring', x: p.x, y: p.y, r: 40, t: 0.25, life: 0.25 }); }
       }
     } else p.cd = 0.05;
   }
@@ -497,6 +504,18 @@ function droneShot(e, a) {
   H.shots.push({ from: 'en', x: e.x + Math.cos(a) * 16, y: e.y + Math.sin(a) * 16, vx: Math.cos(a) * D.shotSpeed / Math.sqrt(teleK()), vy: Math.sin(a) * D.shotSpeed / Math.sqrt(teleK()), r: 7, t: 3, dmg: D.shotDmg });
   if (H.t - (H.shotSnd || -9) > 0.06 || H.t < (H.shotSnd || 0)) { H.shotSnd = H.t; SFX.droneShot(); }   // 一度に何発撃っても、音は1つ
 }
+// 電撃型：当たった敵から、近い順に chain 体まで電撃が跳ぶ（強さは chainK 倍）
+function shockChain(from, dmg) {
+  const G = GUN.g3; let cur = from; const hit = [from];
+  for (let i = 0; i < G.chain; i++) {
+    let best = null, bd = G.chainR;
+    for (const e of H.enemies) { if (hit.includes(e) || e.hp <= 0 || e.spawnT > 0) continue; const d = Math.hypot(e.x - cur.x, e.y - cur.y); if (d < bd) { bd = d; best = e; } }
+    if (!best) break;
+    H.fx.push({ k: 'zap', x: cur.x, y: cur.y, x2: best.x, y2: best.y, t: 0.16, life: 0.16, seed: rnd() * 99 });
+    hurtFoe(best, dmg * G.chainK, angTo(cur, best), 'laser'); hit.push(best); cur = best;
+  }
+  if (hit.length > 1 && H.t - (H.zapSnd || -9) > 0.08) { H.zapSnd = H.t; noise(0.05, 0.08, 6000, 2); }
+}
 function updateShots(dt, rdt = dt) {
   const p = H.pl;
   for (const s of H.shots) {
@@ -515,7 +534,10 @@ function updateShots(dt, rdt = dt) {
         }
         if (d < s.r + e.r) {
           if (s.pierce) { if (s.pierce.includes(e)) continue; s.pierce.push(e); hurtFoe(e, s.dmg, Math.atan2(s.vy, s.vx), 'laser'); continue; }   // 貫通弾：同じ敵には1度だけ
-          hurtFoe(e, s.dmg, Math.atan2(s.vy, s.vx), 'laser'); s.t = 0; break;
+          hurtFoe(e, s.dmg, Math.atan2(s.vy, s.vx), 'laser'); s.t = 0;
+          if (s.push && e.kind !== 'boss') { const a = Math.atan2(s.vy, s.vx); e.x += Math.cos(a) * s.push; e.y += Math.sin(a) * s.push; }   // 高出力：押し返す
+          if (s.gun === 'shock') shockChain(e, s.dmg);   // 電撃：近くの敵へ跳ぶ
+          break;
         }
       }
     }
@@ -572,7 +594,7 @@ function rushTry() {
 }
 function rushStart() {
   const p = H.pl;
-  H.rush = H.rushMax = RUSH.time + GEAR.rushT + RUSH.delay; H.rushWait = RUSH.delay; H.rushHits = 0; H.rushHome = null; H.slashA = null;
+  H.rush = H.rushMax = RUSH.time + GEAR.rushT + RUSH.delay; H.rushWait = RUSH.delay; H.rushHits = 0; H.rushStep = 0; H.rushHome = null; H.slashA = null;
   H.fx.push({ k: 'still', x: p.x, y: p.y, t: RUSH.delay, life: RUSH.delay });   // 光の輪が、レオへ静かに縮んでいく（ため）
   if (GEAR.justHeal) { p.hp = Math.min(p.maxhp, p.hp + GEAR.justHeal); ohPop(p.x, p.y - 22, '+' + GEAR.justHeal, '#a8d8b8', 0.8); } H.tapCd = 0; p.inv = Math.max(p.inv, 0.4);
   ohPop(p.x, p.y - 40, 'STILLNESS', '#bfe9ff', 1.4, '', true);   // ためのあいだは、操作の文字を出さない（STRIKE / MARK で出す）
@@ -625,12 +647,16 @@ function rushTap(p) {
       for (let i = 0; i < 3; i++) H.fx.push({ k: 'ghost', x: p.x + Math.cos(a) * d * i / 3, y: p.y + Math.sin(a) * d * i / 3, t: 0.2, life: 0.2 });
       p.x += Math.cos(a) * d; p.y += Math.sin(a) * d; inArena(p, OP.r);
     }
+    // ラッシュのコンボ：武器の段（弱・弱・強…）をなぞって斬る。強い段は範囲が広く、まとめて斬れる。1回の重さ（倒すのに要る回数）は同じ
+    const C = comboOf('blade'), st = C[(H.rushStep || 0) % C.length]; H.rushStep = (H.rushStep || 0) + 1;
+    const hv = st.mo !== 'l' && st.mo !== 't', arc = st.arc || W.arc, R = W.range * (st.range || 1) * (hv ? 1.15 : 1);
     const sa = a + (H.rushHits % 2 ? 0.5 : -0.5);   // 左右から交互に斬る
-    p.swing = 0.12; p.swingFace = sa; p.swingAt = H.t; p.swingT = MOT.blade.rush; p.swingMo = 'l'; p.swingDir = H.rushHits % 2 ? 1 : -1; SFX.slash(H.rushHits % 3);
-    H.fx.push({ k: 'slash', x: p.x, y: p.y, a: sa, t: 0.12, life: 0.12 });
+    p.swing = 0.12; p.swingFace = sa; p.swingAt = H.t; p.swingT = hv ? MOT.blade.rush * 1.5 : MOT.blade.rush; p.swingMo = st.mo; p.swingDir = H.rushHits % 2 ? 1 : -1; SFX.slash(hv ? 2 : H.rushHits % 2);
+    H.fx.push({ k: 'slash', x: p.x, y: p.y, a: hv ? a : sa, t: hv ? 0.2 : 0.12, life: hv ? 0.2 : 0.12, arc, R, mo: st.mo, dir: p.swingDir });
+    if (hv) { H.tapCd = RUSH.tapGap * RUSH.heavyGap; H.shake = Math.max(H.shake, 5); buzz(14); ohPop(p.x, p.y - 44, 'BREAK', '#bfe9ff', 0.6); }
     for (const e of H.enemies) {
       if (e.spawnT > 0) continue;
-      if (Math.hypot(e.x - p.x, e.y - p.y) - e.r < W.range && Math.abs(angDiff(a, angTo(p, e))) < W.arc) hurtFoe(e, rushTapDmg(e), angTo(p, e), 'blade', true);
+      if (Math.hypot(e.x - p.x, e.y - p.y) - e.r < R && Math.abs(angDiff(a, angTo(p, e))) < arc) hurtFoe(e, rushTapDmg(e), angTo(p, e), 'blade', true);
     }
   }
   rushCapCheck();

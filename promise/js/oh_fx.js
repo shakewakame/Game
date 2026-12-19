@@ -320,6 +320,13 @@ function laserMark(p) {
     return;
   }
   H.fx.push({ k: 'mline', x: t.x, y: t.y, t: 0.22, life: 0.22 });   // レオから印へ、細い線が一瞬
+  // ラッシュのコンボ：3回目ごとの強い一刻みは、次の敵にも照準を1つ広げる（まとまった敵ほど早く刻める）
+  H.rushStep = (H.rushStep || 0) + 1;
+  if (H.rushStep % 3 === 0) {
+    const u = list.find(e => e !== t && e.kind !== 'boss');
+    if (u) { u.marks = (u.marks || 0) + 1; u.markT = 0.25; H.fx.push({ k: 'mline', x: u.x, y: u.y, t: 0.3, life: 0.3 }); }
+    H.tapCd = RUSH.tapGap * RUSH.heavyGap; H.shake = Math.max(H.shake, 3); buzz(12); tone('triangle', 3200, 1600, 0.12, 0.07);
+  }
   tone('sine', 2400 + Math.min(H.rushHits, 12) * 90, 2400 + Math.min(H.rushHits, 12) * 90, 0.04, 0.05); noise(0.02, 0.12, 7000, 4);
 }
 // 一斉射撃：スローが終わると、レオのまわりの円に弾が等間隔に並び、上から時計回りに1発ずつ放射状に放たれる。
