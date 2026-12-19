@@ -188,19 +188,43 @@ function syncHair(u, p, mv) {
   turn2(B['hair.F'], 'x', f * 0.35, l * 0.5);
   turn2(B['hair.T'], 'x', -f * 0.5, -l * 0.6); turn2(B['hair.A'], 'x', -f * 1.4 + Math.sin(t * 3.1) * 0.08, -l * 1.4);
 }
+const POSE = { aimR: -1.75, aimL: -1.45 };
+// 銃：はじめの姿勢での「体から見た向き」を覚えておき、構えたときはその向きに戻す（腕の角度に関係なく、銃口が前を向く）
+function aimGun(o, u) {
+  const T = THREE, g = u.gun;
+  if (!u.gun0) {
+    o.updateMatrixWorld(true);
+    u.gun0 = g.quaternion.clone();
+    const ow = o.getWorldQuaternion(new T.Quaternion()), gw = g.getWorldQuaternion(new T.Quaternion());
+    u.gunRest = ow.invert().multiply(gw);
+  }
+  g.quaternion.copy(u.gun0);
+  if (u.aimK < 0.01) return;
+  o.updateMatrixWorld(true);
+  const want = o.getWorldQuaternion(new T.Quaternion()).multiply(u.gunRest);
+  const pw = g.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(want);
+  g.quaternion.slerp(pw, u.aimK);
+}   // 構えの腕の角度（x 軸。負で前へ上がる）
 function syncLeoGltf(o, p) {
   const u = o.u, B = u.bones, mv = Math.hypot(p.vx, p.vy) > 20, t = H.t;
   o.position.set(p.x, 0, p.y); o.rotation.y = -p.face;
+  if (u.gun && !u.gun0) { u.aimK = 0; aimGun(o, u); }   // まだ骨をまわす前に、銃のもとの向きを覚える
   o.visible = !(p.inv > 0 && p.dodge <= 0 && Math.floor(t * 20) % 2);
   const step = mv ? Math.sin(t * 16) : 0;
   turn(B['leg.R'], 'x', step * 0.6); turn(B['leg.L'], 'x', -step * 0.6);
-  turn(B.body, 'x', p.dodge > 0 ? 0.45 : mv ? 0.12 : 0);   // 回避中・走っているときは前へ傾く（模型の正面は +Z）
+  const fwd = mv ? (p.vx * Math.cos(p.face) + p.vy * Math.sin(p.face)) / Math.hypot(p.vx, p.vy) : 0;   // 前へ進む向きなら 1、後ろへ下がるなら -1
+  turn(B.body, 'x', p.dodge > 0 ? 0.45 : mv ? 0.12 * Math.max(0, fwd) - 0.04 * Math.max(0, -fwd) : 0);   // 回避中・走っているときは前へ傾く（模型の正面は +Z）
   if (B.root) B.root.o.position.y = B.root.p.y + (mv ? Math.abs(Math.sin(t * 16)) * 0.028 : Math.sin(t * 2.4) * 0.008);
   turn(B.head, 'x', Math.sin(t * 1.3) * 0.04);
   const bl = p.weapon === 'blade'; if (u.blade) u.blade.visible = bl; if (u.gun) u.gun.visible = !bl;
+  // レーザーの構え：右腕を前へまっすぐ上げ、左手を添える。撃つたびに少し跳ねる
+  const aim = !bl && p.aimT > 0, kick = aim ? Math.max(0, 1 - (t - p.lastAtk) / 0.08) * 0.12 : 0;
+  u.aimK = (u.aimK || 0) + ((aim ? 1 : 0) - (u.aimK || 0)) * 0.3;
   if (bl && p.swing > 0) { const k = 1 - p.swing / 0.12; turn(B['arm.R'], 'y', (p.swingFace - p.face < 0 ? -1 : 1) * (1.2 - k * 2.4)); }
-  else turn(B['arm.R'], 'x', mv ? -step * 0.4 : 0);
-  turn(B['arm.L'], 'x', mv ? step * 0.5 : 0);
+  else turn(B['arm.R'], 'x', (mv ? -step * 0.4 : 0) * (1 - u.aimK) + (POSE.aimR + kick) * u.aimK);
+  turn(B['arm.L'], 'x', (mv ? step * 0.5 : 0) * (1 - u.aimK) + POSE.aimL * u.aimK);
+  // 腕を上げても、銃口は水平のまま（敵へ向く）
+  if (u.gun) aimGun(o, u);
   if (u.coat && u.coat.material.emissive) u.coat.material.emissive.setHex(p.lag > 0 ? 0x661020 : 0x000000);
   syncHair(u, p, mv);
 }
@@ -215,7 +239,7 @@ function syncLeo(o, p) {
   const bl = p.weapon === 'blade'; u.blade.visible = bl; u.gun.visible = !bl;
   // 斬る：腕を横に振る
   if (bl && p.swing > 0) { const k = 1 - p.swing / 0.12; u.arm.rotation.set(0, (p.swingFace - p.face < 0 ? 1 : -1) * (1.4 - k * 2.8), -1.2); }
-  else u.arm.rotation.set(0, 0, bl ? -0.55 : -1.45);
+  else u.arm.rotation.set(0, 0, bl ? -0.55 : p.aimT > 0 ? -1.62 : -1.45);
   u.coat.material.emissive.setHex(p.lag > 0 ? 0x661020 : 0x000000);
 }
 

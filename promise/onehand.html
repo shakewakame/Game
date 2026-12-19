@@ -185,7 +185,7 @@ h1{font-family:var(--ft);font-weight:var(--w1);font-size:clamp(22px,7vw,30px);ma
 #rewCard:empty{display:none}
 .rew{display:flex;justify-content:space-between}.rew b{color:#8fe6ff}.rew b.pt{color:#dfe8f5}
 /* ===== リザルト：上から順番にあらわれる。スコアは数がのぼる ===== */
-#result{background:rgba(6,8,14,.94);justify-content:flex-start;padding-top:max(48px,env(safe-area-inset-top));gap:var(--s4)}
+#result{background:rgba(6,8,14,.94);justify-content:flex-start;padding-top:max(32px,env(safe-area-inset-top));gap:var(--s3)}
 #result .rr{opacity:0}
 #result.show .rr{animation:rrIn .5s cubic-bezier(.2,.8,.3,1) both;animation-delay:var(--d,0s)}
 @keyframes rrIn{from{opacity:0;transform:translateX(-14px);letter-spacing:.3em}to{opacity:1;transform:none}}
@@ -207,7 +207,12 @@ h1{font-family:var(--ft);font-weight:var(--w1);font-size:clamp(22px,7vw,30px);ma
 .resBox .rw b{font-weight:var(--w2);color:#fff;letter-spacing:.08em}.resBox .rw b.c{color:#8fe6ff}
 .resBox .note{font-size:var(--f0);color:var(--dim);line-height:1.6}
 .resBox details{font-size:var(--f0);color:var(--dim)}.resBox summary{letter-spacing:var(--ls3);cursor:pointer;list-style:none}
-.resBtns{display:flex;gap:var(--s4);justify-content:center;flex-wrap:nowrap;margin-top:var(--s2)}
+.resBtns{display:flex;gap:var(--s4);justify-content:center;flex-wrap:nowrap;margin-top:auto}
+/* ボタンはいつも画面の下に見える（中身が長くても、スクロールしなくて押せる） */
+#result .resBtns{position:sticky;bottom:calc(-1 * max(var(--s4),env(safe-area-inset-bottom)));width:calc(100% + 2 * var(--s4));padding:var(--s4) var(--s4) max(var(--s4),env(safe-area-inset-bottom));margin-bottom:calc(-1 * max(var(--s4),env(safe-area-inset-bottom)));background:linear-gradient(transparent,rgba(6,8,14,.96) 30%);z-index:2;flex:none}
+/* 記録は2列にして、縦を短く */
+#resCard{display:grid;grid-template-columns:1fr 1fr;column-gap:var(--s3)}
+#resCard>:not(.rw){grid-column:1/-1}
 .resBtns .go{letter-spacing:var(--ls2);font-size:var(--f1);min-width:0;padding:var(--s2) var(--s3)}
 .resBtns .go[hidden]{display:none}
 /* 見出し：ニューセザンヌ、細く、字の間を広く */
@@ -678,7 +683,6 @@ let running = false, lastRun = null, veiling = false;
 const VEIL = { dark: 700, load: 1300, fade: 250 };
 function startRun(run) {
   if (veiling) return;
-  if (talkBefore(run, () => startRun(run))) return;   // はじめてのステージなら、先に会話（js/oh_talk.js）
   veiling = true; unlockAudio();
   const v = $('veil'), ld = v.querySelector('.ld');
   v.classList.remove('out'); v.classList.add('on');
@@ -687,7 +691,9 @@ function startRun(run) {
     ld.classList.add('on');
     setTimeout(() => {
       ld.classList.remove('on');
-      setTimeout(() => { running = true; v.classList.add('out'); v.classList.remove('on'); veiling = false; }, VEIL.fade);
+      const go = () => { running = true; v.classList.add('out'); v.classList.remove('on'); veiling = false; };
+      // はじめてのステージなら、読み込みのあと、戦闘の前に会話（js/oh_talk.js）。戦場は暗幕の向こうで準備ずみ
+      setTimeout(() => { if (!talkBefore(run, go)) go(); }, VEIL.fade);
     }, VEIL.load);
   }, VEIL.dark);
 }

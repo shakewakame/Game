@@ -32,6 +32,12 @@ const RUSH = {
   endT: 0.35,     // 終わる前の戻り（だんだん速さが戻る）
   bossBlade: 2.7, bossLaser: 3.8,   // ボスへのラッシュの倍率。回数と1回の威力を減らしても、ボス戦の長さは今までどおりにする
 };
+// レーザーの構え：射程に敵がいると銃を構え、向きを保ったまま動く
+const AIM = {
+  turn: 14,     // 構えた向きが敵へ回る速さ（ラジアン/秒。半回転で約0.22秒）
+  fire: 0.14,   // 銃口と敵の向きの差がこれ以下なら撃つ
+  hold: 0.45,   // 敵が射程から消えても、構えを保つ時間（秒）
+};
 const FOE = {
   drone: { hp: 22, r: 14, speed: 79, keep: 230, charge: 0.78, lock: 0.3, cool: [1.0, 1.8], shotDmg: 7, shotSpeed: 235, spread: 0.24, burst: 0.4 },
   droid: { hp: 50, r: 16, speed: 73, reach: 58, windup: 0.62, lock: 0.3, arc: 0.8, counter: 0.3, dmg: 12, cool: [0.4, 0.9], lunge: 90, combo: 0.45, feint: 0.3, feintT: 0.32, recover: 0.9, whiff: 1.4, hold: 125 },
@@ -110,7 +116,7 @@ function ohNew() {
   H = {
     t: 0, parts: 0, mode: 'survive', time: OP.time, foeMax: 0, foeGap: 0, bossDown: 0, rush: 0, rushHits: 0, tapCd: 0, shake: 0, flash: 0, over: false, spawnT: 1.2,
     pl: { x: ARENA.w / 2, y: ARENA.h / 2, r: OP.r, vx: 0, vy: 0, face: -Math.PI / 2, hp: OP.hp + GEAR.hp, maxhp: OP.hp + GEAR.hp, weapon: 'blade', cd: 0, lastAtk: -9,
-          dodge: 0, dodgeCd: 0, readyT: 0, lag: 0, dodgeAt: -9, dx: 0, dy: -1, inv: 0, justDone: false, swing: 0, swingFace: 0, swapT: 0, dead: false },
+          dodge: 0, dodgeCd: 0, readyT: 0, lag: 0, dodgeAt: -9, dx: 0, dy: -1, inv: 0, justDone: false, swing: 0, swingFace: 0, aimT: 0, swapT: 0, dead: false },
     enemies: [], shots: [], fx: [], pops: [], dmgs: [],
     stats: { kills: 0, dodges: 0, justs: 0, swaps: 0, hits: 0, blade: 0, laser: 0, chain: 0 },
     habit: { left: 0, right: 0, back: 0 },   // 回避の癖（いちばん近い敵から見て、どちらへ避けたか）。エデンの回避先予測が使う
@@ -167,7 +173,7 @@ function updatePl(dt) {
   p.inv = Math.max(0, p.inv - dt); p.dodgeCd = Math.max(0, p.dodgeCd - dt);
   if (wasCd && p.dodgeCd <= 0) { p.readyT = 0.35; tone('sine', 2100, 2300, 0.06, 0.035); }   // 回避の準備ができた：足もとの輪が光る
   p.lag = Math.max(0, p.lag - dt);
-  p.swing = Math.max(0, p.swing - dt); p.swapT = Math.max(0, p.swapT - dt);
+  p.swing = Math.max(0, p.swing - dt); p.aimT = Math.max(0, p.aimT - dt); p.swapT = Math.max(0, p.swapT - dt);
   // 入力
   let mx = GES.mx, my = GES.my;
   const km = keyMove(); if (km) { mx = km.x; my = km.y; }
@@ -197,7 +203,17 @@ function updatePl(dt) {
   } else if (p.lag > 0) { p.vx = p.vy = 0; }
   else { p.vx = mx * OP.speed; p.vy = my * OP.speed; }
   p.x += p.vx * dt; p.y += p.vy * dt; inArena(p, OP.r);
-  if (Math.hypot(mx, my) > 0.1 && p.swing <= 0) p.face = Math.atan2(my, mx);
+  // レーザーを構えているあいだは、向きを変えずに動く（後ろへ下がりながら撃てる）
+  if (p.weapon !== 'blade' && p.swapT <= 0 && p.dodge <= 0 && !(H.rush > 0)) {
+    const t = nearestFoe(p.x, p.y, WEAPON.laser.range);
+    if (t) {
+      p.aimT = AIM.hold;
+      const d = angDiff(p.face, angTo(p, t)), step = AIM.turn * dt;
+      p.face += Math.abs(d) < step ? d : Math.sign(d) * step;
+    }
+  }
+  if (p.weapon === 'blade') p.aimT = 0;
+  if (Math.hypot(mx, my) > 0.1 && p.swing <= 0 && p.aimT <= 0) p.face = Math.atan2(my, mx);
 
   // ラッシュ中のタップ攻撃
   H.tapCd = Math.max(0, H.tapCd - dt);
@@ -209,8 +225,10 @@ function updatePl(dt) {
   // ラッシュ中は、自動で攻撃しない（止まった世界では、タップの一撃だけが届く。何回で倒せるかが分かるように）
   if (p.cd <= 0 && p.dodge <= 0 && !(H.rush > 0)) {
     const t = nearestFoe(p.x, p.y, W.range);
-    if (t) {
-      p.cd = W.every * (H.rush > 0 ? RUSH.atkK : 1); p.lastAtk = H.t; p.face = angTo(p, t);
+    // レーザーは、構えた銃口が敵へ向いてから撃つ（弾は構えた向きへ出る）
+    if (t && p.weapon !== 'blade' && Math.abs(angDiff(p.face, angTo(p, t))) > AIM.fire) p.cd = 0.02;
+    else if (t) {
+      p.cd = W.every * (H.rush > 0 ? RUSH.atkK : 1); p.lastAtk = H.t; if (p.weapon === 'blade') p.face = angTo(p, t);
       if (p.weapon === 'blade') {
         p.swing = 0.18; p.swingFace = p.face; SFX.slash(0);
         H.fx.push({ k: 'slash', x: p.x, y: p.y, a: p.face, t: 0.16, life: 0.16 });
